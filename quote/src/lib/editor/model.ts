@@ -807,11 +807,17 @@ export const sameCrew = (a: string | null | undefined, b: string | null | undefi
   return k(a) !== "" && k(a) === k(b);
 };
 
+/**
+ * Work a crew takes (2026-11-28): labour. Disposal and Delivery go to the bin company or driver on the line, so they are
+ * never moved by a crew and their contractors are never offered as crews (the bin rows got one row per bin company).
+ */
+export const crewWork = (e: CardEntry | undefined): boolean => e?.kind === "rate" && !["disposal", "delivery"].includes(e.labourType.trim().toLowerCase());
+
 /** Every crew on the card, the one covering the most work first. */
 export function crewsOf(entries: CardEntry[]): Crew[] {
   const covers = new Map<string, number>();
   for (const e of entries)
-    if (e.kind === "rate" && e.contractors.length > 1) for (const c of e.contractors) covers.set(c.name, (covers.get(c.name) ?? 0) + 1);
+    if (e.kind === "rate" && crewWork(e) && e.contractors.length > 1) for (const c of e.contractors) covers.set(c.name, (covers.get(c.name) ?? 0) + 1);
   return [...covers].map(([name, n]) => ({ name, covers: n })).sort((a, b) => b.covers - a.covers || a.name.localeCompare(b.name));
 }
 
@@ -828,7 +834,7 @@ export function crewState(l: EditorLine, crew: string | null | undefined, entrie
   if (l.newContractor) return sameCrew(l.newContractor, crew) ? "crew" : "hand";
   const e = entryFor(l, entries);
   if (!e) return "cannot";
-  if (e.kind !== "rate") return null;
+  if (e.kind !== "rate" || !crewWork(e)) return null;
   if (!e.contractors.some((c) => sameCrew(c.name, crew))) return e.contractors.length > 1 ? "cannot" : null;
   return sameCrew(l.contractor, crew) ? "crew" : "hand";
 }
@@ -871,6 +877,7 @@ export function setCrew(
           cannot.push(l);
           return l;
         }
+        if (!crewWork(e)) return l;
         const c = e.contractors.find((x) => sameCrew(x.name, crew));
         if (!c) {
           if (e.contractors.length > 1 && copy && l.sourceId) return { ...l, contractor: crew, newContractor: crew };

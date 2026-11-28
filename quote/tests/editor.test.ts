@@ -948,6 +948,21 @@ describe("a new contractor from the quote (2026-11-28): the save copies the line
     ])).toEqual([{ name: "Bin Co", roles: ["Bin Disposal", "Subcontractor"] }]);
   });
 
+  it("a crew never takes disposal or delivery, even with a bin company per row", () => {
+    const bins = buildCatalogue(
+      [...rates, R({ id: "recRateF000000001", labourType: "Remove", spec: "OLD CARPET", contractor: "Crew B", rate: 0.5, cost: 0.3 }), R({ id: "recRateK000000001", labourType: "Disposal", spec: "SMALL BIN", contractor: "Bin Co", uom: "flat", rate: 300, cost: 240 })],
+      stairs,
+    );
+    expect(crewsOf(bins).map((c) => c.name)).not.toContain("Bin Co");
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, { ...lineFromEntry(bins.find((e) => e.key === "Disposal|SMALL BIN")!, "Disposal"), qty: 1 });
+    const before = q.options[0].lines[0].contractor;
+    const r = setCrew(q, opt, "New Crew", bins, true);
+    expect([r.quote.options[0].lines[0].contractor, r.quote.options[0].lines[0].newContractor, r.cannot.length]).toEqual([before, undefined, 0]);
+    expect(crewState(r.quote.options[0].lines[0], "New Crew", bins)).toBeNull();
+  });
+
   it("keeps the mark through a save's cleaning, on Rate Card lines only", () => {
     const clean = cleanEditorQuote({ options: [{ name: "A", lines: [
       { sourceKind: "rate", sourceId: "recRateA000000001", newContractor: "  New   Crew " },

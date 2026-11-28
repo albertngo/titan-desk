@@ -1470,8 +1470,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   already final keeps the name it went out with; the tab then reads as unsaved and Mark final saves first. A card whose
   name matches nobody says so and can't be marked final until someone is picked. The tab names any Rate Card contractor
   Titan Team doesn't spell the same (`unmatchedRateNames()`). Crews compare without case (`sameCrew()` in
-  `src/lib/editor/model.ts`), so options holding "ROY" keep their crew when the Rate Card says "Roy". Tested in
-  `tests/payout.test.ts`.
+  `src/lib/editor/model.ts`), so options holding "ROY" keep their crew when the Rate Card says "Roy". **Bins per bin
+  company (Albert, 2026-11-28: "Duplicate the existing Bin options to these on Airtable… The default to use on the quick
+  quotes is APS"; vault `05_decisions/2026-11-28-bin-companies-on-the-rate-card`):** the three Disposal: Bin rows have one
+  copy each for John - APS Disposal, Bayview Bin, In The Bin and Orion Waste (Needs Review, Copied From the Titan
+  Flooring Inc. row), and the quick form's bin choices use APS's rows. A crew is labour only (`crewWork()`): Disposal and
+  Delivery are never moved by a crew and their contractors are never offered as crews. Tested in `tests/payout.test.ts`
+  and `tests/editor.test.ts`.
 - **A new contractor is picked on the quote (Albert, 2026-11-28: "The 'New contractor' technically should come from the
   quoting side", then "Go with A. What this does is once it saves it creates the Titan Team Row and Selects in Airtable
   with the copied rates from the line item. If the row is a 'Needs Review' then the rate card shall continue to update he
