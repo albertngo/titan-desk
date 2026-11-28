@@ -100,6 +100,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Job photos for installers (Albert, 2026-11-25; vault `05_decisions/2026-11-25-installer-photo-gallery`): `/g/<token>` on the customer deployment, every CompanyCam photo with its description, signed by QUOTE_GALLERY_KEY.
 - Payout cards (Albert, 2026-11-04: "we have to also send the contractor a payout form… select the final sent options and summarize for the…
 - One contractor name, picked from Titan Team (Albert, 2026-11-28; vault `05_decisions/2026-11-28-one-contractor-name-titan-team-dropdown`): the payout card's contractor is a select of Notion Titan Team people, linked by row id; no typed names.
+- A new contractor is picked on the quote (Albert, 2026-11-28; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`): the save makes their Titan Team row and Needs Review Rate Card copies that follow their source.
 - Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends up being SENT… make it so t…
 - All quotes (2026-10-15).
 - Quote Description (Albert, 2026-11-03: "When we are quoting lets say; AMICA Stephen. It is ALWAYS at 200 Kenneth… But a different unit; o…
@@ -144,7 +145,10 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `createReviewRecord()` in the client may CREATE a row there (`REVIEW_TABLES`), and only one switched off and
    marked Needs Review (`REVIEW_MARKS`: Active unticked, Import Status / Review Status = Needs Review), without
    typecast; never an update, never a delete. Only `src/lib/quotes/customItems.ts` calls it. The boundary test pins
-   all of this. **App Settings (Albert, 2026-11-10):** the Settings page's one table, in `WRITABLE_TABLES`, written only by
+   all of this. **A new contractor's Rate Card rows (Albert, 2026-11-28):** `createContractorRow()` in the client may CREATE
+   a Rate Card row that copies one already there for a person named on a quote: switched ON, Needs Review (`COPY_MARKS`),
+   Copied From exactly one row, with typecast so the Contractor choice is added; never an update, never a delete. Only
+   `src/lib/quotes/newContractor.ts` calls it, and only `src/lib/quotes/save.ts` reaches that. **App Settings (Albert, 2026-11-10):** the Settings page's one table, in `WRITABLE_TABLES`, written only by
    `src/lib/settings/settings.ts` (`saveSetting()`, admins only, every change appended to the row's Log). It holds switches and
    dials only; keys, tokens and webhook addresses stay in Vercel. **Payment requests (2026-11-27):** Quotes → Payment Requests
    is written only by `src/lib/quotes/paymentRequest.ts`, which also writes one Edit Log line on the contract version.
@@ -258,8 +262,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    outside `allowed()`: queries of those four data sources, reading pages and blocks, creating a page in Project Costs or
    under the boards page, updating a page, appending blocks, deleting a block, uploading a picture. Never a database or data
    source changed, never a page moved. Reached only from `src/lib/notion/team.ts` (since 2026-11-28, the payout cards'
-   list of contractors: one query of Titan Team, nothing written, imported only by `src/lib/quotes/payouts.ts` and
-   `src/lib/notion/projectCosts.ts`), `src/lib/notion/projectStatus.ts` (since 2026-11-27, the Won and Complete views on All quotes and
+   list of contractors: one query of Titan Team, and since the same day one write, creating a Titan Team row for a
+   contractor named on a quote (Name, Role, Active), imported only by `src/lib/quotes/payouts.ts`,
+   `src/lib/notion/projectCosts.ts` and `src/lib/quotes/newContractor.ts`; never from the payout card), `src/lib/notion/projectStatus.ts` (since 2026-11-27, the Won and Complete views on All quotes and
    payment requests: queries of Titan Projects and Titan Team and one project page read for its PM, never a write,
    imported only by `src/lib/quotes/projects.ts` and `src/lib/quotes/paymentRequest.ts`), `src/lib/notion/projectCosts.ts` (the only Project Costs writer:
    only lines carrying its card mark, never once paid; called only from `src/lib/quotes/payouts.ts`) and

@@ -1472,6 +1472,26 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Titan Team doesn't spell the same (`unmatchedRateNames()`). Crews compare without case (`sameCrew()` in
   `src/lib/editor/model.ts`), so options holding "ROY" keep their crew when the Rate Card says "Roy". Tested in
   `tests/payout.test.ts`.
+- **A new contractor is picked on the quote (Albert, 2026-11-28: "The 'New contractor' technically should come from the
+  quoting side", then "Go with A. What this does is once it saves it creates the Titan Team Row and Selects in Airtable
+  with the copied rates from the line item. If the row is a 'Needs Review' then the rate card shall continue to update he
+  rates from whichever the source of the row is"; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`).** In the
+  editor, a Rate Card line's Contractor select and the option's Crew select list the card's contractors, then **Someone
+  else** (Titan Team people with no row for the work, from `loadPayees()`), then **+ New contractor…** (a name, asked in
+  `src/components/editor/NewContractor.tsx`). A person with no row takes the line as it is (`setNewContractor()`: same
+  price, cost and source row, `newContractor` set); a new crew does the same for every line there is a choice of
+  (`setCrew(..., copy = true)`; shared rows stay). Nothing is made until the quote saves: `saveDraft()` and
+  `saveAsNewVersion()` call `makeNewContractors()` (`src/lib/quotes/newContractor.ts`, rules pure in
+  `src/lib/catalog/contractorCopy.ts`) before planning the writes: each person's Notion Titan Team row (the one by that Name,
+  else a new one: Role Subcontractor, Active; `ensurePayee()` in `src/lib/notion/team.ts`), then one Rate Card copy per
+  source row and person (`createContractorRow()`: the work, unit, rates, costs, minimum, waste, default material and
+  wording copied; Contractor = the name, added as a choice by typecast; Active ticked; Import Status Needs Review; **Copied
+  From** the source; a note saying where it came from), unless the card already has that work for that person, then the
+  lines point at their rows. Repeating a save makes nothing twice. While a copy is Needs Review the Airtable automation
+  "Rate Card: Needs Review copies follow their source" (`wflMwEdNAVTW7lEIH`) keeps its Rate, Labor Cost, Material Cost,
+  Min Charge, Default Waste and UoM on the source's; set it to OK to give the person their own rates. An autosave that
+  made rows reloads the card. Stair Items have no contractor, so this is Rate Card lines only. The payout card still only
+  picks. Tested in `tests/editor.test.ts` and `tests/boundary.test.ts`.
 - **Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).** The
   payout card's **Mark final** (it was Push to CompanyCam) keeps the picture on Quotes → Payout Cards, then
   `syncCardToProjectCosts()` (`src/lib/notion/projectCosts.ts`) writes the card to Notion **Project Costs**: one Labor line

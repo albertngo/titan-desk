@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
 import { PastQuotes } from "@/components/PastQuotes";
 import { copyPastOptions, pastNote } from "@/lib/editor/past";
+import { NewContractorForm } from "./NewContractor";
 import { autosaveVersionAction, quickFormAction, productBoxesAction, quickOptionAction, saveAsNewVersionAction, saveVersionAction, setDraftBasisAction } from "@/app/q/[id]/edit/actions";
 import { estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "@/components/QuickWork";
 import type { QuickChoice, QuickProfile } from "@/lib/quick/plan";
@@ -37,6 +38,7 @@ import { manualLine,
   removeOption,
   revertLine,
   setContractor,
+  setNewContractor,
   sameCrew,
   setCrew,
   setMaterial,
@@ -96,6 +98,9 @@ const WORK_SECTIONS = SECTIONS.filter((s) => s !== "Exclusions" && s !== DISCOUN
 type Draft = { savedAt: string; quote: EditorQuote; base?: string };
 
 /** Autosave (2026-11-05): how long after the last change a Draft saves itself, and how long it waits to try again offline. */
+/** Select values for a Titan Team person who has no row for the work yet, and for + New contractor (2026-11-28). */
+const PERSON = "person:";
+const NEW_PERSON = "__new_person__";
 const AUTOSAVE_AFTER_MS = 4000;
 const AUTOSAVE_RETRY_MS = 30_000;
 /** `paused`: a save was refused. A conflict holds autosave until someone acts; anything else, until the next edit. */
@@ -203,6 +208,7 @@ export default function Editor({
   copyFrom = null,
   copyAll = false,
   stairsFloor = null,
+  people = [],
 }: {
   initial: EditorQuote;
   card: RateCard;
@@ -224,6 +230,11 @@ export default function Editor({
   copyAll?: boolean;
   /** The stairs margin floor from Settings (2026-11-26): a stairs option under it warns on its price card. */
   stairsFloor?: number | null;
+  /**
+   * Notion Titan Team (2026-11-28), active first: anyone here can take a Rate Card line or a whole option even without a
+   * row for the work; the save makes their row as a copy. Empty in Customer view or when Notion can't be read.
+   */
+  people?: { name: string; active: boolean }[];
 }) {
   const router = useRouter();
   const key = draftKey(initial);
@@ -296,6 +307,8 @@ export default function Editor({
   /** A change waiting on the hold's confirmation (2026-11-21): applied only when someone presses Apply. */
   const [holdAsk, setHoldAsk] = useState<{ quote: EditorQuote; changes: HoldChange[] } | null>(null);
   const [crewNote, setCrewNote] = useState<string | null>(null);
+  // + New contractor (2026-11-28): the line, or the whole option's crew, that the name is for.
+  const [newFor, setNewFor] = useState<{ kind: "line"; lineId: string; label: string } | { kind: "crew" } | null>(null);
   /** What Airtable holds, in its own ids: the version as the editor opened it, then each autosave's read back (2026-11-05). */
   const [saved, setSaved] = useState<EditorQuote>(initial);
   /** The record each line and option the editor made became, by an autosave; the screen keeps its own ids. */
@@ -376,8 +389,9 @@ export default function Editor({
     setRestoredAt(null);
     setSaveError(null);
     setAuto({ state: "saved", at: new Date().toISOString() });
-    // The Send card in the editor (2026-11-06) checks the version as Airtable now has it.
-    if (hasSendCard) router.refresh();
+    // The Send card in the editor (2026-11-06) checks the version as Airtable now has it; a new contractor's rows
+    // (2026-11-28) are on the Rate Card now, so the card is read again.
+    if (hasSendCard || r.made?.length) router.refresh();
   }, [version.id, initial, key, hasSendCard, router]);
 
   // A refusal that wasn't a conflict (a payment schedule that doesn't add up) waits for the edit that fixes it.
@@ -584,6 +598,11 @@ export default function Editor({
 
   const sandFlagOf = (l: EditorLine) => (option ? sandFlag(l, option.lines) : null);
 
+  /** A Rate Card line someone without a row for the work can take, by a copy of its row (2026-11-28). */
+  const canCopy = (l: EditorLine) => l.sourceKind === "rate" && Boolean(l.sourceId) && entryFor(l, catalogue)?.kind === "rate";
+  /** Titan Team people not already among `names`, active first. */
+  const othersFor = (names: (string | null | undefined)[]) => people.filter((p) => !names.some((n) => sameCrew(n, p.name)));
+
   const row = (l: EditorLine) => {
     if (!option) return null;
     const total = lineTotal(l);
@@ -658,18 +677,34 @@ export default function Editor({
         </td>
         {!customer && (
           <td data-label="Contractor">
-            {contractors.length > 1 ? (
+            {contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
                 aria-label="Contractor"
                 value={l.contractor ?? ""}
-                onChange={(e) => apply(setContractor(quote, option.id, l.id, e.target.value, pricing))}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === NEW_PERSON) return setNewFor({ kind: "line", lineId: l.id, label: l.description || "this line" });
+                  if (v.startsWith(PERSON)) return apply(setNewContractor(quote, option.id, l.id, v.slice(PERSON.length), pricing));
+                  apply(setContractor(quote, option.id, l.id, v, pricing));
+                }}
               >
                 {contractors.map((c, i) => (
                   <option key={c.name} value={c.name}>
                     {c.name} · {money(c.cost)}{i === 0 ? " ★" : ""}
                   </option>
                 ))}
+                {l.contractor && !contractors.some((c) => c.name === l.contractor) && (
+                  <option value={l.contractor}>{l.newContractor ? `${l.contractor} · new, made on save` : l.contractor}</option>
+                )}
+                {canCopy(l) && othersFor(contractors.map((c) => c.name).concat(l.contractor ?? [])).length > 0 && (
+                  <optgroup label="Someone else (copies this rate)">
+                    {othersFor(contractors.map((c) => c.name).concat(l.contractor ?? [])).map((p) => (
+                      <option key={p.name} value={`${PERSON}${p.name}`}>{p.name}</option>
+                    ))}
+                  </optgroup>
+                )}
+                {canCopy(l) && <option value={NEW_PERSON}>+ New contractor…</option>}
               </select>
             ) : (
               <span className="muted">{l.contractor ?? "-"}</span>
@@ -1187,7 +1222,9 @@ export default function Editor({
                           className="in"
                           value={crews.find((c) => sameCrew(c.name, option.crew))?.name ?? option.crew ?? ""}
                           onChange={(e) => {
-                            const r = setCrew(quote, option.id, e.target.value || null, pricing);
+                            const v = e.target.value;
+                            if (v === NEW_PERSON) return setNewFor({ kind: "crew" });
+                            const r = v.startsWith(PERSON) ? setCrew(quote, option.id, v.slice(PERSON.length), pricing, true) : setCrew(quote, option.id, v || null, pricing);
                             apply(r.quote);
                             const said = [
                               r.kept.length ? `${r.kept.length} line${r.kept.length === 1 ? " was" : "s were"} set by hand and kept (${r.kept.map((l) => l.description).join(", ")}).` : null,
@@ -1203,6 +1240,15 @@ export default function Editor({
                               {c.cannot ? ` · can't do ${c.cannot}` : ""}
                             </option>
                           ))}
+                          {option.crew && !crews.some((c) => sameCrew(c.name, option.crew)) && <option value={option.crew}>{option.crew}</option>}
+                          {othersFor(crews.map((c) => c.name).concat(option.crew ?? [])).length > 0 && (
+                            <optgroup label="Someone else (copies this option's rates)">
+                              {othersFor(crews.map((c) => c.name).concat(option.crew ?? [])).map((p) => (
+                                <option key={p.name} value={`${PERSON}${p.name}`}>{p.name}</option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <option value={NEW_PERSON}>+ New contractor…</option>
                         </select>
                       </label>
                     )}
@@ -1238,6 +1284,21 @@ export default function Editor({
                     <p className="lvl-note" role="status">
                       {crewNote}
                     </p>
+                  )}
+                  {newFor && !customer && (
+                    <NewContractorForm
+                      forWhat={newFor.kind === "crew" ? `every line of ${option.name || "this option"}` : `"${newFor.label}"`}
+                      onCancel={() => setNewFor(null)}
+                      onUse={(name) => {
+                        if (newFor.kind === "line") apply(setNewContractor(quote, option.id, newFor.lineId, name, pricing));
+                        else {
+                          const r = setCrew(quote, option.id, name, pricing, true);
+                          apply(r.quote);
+                          setCrewNote(r.kept.length ? `${r.kept.length} line${r.kept.length === 1 ? " was" : "s were"} set by hand and kept (${r.kept.map((l) => l.description).join(", ")}).` : null);
+                        }
+                        setNewFor(null);
+                      }}
+                    />
                   )}
                   {holdNote && (
                     <p className="lvl-note warn" role="alert">

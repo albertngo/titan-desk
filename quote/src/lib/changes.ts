@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "new",
+    title: "New contractor, picked on the quote",
+    details: [
+      "In the editor, a Rate Card line's Contractor and the option's Crew now also list everyone in Notion Titan Team under Someone else, and end with + New contractor… to type a name.",
+      "Someone without rates for that work takes the line at its current price and cost. When the quote saves, they get a Titan Team row and their own Rate Card rows, copied from those lines and marked Needs Review, so they show up on the payout card and on the next quote.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "changed",
     title: "Payout cards: pick the contractor from Titan Team",
     details: [
