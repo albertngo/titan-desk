@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "A receipt is a statement until it's paid in full",
+    details: [
+      "The R- document (when HST isn't on every line) is now called a Statement while there's a balance owing, and a Receipt once the project is paid in full.",
+      "It shows on the PDF, the email that sends it, the final payment request and the card on the quote page. The R- number and the link the customer already has stay the same. Invoices are unchanged.",
+    ],
+  },
+  {
     date: "2026-11-27",
     kind: "new",
     title: "+C/O: a quick change order from Won and Complete",

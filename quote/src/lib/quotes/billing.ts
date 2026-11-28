@@ -11,9 +11,9 @@ import {
   billingTotals,
   cleanPayments,
   contractCopy,
+  docTitle,
   isBillingNumber,
   kindReason,
-  kindTitle,
   parseSnapshot,
   serializeSnapshot,
   shownTotals,
@@ -21,6 +21,7 @@ import {
   voidLogWhat,
   type BillingKind,
   type BillingSnapshot,
+  type DocTitle,
   type Payment,
 } from "@/lib/billing/doc";
 import { sendMessage } from "@/lib/make/client";
@@ -57,7 +58,7 @@ const FIELDS = { invoice: INVOICE, receipt: RECEIPT } as const;
 
 export type BillingState = {
   kind: BillingKind;
-  title: string;
+  title: DocTitle;
   reason: string;
   number: string | null;
   issuedAt: string | null;
@@ -143,7 +144,8 @@ export async function billingState(versionId: string): Promise<BillingState | nu
   const t = payments ? billingTotals({ copy: c.copy, payments }) : null;
   return {
     kind: c.kind,
-    title: kindTitle(c.kind),
+    // Statement until paid in full, then Receipt (2026-11-28); unread payments read as a Statement.
+    title: docTitle(c.kind, t ? t.balance : null),
     reason: kindReason(c.kind, c.copy),
     number: mine && isBillingNumber(c.kind, mine.fields[F.number]) ? (mine.fields[F.number] as string) : null,
     issuedAt: mine ? str(mine.fields[F.issuedAt]) : null,
@@ -247,12 +249,12 @@ async function exportDoc(versionId: string, who: string, did: "exported" | "emai
  * with today's payments every time), for the request to attach. Called only from src/lib/quotes/paymentRequest.ts, which
  * checked the quoter. Returns the document, or why not.
  */
-export type RequestDoc = { title: "Invoice" | "Receipt"; number: string; file: string };
+export type RequestDoc = { title: DocTitle; number: string; file: string };
 export async function billingForRequest(versionId: string, who: string): Promise<RequestDoc | string> {
   await requireQuoterPerson();
   const r = await exportDoc(versionId, who, "exported", { showCredit: false });
   if (typeof r === "string") return r;
-  return { title: kindTitle(r.snap.kind) as "Invoice" | "Receipt", number: r.snap.number, file: billingFile(r.snap.kind, r.snap.number) };
+  return { title: docTitle(r.snap.kind, shownTotals(r.snap).balance), number: r.snap.number, file: billingFile(r.snap.kind, r.snap.number) };
 }
 
 /** Export: issue the number the first time, refresh the payments every time. The PDF is then at /q/<id>/billing. */
@@ -266,7 +268,7 @@ export async function issueBilling(versionId: string, choice: BillingChoice): Pr
   } catch {
     notes.push("Airtable didn't record it in the version's history.");
   }
-  return { ok: true, number: r.snap.number, title: kindTitle(r.snap.kind), payments: r.snap.payments.length, voided: r.voided, warning: notes.join(" ") || null };
+  return { ok: true, number: r.snap.number, title: docTitle(r.snap.kind, shownTotals(r.snap).balance), payments: r.snap.payments.length, voided: r.voided, warning: notes.join(" ") || null };
 }
 
 /** Email the customer the document, the PDF attached. */
@@ -289,7 +291,7 @@ export async function emailBilling(versionId: string, choice: BillingChoice): Pr
   const t = shownTotals(r.snap);
   const { pdfUrl } = customerLinks(base, fresh.customerToken, billingFile(r.snap.kind, r.snap.number));
   const from = { email: person.email, firstName: firstNameOf(person) };
-  const doc = { title: kindTitle(r.snap.kind) as "Invoice" | "Receipt", number: r.snap.number, ...t };
+  const doc = { title: docTitle(r.snap.kind, t.balance), number: r.snap.number, ...t };
   const to = { contactId, firstName: fresh.link.firstName ?? null, pdfUrl };
   // From the person sending, named, then bare, as a quote is sent; never anyone else (2026-11-04).
   const attempts = fromAttempts(from, r.snap.copy.company.email);

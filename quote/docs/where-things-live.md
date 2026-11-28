@@ -1381,6 +1381,15 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   card on the quote page (`BillingCard`); writer `src/lib/quotes/billing.ts`. Customer documents only: Lightspeed
   stays the sale of record and the A/R, and nothing posts to QuickBooks or Lightspeed. Tested in
   `tests/billing.test.ts`.
+- **Statement until paid in full, then Receipt (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-statement-until-paid-then-receipt`: "call it a statement until paid in full, then
+  receipt.").** The R- document is titled **Statement** while the balance it shows is anything above nothing, and
+  **Receipt** once it is paid in full (an overpayment, credit shown or not, counts as paid). `docTitle()` in
+  `src/lib/billing/doc.ts` decides it from the totals the document shows; a balance not known (the payments couldn't
+  be read) is a Statement. The title shows in the PDF heading and its number label, the billing email (subject,
+  eyebrow, button), the final payment request that attaches it and the quote page's card. The R- number and the file
+  name (`Receipt-R-….pdf`, `kindTitle()`) don't change, so a link the customer already has keeps working. The invoice
+  (INV-) is always an Invoice.
 - **The HST flips after a number was issued (Albert, 2026-10-31,** replacing "ask Albert before a second number":
   "the old invoice is considered void… continue creating a receipt", then the same day: "a fluid switch, back and
   forth. Whatever we email through, we'll include. Whatever we don't, stay in the background"). Each kind keeps one

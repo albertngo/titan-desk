@@ -1036,7 +1036,7 @@ export function resendSmsMessage(copy: CustomerCopy, to: ResendTo, sender: Sende
  */
 export function billingEmailMessage(
   copy: CustomerCopy,
-  doc: { title: "Invoice" | "Receipt"; number: string; total: number; paid: number; balance: number; credit: number; itemised?: boolean },
+  doc: { title: "Invoice" | "Statement" | "Receipt"; number: string; total: number; paid: number; balance: number; credit: number; itemised?: boolean },
   to: { contactId: string; firstName: string | null; pdfUrl: string },
   sender: Sender | null = null,
   options: { emailFrom?: string | null } = {},
@@ -1098,7 +1098,7 @@ export type PaymentAsk = {
   /** How the stage is paid (its Pay), for the how-to-pay sentence; null = e-transfer. */
   pay: CopyStage["pay"];
   /** The invoice or receipt, attached to the final request. */
-  doc: { title: "Invoice" | "Receipt"; number: string; pdfUrl: string } | null;
+  doc: { title: "Invoice" | "Statement" | "Receipt"; number: string; pdfUrl: string } | null;
   /** Marked Test, for whom it would have gone to (and who would have been cc'd). */
   testFor: string | null;
 };
