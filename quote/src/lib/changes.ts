@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Prices and a total in the customer's payment schedule",
+    details: [
+      "On a customer's quote with no Accept button (a preliminary, or a link past its date), the payment schedule at the end now shows each option's price beside its name, as on its tab.",
+      "Under the choices, the options picked are listed with their prices, then HST and the total, before the payments. On a preliminary it shows the ranges and the total range with HST.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "The customer's payment schedule follows the option they are looking at",
     details: [
       "On a customer's quote, the option open in the Flooring tabs and the one open in the Stairs tabs (and the flooring picked in Choose your flooring) are now the ones ticked in the Accept panel and the payment schedule at the end, so scrolling down shows the schedule for what they were looking at.",

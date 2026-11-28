@@ -1119,7 +1119,11 @@ a.chip.accent:hover { text-decoration: underline; }
 .cq-plan h2 { margin: 0; font-size: 20px; }
 .cq-plan fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cq-plan legend { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-faint); margin-bottom: 4px; }
-.cq-plan .acc-opts label { grid-template-columns: auto 1fr; }
+.cq-plan .acc-opts label { grid-template-columns: auto 1fr auto; }
+.acc-sum.cq-plan-sum .tot { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.cq-plan-sum dt { min-width: 0; }
+@media (max-width: 560px) { .cq .cq-plan .acc-opts label { grid-template-columns: auto 1fr; row-gap: 2px; } .cq-plan .acc-opts .amt { grid-column: 2; font-size: 14px; } }
+.acc-sum.cq-plan-sum div:not(.tot) dd { color: var(--fg-dim); }
 .cq-plan .cq-pay { order: 0; }
 .cq-plan-note { margin: 0; font-size: 13.5px; color: var(--fg-dim); }
 .cq-accept h2 { margin: 0; font-size: 20px; }
