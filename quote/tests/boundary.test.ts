@@ -692,14 +692,18 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
 
   it("the send log only sets Project Week Status and adds lines on a Titan Team row, and only after a Send (2026-11-25)", () => {
     const log = code(all.find((f) => f.rel === "lib/projectWeek/log.ts")!.text);
-    expect(log.match(/notionPayout\(/g)?.length).toBe(2);
+    expect(log.match(/notionPayout\(/g)?.length).toBe(3);
     expect(log).toMatch(/\[TEAM\.sendStatus\]: \{ status: \{ name: "Nothing to Send" \} \}/);
+    // The snapshot column's rename (2026-11-28): one read of the same row, only to see which name the column has.
+    expect(log.match(/notionPayout\("GET"/g)?.length).toBe(1);
+    expect(log).toMatch(/const col = keepIt \? snapshotKey\(\(await notionPayout\("GET", `\/pages\/\$\{memberId\}`\)\)\.properties/);
     // Lines go into the Project Week column only; the columns are made once (appendBlocks on the page) when missing.
     expect(log.match(/appendBlocks\(/g)?.length).toBe(2);
     expect(log).toMatch(/appendBlocks\(memberId, dispatchLogBlocks\(\)\)/);
     expect(log).toMatch(/appendBlocks\(\s*column,/);
     expect(log).toMatch(/notionPayout\("PATCH", `\/pages\/\$\{memberId\}`, \{ properties: \{ \[TEAM\.sendStatus\]: \{ status: \{ name: status \} \}, \.\.\.sent, \.\.\.keep \} \}\)/);
-    expect(log).toMatch(/const keep = status === "Sent Successfully" && list\.every\(\(e\) => !e\.test\) && snap \?/);
+    expect(log).toMatch(/const keepIt = status === "Sent Successfully" && list\.every\(\(e\) => !e\.test\) && snap;/);
+    expect(log).toMatch(/const keep = keepIt \? \{ \[col\]: \{ rich_text: chunks\(snap\) \} \} : \{\};/);
     expect(log).toMatch(/const sent = status === "Sent Successfully" \? \{ \[TEAM\.sentDate\]: \{ date: \{ start: at\.toISOString\(\) \} \} \} : \{\};/);
     expect(log).not.toMatch(/"DELETE"|"POST"/);
     expect(all.filter((f) => /from ["'](@\/lib\/projectWeek\/|\.\/)log["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);

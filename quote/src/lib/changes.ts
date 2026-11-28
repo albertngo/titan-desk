@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Titan Team: Project Week Last Sent is now Project Week Snapshot",
+    details: [
+      "The column never held a date: it is the app's note of what the last Project Week text said, so the next one can say what changed. The date of the last send is Project Week Sent. Leave the Snapshot column alone.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "Won and Complete rows are easier to read",
     details: [
       "On All quotes, Won and Complete, each project's details now sit in their own box under the row: the job (dates, walkthrough, work orders), then the money (contract, paid, balance), then the buttons, each set apart by a line.",

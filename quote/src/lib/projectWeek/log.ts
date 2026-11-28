@@ -1,7 +1,7 @@
 import "server-only";
 import { appendBlocks, childrenOf, notionPayout, type NotionBlock } from "@/lib/notion/payoutApi";
 import { dispatchLogBlocks, isDispatchColumns, logLine, memberStatus, type LogEntry } from "./model";
-import { TEAM } from "./rows";
+import { snapshotKey, TEAM } from "./rows";
 
 /**
  * The send log on each Titan Team row (Albert, 2026-11-25: "a status in the view to show Sent Successfully vs Needs
@@ -60,10 +60,13 @@ export async function writeLog(entries: LogEntry[], week: { mon: string; sun: st
       const status = memberStatus(list);
       // Project Week Sent (Albert, 2026-11-25): moves only when everything went out; a failed press leaves the last good date.
       const sent = status === "Sent Successfully" ? { [TEAM.sentDate]: { date: { start: at.toISOString() } } } : {};
-      // Project Week Last Sent (2026-11-25): what this text said, kept only after a live text that fully went out, so a
+      // The snapshot (2026-11-25): what this text said, kept only after a live text that fully went out, so a
       // test or a failed send never becomes the thing the next text compares against.
       const snap = snaps.get(memberId);
-      const keep = status === "Sent Successfully" && list.every((e) => !e.test) && snap ? { [TEAM.lastSent]: { rich_text: chunks(snap) } } : {};
+      // Project Week Snapshot since 2026-11-28 (was Last Sent): the row says which name the column has today.
+      const keepIt = status === "Sent Successfully" && list.every((e) => !e.test) && snap;
+      const col = keepIt ? snapshotKey((await notionPayout("GET", `/pages/${memberId}`)).properties as Record<string, unknown> | undefined) : TEAM.lastSent;
+      const keep = keepIt ? { [col]: { rich_text: chunks(snap) } } : {};
       await notionPayout("PATCH", `/pages/${memberId}`, { properties: { [TEAM.sendStatus]: { status: { name: status } }, ...sent, ...keep } });
       const column = await projectWeekColumn(memberId);
       await appendBlocks(

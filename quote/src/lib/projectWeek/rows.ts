@@ -14,7 +14,7 @@ export type Row = { id: string; properties?: Props };
 export const CARD_MARK = "quote-card:";
 export const cardMark = (quoteRecordId: string, cardId: string) => `${CARD_MARK}${quoteRecordId}/${cardId}`;
 
-export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Rate Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Last Sent", notionUser: "Notion User" } as const;
+export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Rate Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Snapshot", notionUser: "Notion User" } as const;
 export const PROJECT = { customer: "Name", street: "Street Address", city: "City", phone: "Contact", type: "Project Type", start: "Confirmed Start Date", end: "Project End Date", contractors: "Contractor", shareLink: "CCAM Share Link", camUrl: "CompanyCam Link", pm: "Project Manager", quoteLink: "Quote Link" } as const;
 export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source" } as const;
 export const WORK_ORDER = { status: "Status", contractor: "Contractor To Fix", project: "Project" } as const;
@@ -60,6 +60,13 @@ export function cleanGroupId(v: string | null): string | null {
   return v.match(/\d{8,}(?:-\d+)?@g\.us/)?.[0] ?? (v.trim() || null);
 }
 
+/**
+ * The snapshot column's old name (Albert, 2026-11-28: it read like a date). Notion renames a column in place, so until
+ * every deployment runs this code the column may carry either name: read both, and write whichever the row has.
+ */
+export const LAST_SENT_OLD = "Project Week Last Sent";
+export const snapshotKey = (props: Record<string, unknown> | undefined): string => (props && !(TEAM.lastSent in props) && LAST_SENT_OLD in props ? LAST_SENT_OLD : TEAM.lastSent);
+
 export function memberOf(r: Row): Member {
   const p = r.properties ?? {};
   return {
@@ -70,7 +77,7 @@ export function memberOf(r: Row): Member {
     groupId: cleanGroupId(text(p[TEAM.groupId])),
     email: text(p[TEAM.email]),
     boardUrl: text(p[TEAM.boardUrl]),
-    lastSent: text(p[TEAM.lastSent]),
+    lastSent: text(p[snapshotKey(p)]),
     lastSentOn: dateStart(p[TEAM.sentDate]),
     userIds: people(p[TEAM.notionUser]),
     sendStatus: text(p[TEAM.sendStatus]),

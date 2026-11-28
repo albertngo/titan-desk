@@ -33,7 +33,7 @@ export type Member = {
   email?: string | null;
   /** Titan Team → Project Week Link: this installer's page, once made. */
   boardUrl: string | null;
-  /** Titan Team → Project Week Last Sent: the snapshot of the last live text (changes.ts), or null. */
+  /** Titan Team → Project Week Snapshot (Last Sent before 2026-11-28): the snapshot of the last live text (changes.ts), or null. */
   lastSent?: string | null;
   /** Titan Team → Project Week Sent, YYYY-MM-DD. */
   lastSentOn?: string | null;
