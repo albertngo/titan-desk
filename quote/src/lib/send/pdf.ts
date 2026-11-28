@@ -461,6 +461,9 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
    */
   function payments(b: BillStamp) {
     if (b.itemised === false) return paidInFull(b);
+    // E-transfer references on an invoice only (Albert, 2026-11-28: "Only show the e-transfer references when it is an
+    // Invoiced all HST bill").
+    const refs = b.title === "INVOICE";
     room(84 + b.payments.length * 21);
     y -= 6;
     doc.text(M, y, `PAYMENTS RECEIVED, AS OF ${longDate(b.asOf).toUpperCase()}`, { font: "B", size: 7.5, color: FAINT });
@@ -468,7 +471,7 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
     doc.rect(M, y - 6, RIGHT - M, 18, HEAD);
     doc.text(M + 6, y, "Date", { font: "B", size: 8, color: DIM });
     doc.text(M + 130, y, "Method", { font: "B", size: 8, color: DIM });
-    doc.text(M + 250, y, "Reference", { font: "B", size: 8, color: DIM });
+    if (refs) doc.text(M + 250, y, "Reference", { font: "B", size: 8, color: DIM });
     doc.text(COL.amount - 4, y, "Amount", { font: "B", size: 8, color: DIM, align: "right" });
     y -= 20;
     doc.text(M + 6, y, "Contract total", { font: "B", size: 9, color: INK });
@@ -486,7 +489,7 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
       if (room(16)) y -= 4;
       doc.text(M + 6, y, p.date ? longDate(p.date) : "", { size: 9, color: INK });
       doc.text(M + 130, y, p.method ?? "", { size: 9, color: INK });
-      doc.text(M + 250, y, wrap(p.reference ?? "", "R", 9, 170)[0] ?? "", { size: 9, color: DIM });
+      if (refs) doc.text(M + 250, y, wrap(p.reference ?? "", "R", 9, 170)[0] ?? "", { size: 9, color: DIM });
       doc.text(COL.amount - 4, y, `- ${money(p.amount)}`, { size: 9, color: INK, align: "right" });
       y -= 9;
       doc.line(M, y, RIGHT, y, RULE, 0.5);

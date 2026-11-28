@@ -1091,6 +1091,8 @@ export function billingEmailMessage(
 export type PaymentAsk = {
   /** "ready" (2026-11-27): the automatic reminder on a two-installment plan, the final to have ready, not due yet. */
   kind: "second" | "final" | "ready";
+  /** How many payments are in so far (2026-11-28: "Total paid so far: XXXXX (# payments)"). */
+  count?: number;
   /** On a "ready" reminder: the day the project should finish, when Notion has it (YYYY-MM-DD). */
   endsOn?: string | null;
   /** What is asked for now. */
@@ -1149,13 +1151,43 @@ export function paymentRequestEmailMessage(copy: CustomerCopy, ask: PaymentAsk, 
   return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(ask.doc && options.attach !== false ? { attachments: [ask.doc.pdfUrl] } : {}), ...(from ? { emailFrom: from } : {}), ...(cc.length ? { emailCc: cc } : {}) };
 }
 
+/** How to pay, short, for the end of the text's owing line (2026-11-28). */
+export function payShort(pay: CopyStage["pay"], ctx: { etransfer: string; quoteNumber: string; showroom?: string | null }): string {
+  const at = ctx.showroom ? `our showroom, ${ctx.showroom.replace(/\s*\n\s*/g, ", ")}` : "our showroom";
+  if (pay === "onsite") return "hand it to your project manager on site";
+  if (pay === "cashOnsite") return "cash, to your project manager on site";
+  if (pay === "cash") return `cash at ${at}, mention ${ctx.quoteNumber}`;
+  if (pay === "instore") return `in store at ${at}, mention ${ctx.quoteNumber}`;
+  return `e-transfer to ${ctx.etransfer}, with ${ctx.quoteNumber} in the message`;
+}
+
+const textLead = (ask: PaymentAsk) =>
+  ask.kind === "second"
+    ? "Your project is under way, and your second payment is due now."
+    : ask.kind === "ready"
+      ? `Your project is under way. Your final payment will be due when we finish${ask.endsOn ? `, which we expect on ${longDate(ask.endsOn)}` : ""}. Nothing is due today; this is just so it's ready.`
+      : "Your project is complete. Thank you for choosing us! Your final payment is due now.";
+
+/**
+ * The payment request text (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-payment-text-totals-and-references):
+ * the greeting, one line on where the project is, then "Total bill", "Total paid so far" with the number of payments, and
+ * "Total owing now" with how to pay it. A link only when `ask.doc` is set, which the caller does for an invoice only.
+ */
 export function paymentRequestSmsMessage(copy: CustomerCopy, ask: PaymentAsk, to: { contactId: string; firstName: string | null }, ctx: { etransfer: string }, sender: Sender | null = null): GhlMessage {
   const hi = greetingName(to.firstName);
   const whoFrom = sender?.firstName ? `it's ${sender.firstName} from ${copy.company.name}` : `it's ${copy.company.name}`;
-  const how = depositHow({ pay: ask.pay }, { etransfer: ctx.etransfer, quoteNumber: copy.quoteNumber, showroom: copy.company.address });
-  const doc = ask.doc ? `\n\nYour ${ask.doc.title.toLowerCase()}:\n${ask.doc.pdfUrl}` : "";
+  const how = payShort(ask.pay, { etransfer: ctx.etransfer, quoteNumber: copy.quoteNumber, showroom: copy.company.address });
   const test = ask.testFor ? `[Test for ${ask.testFor}] ` : "";
-  return { type: "SMS", contactId: to.contactId, message: gsmPlain(`${test}${hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`} ${askLead(ask)} ${how}`) + doc };
+  const n = ask.count;
+  const lines = [
+    `${test}${hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`} ${textLead(ask)}`,
+    "",
+    `Total bill: ${cad.format(ask.total)}`,
+    `Total paid so far: ${cad.format(ask.paid)}${typeof n === "number" ? ` (${n} payment${n === 1 ? "" : "s"})` : ""}`,
+    `${ask.kind === "ready" ? "Owing when we finish" : "Total owing now"}: ${cad.format(ask.due)} (${how})`,
+  ];
+  const doc = ask.doc ? `\n\nYour ${ask.doc.title.toLowerCase()}:\n${ask.doc.pdfUrl}` : "";
+  return { type: "SMS", contactId: to.contactId, message: lines.map((l) => (l ? gsmPlain(l) : "")).join("\n") + doc };
 }
 
 /* ---------- the link ---------- */
