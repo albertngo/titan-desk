@@ -14,6 +14,7 @@ import { acceptedVersionOf, getQuote, getRateCard, measuredOutOf, otherVersionsO
 import { refreshFromGhl } from "@/lib/quotes/refresh";
 import { fingerprint, preliminaryLocked } from "@/lib/quotes/savePlan";
 import { customerView } from "@/lib/view";
+import { loadPayees } from "@/lib/quotes/payouts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Edit quote" };
@@ -44,6 +45,9 @@ export default async function EditQuotePage({ params, searchParams }: { params: 
     : null;
   // The Send card in the editor (Albert, 2026-11-06), the same card the quote page shows; never in Customer view.
   const sending = customer ? null : await sendCardData(quote, customer);
+  // Who can take a Rate Card line or a whole option as a new contractor (2026-11-28): Notion Titan Team, staff view only.
+  const payees = customer ? null : await loadPayees();
+  const people = payees?.ok ? payees.team.map((p) => ({ name: p.name, active: p.active, roles: p.roles })) : [];
   const sendCard = sending?.props ? <SendQuote {...sending.props} /> : null;
   // Two measured quotes out (2026-11-07): Preliminary is no longer offered, here or on the next draft.
   const prelimLocked = preliminaryLocked(await measuredOutOf(quote));
@@ -53,7 +57,7 @@ export default async function EditQuotePage({ params, searchParams }: { params: 
       <TopBar email={email} />
       {/* The customer's GHL conversation beside the lines being priced: staff only, never in Customer view. */}
       {!customer && quote.link?.ghlContactId && <ConversationDrawer contactId={quote.link.ghlContactId} />}
-      <EditorClient initial={initial} card={card} backHref={`/q/${quote.id}`} version={version} customer={customer} swap={swap} swapTo={typeof swapTo === "string" && /^rec[A-Za-z0-9]{14}$/.test(swapTo) ? swapTo : null} sendCard={sendCard} copyFrom={!customer && typeof copy === "string" && /^rec[A-Za-z0-9]{14}$/.test(copy) ? copy : null} copyAll={all === "1"} lastWay={sending?.props?.lastSent?.way ?? null} stairsFloor={customer ? null : (await settings()).stairsMarginFloor} />
+      <EditorClient initial={initial} card={card} backHref={`/q/${quote.id}`} version={version} customer={customer} swap={swap} swapTo={typeof swapTo === "string" && /^rec[A-Za-z0-9]{14}$/.test(swapTo) ? swapTo : null} sendCard={sendCard} copyFrom={!customer && typeof copy === "string" && /^rec[A-Za-z0-9]{14}$/.test(copy) ? copy : null} copyAll={all === "1"} lastWay={sending?.props?.lastSent?.way ?? null} stairsFloor={customer ? null : (await settings()).stairsMarginFloor} people={people} />
     </>
   );
 }

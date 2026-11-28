@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, STAIR, STAIR_TABLE, T, WRITABLE_TABLES } from "../src/lib/airtable/fields";
+import { COPY_MARKS, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, STAIR, STAIR_TABLE, T, WRITABLE_TABLES } from "../src/lib/airtable/fields";
 
 /**
  * Structural rules for the quoting app, checked on the source text so a mistake fails CI
@@ -65,11 +65,21 @@ describe("Airtable boundary", () => {
     expect(REVIEW_MARKS[STAIR_TABLE]).toEqual([[STAIR.active, false], [STAIR.reviewStatus, "Needs Review"]]);
     const client = code(all.find((f) => f.rel === CLIENT)!.text);
     // The one function that passes review = true: it checks the table and the marks before anything leaves.
-    expect(client.match(/, true\)\) as AirtableRecord/g)?.length).toBe(1);
+    // Two since 2026-11-28: createReviewRecord and createContractorRow (its own block below).
+    expect(client.match(/, true\)\) as AirtableRecord/g)?.length).toBe(2);
     expect(client).toMatch(/export async function createReviewRecord\([^)]*\)[^{]*\{\s*const marks = REVIEW_MARKS\[table\];\s*if \(!REVIEW_TABLES\.includes\(table\) \|\| !marks\) throw[^\n]*\n\s*if \(!marks\.every\(\(\[f, v\]\) => fields\[f\] === v\)\) throw[^\n]*\n\s*return \(await write\("POST", table, table, /);
     const callers = all.filter((f) => f.rel !== CLIENT && /\bcreateReviewRecord\(/.test(code(f.text))).map((f) => f.rel);
     expect(callers).toEqual(["lib/quotes/customItems.ts"]);
     expect(all.find((f) => f.rel === "lib/quotes/customItems.ts")!.text).toMatch(/^import "server-only";/m);
+  });
+
+  it("a new contractor's Rate Card row (2026-11-28): a switched-on, Needs Review copy of one row, from one file, never an update", () => {
+    expect(COPY_MARKS).toEqual([[RATE.active, true], [RATE.importStatus, "Needs Review"]]);
+    const client = code(all.find((f) => f.rel === CLIENT)!.text);
+    expect(client).toMatch(/export async function createContractorRow\(fields: Record<string, unknown>\): Promise<AirtableRecord> \{\s*if \(!COPY_MARKS\.every\(\(\[f, v\]\) => fields\[f\] === v\)\) throw[^\n]*\n\s*const from = fields\[RATE\.copiedFrom\];\s*if \(!Array\.isArray\(from\) \|\| from\.length !== 1[^\n]*throw[^\n]*\n\s*if \([^\n]*RATE\.contractor[^\n]*throw[^\n]*\n\s*return \(await write\("POST", RATE_TABLE, RATE_TABLE, /);
+    expect(all.filter((f) => f.rel !== CLIENT && /\bcreateContractorRow\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/quotes/newContractor.ts"]);
+    expect(all.find((f) => f.rel === "lib/quotes/newContractor.ts")!.text).toMatch(/^import "server-only";/m);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/newContractor["']|from ["']\.\/newContractor["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/save.ts"]);
   });
 
   it("creates and updates records from the allowed files only", () => {
@@ -621,7 +631,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectStatus.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/notion\/projectCosts["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/payouts.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
   });
@@ -636,6 +646,19 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     const loader = code(all.find((f) => f.rel === "lib/quotes/projects.ts")!.text);
     expect(loader).toMatch(/await requireQuoter\(\);/);
     expect(loader).not.toMatch(/createRecords?\(|updateRecords?\(|notionPayout|\bfetch\(/);
+  });
+
+  it("Titan Team (2026-11-28): one query, and one write that only creates a row there, for a contractor named on a quote", () => {
+    const text = code(all.find((f) => f.rel === "lib/notion/team.ts")!.text);
+    expect(text).toMatch(/^import "server-only";/m);
+    expect([...text.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1])).toEqual(["DS.titanTeam"]);
+    expect([...text.matchAll(/notionPayout\("(\w+)", "([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["POST /pages"]);
+    expect(text).toMatch(/parent: \{ type: "data_source_id", data_source_id: DS\.titanTeam \}/);
+    expect(text).not.toMatch(/appendBlocks|uploadJpeg|childrenOf|"PATCH"|"DELETE"/);
+    const reaches = (f: { rel: string; text: string }) => /from ["']@\/lib\/notion\/team["']/.test(f.text) || (f.rel.startsWith("lib/notion/") && /from ["']\.\/team["']/.test(f.text));
+    expect(all.filter(reaches).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/quotes/newContractor.ts", "lib/quotes/payouts.ts"]);
+    // The payout card never makes anyone (Albert, 2026-11-28: "Without the create on the payout card").
+    expect(code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text)).not.toMatch(/ensurePayee/);
   });
 
   it("writes only lines it made: found by the card's mark, refused once paid", () => {

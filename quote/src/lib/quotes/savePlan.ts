@@ -66,6 +66,8 @@ function cleanLine(raw: unknown, i: number): EditorLine {
     spec: nullableText(r.spec),
     description: text(r.description),
     contractor: nullableText(r.contractor),
+    // A new contractor picked on the line (2026-11-28); made on save by src/lib/quotes/newContractor.ts.
+    ...(kind === "rate" && sourceId && nullableText(r.newContractor, 80) ? { newContractor: nullableText(r.newContractor, 80)!.replace(/\s+/g, " ") } : {}),
     materialId: kind === "rate" && isRecordId(r.materialId) ? r.materialId : null,
     ...(kind === "rate" && num(r.materialPrice) !== null ? { materialPrice: num(r.materialPrice)! } : {}),
     ...(kind === "rate" && num(r.materialCost) !== null ? { materialCost: num(r.materialCost)! } : {}),

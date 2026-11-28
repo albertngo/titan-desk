@@ -340,6 +340,11 @@ export const RATE = {
   productNote: "fldttQIgxw4WpiGec",
   /** 2026-11-06: how a line names this work, staff and customer alike; blank = "Labor Type | Specification". */
   wording: "fldOUi7gGpzh0eGjC",
+  /**
+   * 2026-11-28: the row a new contractor's row was copied from (`createContractorRow()`). While the copy is Needs Review,
+   * an Airtable automation keeps its rates on the source's ("Rate Card: Needs Review copies follow their source").
+   */
+  copiedFrom: "fldSdLuEIfSRicRyC",
 } as const;
 
 /** Install Materials (2026-10-16), read-only: what a Rate Card job's material can be swapped for. */
@@ -420,6 +425,16 @@ export const REVIEW_MARKS: Readonly<Record<string, readonly (readonly [string, u
     ["fldtGHMDHiTMc3uS4", "Needs Review"],
   ],
 };
+
+/**
+ * A new contractor's Rate Card row (Albert, 2026-11-28: "once it saves it creates the Titan Team Row and Selects in
+ * Airtable with the copied rates from the line item"): a copy of a row that is already on the card, so it is switched
+ * ON (the person is on the quote now), marked Needs Review, and points at the row it came from.
+ */
+export const COPY_MARKS: readonly (readonly [string, unknown])[] = [
+  ["fld2ZHDbhu8PYIJFe", true],
+  ["fldt43qJAQUirdaQ7", "Needs Review"],
+];
 
 /**
  * Quick Quote Choices (created 2026-10-15): one row per choice on the quick, preliminary form.

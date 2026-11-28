@@ -21,6 +21,12 @@ export type EditorLine = LineInput & {
   spec: string | null;
   description: string;
   contractor: string | null;
+  /**
+   * A person picked for this Rate Card line who has no row for the work yet (2026-11-28): `contractor` reads the same,
+   * `sourceId` stays the row it was on. The save makes their Titan Team row and a copy of that row for them, then points
+   * the line at it and drops this. See src/lib/catalog/contractorCopy.ts.
+   */
+  newContractor?: string;
   /** The Install Material picked for a Rate Card line (2026-10-16); null/absent = none. See `rateSnap`. */
   materialId?: string | null;
   /**
@@ -359,9 +365,11 @@ export function rateSnap(entry: RateEntry, c: CardContractor, materialId: string
 export const rateWording = (entry: RateEntry, material: MaterialRow | null) => `${entryWords(entry)}${material ? materialPart(material.group, materialWords(material)) : ""}`;
 
 /** Re-price a Rate Card line from the card for a contractor and material. Typed overrides stay as typed. */
-function snapLine(l: EditorLine, entry: RateEntry, c: CardContractor, materialId: string | null | undefined, level: ServiceLevel): EditorLine {
+function snapLine(line: EditorLine, entry: RateEntry, c: CardContractor, materialId: string | null | undefined, level: ServiceLevel): EditorLine {
   const s = rateSnap(entry, c, materialId, level);
   const material = s.material?.id ?? null;
+  const { newContractor: _new, ...l } = line;
+  void _new;
   return {
     ...l,
     contractor: c.name,
@@ -727,6 +735,24 @@ export function setContractor(q: EditorQuote, optionId: string, lineId: string, 
 }
 
 /**
+ * A person who has no Rate Card row for this line's work takes it (Albert, 2026-11-28: "once it saves it creates the
+ * Titan Team Row and Selects in Airtable with the copied rates from the line item"): the line keeps its price, cost and
+ * the row it was on, reads as theirs, and the save makes their row. A name already on the card for this work is an
+ * ordinary pick instead. Rate Card lines only.
+ */
+export function setNewContractor(q: EditorQuote, optionId: string, lineId: string, name: string, entries: CardEntry[]): EditorQuote {
+  const who = name.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!who) return q;
+  return mapLine(q, optionId, lineId, (l) => {
+    if (l.sourceKind !== "rate" || !l.sourceId) return l;
+    const e = entryFor(l, entries);
+    const known = e && e.kind === "rate" ? e.contractors.find((x) => sameCrew(x.name, who)) : undefined;
+    if (known && e && e.kind === "rate") return snapLine(l, e, known, l.materialId, levelOf(q.options.find((o) => o.id === optionId) ?? {}));
+    return { ...l, contractor: who, newContractor: who };
+  });
+}
+
+/**
  * Change an option's service level. Every labour line priced from the card is re-priced from the
  * card at the new level (same contractor, cost unchanged). A typed price (override) stays as typed.
  * A line whose card row no longer exists can't be re-priced from the card; it is left as it was and
@@ -772,11 +798,26 @@ export function setServiceLevel(
 
 export type Crew = { name: string; covers: number };
 
+/**
+ * Whether two contractor names are the same person, case and spacing aside (2026-11-28: the Rate Card's names became the
+ * Titan Team names, ROY → Roy, and options already hold the old crew name).
+ */
+export const sameCrew = (a: string | null | undefined, b: string | null | undefined) => {
+  const k = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  return k(a) !== "" && k(a) === k(b);
+};
+
+/**
+ * Work a crew takes (2026-11-28): labour. Disposal and Delivery go to the bin company or driver on the line, so they are
+ * never moved by a crew and their contractors are never offered as crews (the bin rows got one row per bin company).
+ */
+export const crewWork = (e: CardEntry | undefined): boolean => e?.kind === "rate" && !["disposal", "delivery"].includes(e.labourType.trim().toLowerCase());
+
 /** Every crew on the card, the one covering the most work first. */
 export function crewsOf(entries: CardEntry[]): Crew[] {
   const covers = new Map<string, number>();
   for (const e of entries)
-    if (e.kind === "rate" && e.contractors.length > 1) for (const c of e.contractors) covers.set(c.name, (covers.get(c.name) ?? 0) + 1);
+    if (e.kind === "rate" && crewWork(e) && e.contractors.length > 1) for (const c of e.contractors) covers.set(c.name, (covers.get(c.name) ?? 0) + 1);
   return [...covers].map(([name, n]) => ({ name, covers: n })).sort((a, b) => b.covers - a.covers || a.name.localeCompare(b.name));
 }
 
@@ -790,11 +831,12 @@ export type CrewState = "crew" | "hand" | "cannot" | null;
 
 export function crewState(l: EditorLine, crew: string | null | undefined, entries: CardEntry[]): CrewState {
   if (!crew || l.sourceKind !== "rate") return null;
+  if (l.newContractor) return sameCrew(l.newContractor, crew) ? "crew" : "hand";
   const e = entryFor(l, entries);
   if (!e) return "cannot";
-  if (e.kind !== "rate") return null;
-  if (!e.contractors.some((c) => c.name === crew)) return e.contractors.length > 1 ? "cannot" : null;
-  return l.contractor === crew ? "crew" : "hand";
+  if (e.kind !== "rate" || !crewWork(e)) return null;
+  if (!e.contractors.some((c) => sameCrew(c.name, crew))) return e.contractors.length > 1 ? "cannot" : null;
+  return sameCrew(l.contractor, crew) ? "crew" : "hand";
 }
 
 /**
@@ -809,6 +851,11 @@ export function setCrew(
   optionId: string,
   crew: string | null,
   entries: CardEntry[],
+  /**
+   * A new crew (2026-11-28): work offered by two or more contractors that this person has no row for is given to them
+   * anyway, as a copy of the row the line is on (`newContractor`), instead of being left as `cannot`.
+   */
+  copy = false,
 ): { quote: EditorQuote; kept: EditorLine[]; cannot: EditorLine[] } {
   const kept: EditorLine[] = [];
   const cannot: EditorLine[] = [];
@@ -822,7 +869,7 @@ export function setCrew(
         if (l.sourceKind !== "rate") return l;
         if (crewState(l, o.crew, entries) === "hand") {
           // Set by hand to someone else under the old crew: it stays. Already the new crew: nothing to say.
-          if (l.contractor !== crew) kept.push(l);
+          if (!sameCrew(l.contractor, crew)) kept.push(l);
           return l;
         }
         const e = entryFor(l, entries);
@@ -830,8 +877,10 @@ export function setCrew(
           cannot.push(l);
           return l;
         }
-        const c = e.contractors.find((x) => x.name === crew);
+        if (!crewWork(e)) return l;
+        const c = e.contractors.find((x) => sameCrew(x.name, crew));
         if (!c) {
+          if (e.contractors.length > 1 && copy && l.sourceId) return { ...l, contractor: crew, newContractor: crew };
           if (e.contractors.length > 1) cannot.push(l);
           return l;
         }

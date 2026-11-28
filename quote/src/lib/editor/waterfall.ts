@@ -1,5 +1,5 @@
 import { topChoices, waterfall, type QuickChoice, type QuickGroup } from "@/lib/quick/plan";
-import { lineFromEntry, type CardContractor, type CardEntry, type EditorLine, type PricedMaterial } from "./model";
+import { lineFromEntry, sameCrew, type CardContractor, type CardEntry, type EditorLine, type PricedMaterial } from "./model";
 import type { ServiceLevel } from "@/lib/pricing/service";
 
 /**
@@ -51,7 +51,7 @@ function placed(recordId: string, catalogue: CardEntry[], crew: string | null): 
     if (e.kind !== "rate") continue;
     const own = e.contractors.find((x) => x.recordId === recordId);
     if (!own) continue;
-    return { entry: e, c: (crew ? e.contractors.find((x) => x.name === crew) : undefined) ?? own };
+    return { entry: e, c: (crew ? e.contractors.find((x) => sameCrew(x.name, crew)) : undefined) ?? own };
   }
   return null;
 }

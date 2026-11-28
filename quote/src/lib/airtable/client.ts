@@ -1,6 +1,6 @@
 import "server-only";
 import { isCustomerDeployment } from "@/lib/mode";
-import { BASE_ID, REVIEW_MARKS, REVIEW_TABLES, WRITABLE_TABLES } from "./fields";
+import { BASE_ID, COPY_MARKS, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, WRITABLE_TABLES } from "./fields";
 
 /**
  * The ONLY file in quote/ that talks to Airtable, and the only one that reads
@@ -105,6 +105,19 @@ export async function createReviewRecord(table: string, fields: Record<string, u
   if (!REVIEW_TABLES.includes(table) || !marks) throw new AirtableError(`Refused: ${table} is not a review table`, 403);
   if (!marks.every(([f, v]) => fields[f] === v)) throw new AirtableError("Refused: a new card row must be switched off and marked Needs Review", 403);
   return (await write("POST", table, table, { fields, typecast: false, returnFieldsByFieldId: true }, true)) as AirtableRecord;
+}
+
+/**
+ * Create a new contractor's Rate Card row (Albert, 2026-11-28): a copy of a row already on the card, switched on, marked
+ * Needs Review, with Copied From set (`COPY_MARKS`). Typecast, so a Contractor name not yet a choice becomes one: the
+ * one select the copy can add. Refused for any other table or any other marks. Never an update, never a delete.
+ */
+export async function createContractorRow(fields: Record<string, unknown>): Promise<AirtableRecord> {
+  if (!COPY_MARKS.every(([f, v]) => fields[f] === v)) throw new AirtableError("Refused: a contractor's copy must be switched on and marked Needs Review", 403);
+  const from = fields[RATE.copiedFrom];
+  if (!Array.isArray(from) || from.length !== 1 || typeof from[0] !== "string" || !/^rec[A-Za-z0-9]{14}$/.test(from[0])) throw new AirtableError("Refused: a contractor's copy must say which row it was copied from", 403);
+  if (typeof fields[RATE.contractor] !== "string" || !String(fields[RATE.contractor]).trim()) throw new AirtableError("Refused: a contractor's copy needs the contractor", 403);
+  return (await write("POST", RATE_TABLE, RATE_TABLE, { fields, typecast: true, returnFieldsByFieldId: true }, true)) as AirtableRecord;
 }
 
 /** Change the given fields of one record in a quote table; every other field is left alone. */

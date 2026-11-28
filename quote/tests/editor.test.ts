@@ -45,6 +45,8 @@ import {
   setDiscountAmount,
   setTerms,
   setContractor,
+  setNewContractor,
+  sameCrew,
   setCrew,
   setServiceLevel,
   updateLine,
@@ -56,6 +58,9 @@ import { ACCEPTED_LINE } from "../src/lib/pricing/discounts";
 import type { MaterialRow, RateRow, StairRow } from "../src/lib/quotes/types";
 import { levelOf } from "../src/lib/pricing/service";
 import { cleanEditorQuote, optionFields } from "../src/lib/quotes/savePlan";
+import { applyCopies, copiesNeeded, copyFields, existingCopy, newNames, pairKey } from "../src/lib/catalog/contractorCopy";
+import { RATE } from "../src/lib/airtable/fields";
+import { fitsWork, rolesForWork } from "../src/lib/payout/team";
 
 // INVENTED rates and contractors only: this repo is public.
 const R = (o: Partial<RateRow>): RateRow => ({
@@ -861,5 +866,125 @@ describe("whole boxes on a product line (2026-11-17)", () => {
       expect(Math.round(fb.qty * (1 + waste) * 100) / 100).toBeGreaterThanOrEqual(Math.round(fb.up * box * 100) / 100);
       expect(fullBoxes({ qty: fb.qty, waste }, box)!.up).toBe(fb.up);
     }
+  });
+});
+
+describe("a new contractor from the quote (2026-11-28): the save copies the line's row for them", () => {
+  const cc = buildCatalogue(
+    [
+      ...rates,
+      R({ id: "recRateF000000001", labourType: "Remove", spec: "OLD CARPET", contractor: "Crew B", rate: 0.5, cost: 0.3 }),
+    ],
+    stairs,
+  );
+  const get = (key: string) => cc.find((e) => e.key === key)!;
+  function job() {
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, { ...lineFromEntry(get("Install|CLICK PLANK"), "Install"), qty: 100 });
+    q = addLine(q, opt, { ...lineFromEntry(get("Remove|OLD CARPET"), "Removal"), qty: 100 });
+    q = addLine(q, opt, { ...lineFromEntry(get("Disposal|SMALL BIN"), "Disposal"), qty: 1 });
+    return { q, opt };
+  }
+
+  it("a line keeps its price, cost and row, and reads as the new person's until it saves", () => {
+    const { q, opt } = job();
+    const l0 = q.options[0].lines[0];
+    const x = setNewContractor(q, opt, l0.id, "  New  Crew ", cc).options[0].lines[0];
+    expect([x.contractor, x.newContractor, x.sourceId, x.unitPriceSnap, x.unitCostSnap]).toEqual(["New Crew", "New Crew", l0.sourceId, l0.unitPriceSnap, l0.unitCostSnap]);
+    // Someone already on the card for this work is an ordinary pick.
+    const known = setNewContractor(q, opt, l0.id, "crew a", cc).options[0].lines[0];
+    expect([known.contractor, known.newContractor, known.sourceId]).toEqual(["Crew A", undefined, "recRateA000000001"]);
+    // Picking a contractor from the card again drops the mark.
+    const back = setContractor(setNewContractor(q, opt, l0.id, "New Crew", cc), opt, l0.id, "Crew B", cc).options[0].lines[0];
+    expect([back.contractor, back.newContractor]).toEqual(["Crew B", undefined]);
+  });
+
+  it("a new crew takes every line there is a choice of; shared rows stay", () => {
+    const { q, opt } = job();
+    const r = setCrew(q, opt, "New Crew", cc, true);
+    expect(r.quote.options[0].lines.map((l) => [l.contractor, l.newContractor ?? null])).toEqual([["New Crew", "New Crew"], ["New Crew", "New Crew"], ["Crew C", null]]);
+    expect(r.cannot).toEqual([]);
+    expect(crewState(r.quote.options[0].lines[0], "new crew", cc)).toBe("crew");
+    // Without the copy, as before: lines with no row for them are left and listed.
+    expect(setCrew(q, opt, "New Crew", cc).cannot.length).toBe(2);
+  });
+
+  it("crews match without case: an option saved as ROY keeps Roy's lines", () => {
+    expect(sameCrew("ROY", " roy ")).toBe(true);
+    expect(sameCrew("", "")).toBe(false);
+    const { q, opt } = job();
+    const a = setCrew(q, opt, "Crew A", cc).quote;
+    expect(crewState(a.options[0].lines[0], "CREW A", cc)).toBe("crew");
+  });
+
+  it("the save needs one copy per row and person, then points the lines at them", () => {
+    const { q, opt } = job();
+    let x = setCrew(q, opt, "New Crew", cc, true).quote;
+    x = addLine(x, opt, { ...lineFromEntry(get("Install|CLICK PLANK"), "Install"), qty: 5 });
+    x = setNewContractor(x, opt, x.options[0].lines[3].id, "new crew", cc);
+    const needs = copiesNeeded(x);
+    // The second install line is on the same row as the first: one copy serves both.
+    expect(x.options[0].lines[3].sourceId).toBe(x.options[0].lines[0].sourceId);
+    expect(needs.map((n) => [n.sourceId, n.name])).toEqual([
+      [x.options[0].lines[0].sourceId, "New Crew"],
+      [x.options[0].lines[1].sourceId, "New Crew"],
+    ]);
+    expect(newNames(needs)).toEqual([{ name: "New Crew", roles: ["Subcontractor"] }]);
+    const rows = new Map(needs.map((n, i) => [pairKey(n.sourceId, n.name), `recCopy00000000${i}0`.slice(0, 17)]));
+    const done = applyCopies(x, rows);
+    expect(done.options[0].lines.every((l) => !l.newContractor)).toBe(true);
+    expect(done.options[0].lines.map((l) => l.sourceId?.startsWith("recCopy") ?? false)).toEqual([true, true, false, true]);
+    expect(copiesNeeded(done)).toEqual([]);
+  });
+
+  it("offers only active people whose role fits the work, and gives a new person the role of their lines", () => {
+    expect([rolesForWork("Disposal"), rolesForWork("delivery"), rolesForWork("Install"), rolesForWork(null)]).toEqual([["Bin Disposal"], ["Delivery"], ["Subcontractor", "GC"], ["Subcontractor", "GC"]]);
+    const bins = { active: true, roles: ["Bin Disposal"] };
+    expect([fitsWork(bins, "Disposal"), fitsWork(bins, "Install"), fitsWork({ ...bins, active: false }, "Disposal"), fitsWork({ active: true, roles: ["GC"] }, "Remove")]).toEqual([true, false, false, true]);
+    expect(newNames([
+      { sourceId: "recRateD000000001", name: "Bin Co", labourType: "Disposal" },
+      { sourceId: "recRateA000000001", name: "bin co", labourType: "Install" },
+    ])).toEqual([{ name: "Bin Co", roles: ["Bin Disposal", "Subcontractor"] }]);
+  });
+
+  it("a crew never takes disposal or delivery, even with a bin company per row", () => {
+    const bins = buildCatalogue(
+      [...rates, R({ id: "recRateF000000001", labourType: "Remove", spec: "OLD CARPET", contractor: "Crew B", rate: 0.5, cost: 0.3 }), R({ id: "recRateK000000001", labourType: "Disposal", spec: "SMALL BIN", contractor: "Bin Co", uom: "flat", rate: 300, cost: 240 })],
+      stairs,
+    );
+    expect(crewsOf(bins).map((c) => c.name)).not.toContain("Bin Co");
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, { ...lineFromEntry(bins.find((e) => e.key === "Disposal|SMALL BIN")!, "Disposal"), qty: 1 });
+    const before = q.options[0].lines[0].contractor;
+    const r = setCrew(q, opt, "New Crew", bins, true);
+    expect([r.quote.options[0].lines[0].contractor, r.quote.options[0].lines[0].newContractor, r.cannot.length]).toEqual([before, undefined, 0]);
+    expect(crewState(r.quote.options[0].lines[0], "New Crew", bins)).toBeNull();
+  });
+
+  it("keeps the mark through a save's cleaning, on Rate Card lines only", () => {
+    const clean = cleanEditorQuote({ options: [{ name: "A", lines: [
+      { sourceKind: "rate", sourceId: "recRateA000000001", newContractor: "  New   Crew " },
+      { sourceKind: "manual", sourceId: null, newContractor: "Nobody" },
+    ] }] });
+    expect(clean.options[0].lines.map((l) => l.newContractor)).toEqual(["New Crew", undefined]);
+  });
+
+  it("copies the source row's work, unit, rates and material for the person: on, Needs Review, Copied From", () => {
+    const source = { id: "recRateA000000001", fields: {
+      [RATE.laborType]: { id: "sel1", name: "Install" }, [RATE.spec]: "CLICK PLANK", [RATE.uom]: { id: "sel2", name: "sqft" },
+      [RATE.rate]: 2, [RATE.laborCost]: 1.2, [RATE.materialCost]: 0, [RATE.defaultMaterial]: [{ id: "recMat0000000001x", name: "Glue" }],
+      [RATE.contractor]: { id: "sel3", name: "Crew A" }, [RATE.productNote]: "the source's own note", flde5UAa4ijJFGbAM: [{ id: "recLine000000001x" }],
+    } };
+    const f = copyFields(source, "New Crew", "note");
+    expect(f).toEqual({
+      [RATE.laborType]: "Install", [RATE.spec]: "CLICK PLANK", [RATE.uom]: "sqft", [RATE.rate]: 2, [RATE.laborCost]: 1.2, [RATE.materialCost]: 0,
+      [RATE.defaultMaterial]: ["recMat0000000001x"], [RATE.rateKey]: "Install | CLICK PLANK | New Crew", [RATE.contractor]: "New Crew",
+      [RATE.active]: true, [RATE.importStatus]: "Needs Review", [RATE.copiedFrom]: ["recRateA000000001"], [RATE.productNote]: "note",
+    });
+    const card = [{ id: "recHas0000000001x", fields: { [RATE.laborType]: { name: "Install" }, [RATE.spec]: "click plank", [RATE.contractor]: { name: "new crew" } } }];
+    expect(existingCopy(card, source, "New Crew")).toBe("recHas0000000001x");
+    expect(existingCopy(card, source, "Other Crew")).toBeNull();
   });
 });

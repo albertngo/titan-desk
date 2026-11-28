@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { searchCatalogueAction } from "@/app/q/[id]/edit/actions";
 import { optionTotals } from "@/lib/calc";
-import { bestContractor, entryLabel, entryWords, boxText, lineFromEntry, manualLine, materialWords, productLine, rateSnap, searchCatalogue, SECTION_LABOUR, type CardEntry, type CatalogueProduct, type EditorLine } from "@/lib/editor/model";
+import { bestContractor, sameCrew, entryLabel, entryWords, boxText, lineFromEntry, manualLine, materialWords, productLine, rateSnap, searchCatalogue, SECTION_LABOUR, type CardEntry, type CatalogueProduct, type EditorLine } from "@/lib/editor/model";
 import { defaultInput, expandProfile, stepSplit, type BuilderInput } from "@/lib/editor/stairBuilder";
 import { stairGroupLabel, stairGroupOf } from "@/lib/editor/stairGroups";
 import { money } from "@/lib/format";
@@ -308,7 +308,7 @@ export function Picker({
           {!building && !fam && productsLoading && <li className="empty">Searching the catalogue…</li>}
           {!building && !fam && productError && <li className="empty">The catalogue search didn&apos;t answer. Try again.</li>}
           {results.map((e) => {
-            const from = e.kind === "rate" ? (e.contractors.find((c) => c.name === crew) ?? bestContractor(e)) : null;
+            const from = e.kind === "rate" ? (e.contractors.find((c) => sameCrew(c.name, crew)) ?? bestContractor(e)) : null;
             // Sand steps → painted risers and stringers only (2026-11-06): whichever is on the option first greys the other out.
             const stairItem = e.kind === "stair" ? { id: e.recordId, name: e.name, category: e.category } : null;
             const blocked = stairItem ? sandBlocks(stairItem, optionLines) : null;
@@ -322,7 +322,7 @@ export function Picker({
                   {sanding && <span className="mt disclaim">{SAND_DISCLAIMER}</span>}
                   <span className="mt">
                     {e.kind === "rate"
-                      ? `${money(rateSnap(e, from!, null, level).price)} / ${e.uom ?? "unit"}${customer ? "" : ` · ${e.contractors.length} contractor${e.contractors.length === 1 ? "" : "s"}, ${from!.name === crew ? "crew" : "cheapest"} ${from!.name}`}${from!.material && from!.material.choices.length > 1 ? ` · ${from!.material.choices.length} materials` : ""}`
+                      ? `${money(rateSnap(e, from!, null, level).price)} / ${e.uom ?? "unit"}${customer ? "" : ` · ${e.contractors.length} contractor${e.contractors.length === 1 ? "" : "s"}, ${sameCrew(from!.name, crew) ? "crew" : "cheapest"} ${from!.name}`}${from!.material && from!.material.choices.length > 1 ? ` · ${from!.material.choices.length} materials` : ""}`
                       : `${money(levelPrice(e.rate, level, true))} / piece${!customer && e.cost === null ? " · no cost on file" : ""}`}
                   </span>
                 </button>

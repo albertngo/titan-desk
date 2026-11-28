@@ -1,4 +1,5 @@
 import type { CostLine, Job, Member, OpenWorkOrder } from "./model";
+import type { Payee } from "@/lib/payout/team";
 
 /**
  * Reading Notion rows for Project Week (2026-11-24). Pure; the requests are in src/lib/notion/payoutApi.ts. Property
@@ -13,7 +14,7 @@ export type Row = { id: string; properties?: Props };
 export const CARD_MARK = "quote-card:";
 export const cardMark = (quoteRecordId: string, cardId: string) => `${CARD_MARK}${quoteRecordId}/${cardId}`;
 
-export const TEAM = { name: "Name", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Rate Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Last Sent", notionUser: "Notion User" } as const;
+export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Rate Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Last Sent", notionUser: "Notion User" } as const;
 export const PROJECT = { customer: "Name", street: "Street Address", city: "City", phone: "Contact", type: "Project Type", start: "Confirmed Start Date", end: "Project End Date", contractors: "Contractor", shareLink: "CCAM Share Link", camUrl: "CompanyCam Link", pm: "Project Manager", quoteLink: "Quote Link" } as const;
 export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source" } as const;
 export const WORK_ORDER = { status: "Status", contractor: "Contractor To Fix", project: "Project" } as const;
@@ -59,7 +60,7 @@ export function cleanGroupId(v: string | null): string | null {
   return v.match(/\d{8,}(?:-\d+)?@g\.us/)?.[0] ?? (v.trim() || null);
 }
 
-export function memberOf(r: Row): Member & { rateCardName: string | null } {
+export function memberOf(r: Row): Member {
   const p = r.properties ?? {};
   return {
     id: dashed(r.id),
@@ -69,12 +70,17 @@ export function memberOf(r: Row): Member & { rateCardName: string | null } {
     groupId: cleanGroupId(text(p[TEAM.groupId])),
     email: text(p[TEAM.email]),
     boardUrl: text(p[TEAM.boardUrl]),
-    rateCardName: text(p[TEAM.rateCardName]),
     lastSent: text(p[TEAM.lastSent]),
     lastSentOn: dateStart(p[TEAM.sentDate]),
     userIds: people(p[TEAM.notionUser]),
     sendStatus: text(p[TEAM.sendStatus]),
   };
+}
+
+/** A Titan Team row as a payout card's contractor (2026-11-28, src/lib/payout/team.ts). */
+export function payeeOf(r: Row): Payee {
+  const p = r.properties ?? {};
+  return { id: dashed(r.id), name: text(p[TEAM.name]) ?? "", oldName: text(p[TEAM.rateCardName]), active: check(p[TEAM.active]), roles: multi(p[TEAM.role]) };
 }
 
 export function jobOf(r: Row): Job {
@@ -123,11 +129,4 @@ export function workOrderOf(r: Row): OpenWorkOrder | null {
   const p = r.properties ?? {};
   const project = relation(p[WORK_ORDER.project])[0];
   return project ? { projectId: project, contractorIds: relation(p[WORK_ORDER.contractor]) } : null;
-}
-
-/** The Titan Team rows whose Rate Card Name is exactly a card's contractor (case and spacing aside). */
-export function matchRateCardName<T extends { rateCardName: string | null }>(members: T[], contractor: string): T[] {
-  const key = contractor.trim().replace(/\s+/g, " ").toLowerCase();
-  if (!key) return [];
-  return members.filter((m) => (m.rateCardName ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key);
 }

@@ -46,6 +46,7 @@ import { optionSchedule, optionTitle, partOf } from "@/lib/send/copy";
 import { choicesOf, isFollower, staffName } from "@/lib/editor/choices";
 import { parseRooms } from "@/lib/rooms/log";
 import { defaultOptionIds, parsePayouts, payoutCandidates } from "@/lib/payout/cards";
+import { loadPayees } from "@/lib/quotes/payouts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Quote" };
@@ -119,6 +120,8 @@ export default async function QuotePage({
   const payoutsRawText = quote.link?.payouts ?? "";
   const payoutsStored = parsePayouts(payoutsRawText);
   const payoutCard = showPayouts && quote.link ? (sheetCard ?? (await getRateCard())) : null;
+  // Who a card can go to (2026-11-28): Notion Titan Team, read only when the tab is open.
+  const payees = payoutCard ? await loadPayees() : null;
   const payoutTab =
     showPayouts && quote.link && payoutCard ? (
       <PayoutCards
@@ -135,7 +138,9 @@ export default async function QuotePage({
           site: [quote.siteAddress, quote.siteCity].filter(Boolean).join(", ") || null,
           date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" }),
         }}
-        contractors={[...new Set(payoutCard.rates.map((r) => r.contractor).filter(Boolean))].sort()}
+        rateNames={[...new Set(payoutCard.rates.map((r) => r.contractor).filter(Boolean))].sort()}
+        team={payees?.ok ? payees.team : []}
+        teamError={payees && !payees.ok ? payees.message : null}
         camUrl={camUrl}
         projectUrl={quote.link?.notionProjectUrl ?? null}
       />

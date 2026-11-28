@@ -1,6 +1,8 @@
 import "server-only";
-import { cardMark, COST, jobOf, matchRateCardName, memberOf, TEAM, type Row } from "@/lib/projectWeek/rows";
+import { cardMark, COST, jobOf, type Row } from "@/lib/projectWeek/rows";
 import { money } from "@/lib/projectWeek/model";
+import { findPayee, payeeProblem } from "@/lib/payout/team";
+import { listTeam } from "./team";
 import { appendBlocks, DS, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg } from "./payoutApi";
 
 /**
@@ -10,8 +12,9 @@ import { appendBlocks, DS, normalId, notionPayout, NotionPayoutError, payoutNoti
  *
  * - One line per card, found by the card's mark in Notes (`quote-card:<quote>/<card>`). A line without the mark (typed
  *   by hand) is never read for writing, changed or removed.
- * - First time: a Labor line, Assigned To the Titan Team person whose Rate Card Name is the card's contractor (exactly
- *   one, or nothing is written), Calculated (1/3) ticked, the card's picture on the page.
+ * - First time: a Labor line, Assigned To the card's Titan Team person (its row id since 2026-11-28; a card saved before
+ *   is matched by Name, then the old Rate Card Name, exactly one, or nothing is written), Calculated (1/3) ticked, the
+ *   card's picture on the page.
  * - Again: the line's Cost, Assigned To and Name are updated, and a dated entry (old to new amount, the new picture) is
  *   added under the earlier ones, which are never edited.
  * - Refused once the line has a Paid Out Date (2/3) or a Paid Reference (3/3), or points at another project.
@@ -25,6 +28,8 @@ export type CardSyncInput = {
   quoteRecordId: string;
   cardId: string;
   contractor: string;
+  /** The card's Titan Team row (2026-11-28); null on a card saved before, matched by name instead. */
+  memberId: string | null;
   total: number;
   /** "PP-123" or the quote number. */
   ref: string | null;
@@ -50,17 +55,9 @@ export async function syncCardToProjectCosts(c: CardSyncInput): Promise<CardSync
   const projectId = normalId(c.projectUrl);
   if (!projectId) return { ok: false, message: "This quote has no Notion project yet. It's filled in once the job is won; mark the card final after that." };
   try {
-    const team = (await queryAll(DS.titanTeam, { property: TEAM.rateCardName, rich_text: { is_not_empty: true } })).map((r) => memberOf(r as Row));
-    const hits = matchRateCardName(team, c.contractor);
-    if (hits.length !== 1) {
-      return {
-        ok: false,
-        message: hits.length
-          ? `More than one person in Notion Titan Team has the Rate Card Name "${c.contractor.trim()}". Fix that first, so the payout goes to the right person.`
-          : `Nobody in Notion Titan Team has the Rate Card Name "${c.contractor.trim()}". Add it to their row first, so the payout goes to the right person.`,
-      };
-    }
-    const member = hits[0];
+    const match = findPayee(await listTeam(), { memberId: c.memberId, contractor: c.contractor });
+    if (!match.ok) return { ok: false, message: `${payeeProblem(match, c.contractor)} Nothing went to Project Costs.` };
+    const member = match.payee;
     const project = jobOf((await notionPayout("GET", `/pages/${projectId}`)) as Row);
     const warning = project.contractors.includes(member.id)
       ? null

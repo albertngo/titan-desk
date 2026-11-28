@@ -22,6 +22,34 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "changed",
+    title: "Someone else: active people who do that work",
+    details: [
+      "In the editor, Someone else under a line's Contractor (and the option's Crew) now lists only people ticked Active in Notion Titan Team, and only those whose role fits the line: Bin Disposal for disposal, Delivery for delivery, Subcontractor or GC for other labour.",
+      "Someone added with + New contractor gets the role of the line they were added on.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "new",
+    title: "New contractor, picked on the quote",
+    details: [
+      "In the editor, a Rate Card line's Contractor and the option's Crew now also list everyone in Notion Titan Team under Someone else, and end with + New contractor… to type a name.",
+      "Someone without rates for that work takes the line at its current price and cost. When the quote saves, they get a Titan Team row and their own Rate Card rows, copied from those lines and marked Needs Review, so they show up on the payout card and on the next quote.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Payout cards: pick the contractor from Titan Team",
+    details: [
+      "On the Payouts tab, who a card is for is now a list of the people in Notion Titan Team (active first), not a box to type in. The same list is in Move… on a line, the Stairs contractor pick, and + Card for… at the foot of the tab.",
+      "Each card remembers the exact Titan Team person, so Mark final always reaches the right Project Costs line. Older cards are matched to their person as they open. Someone not in the list needs a row in Titan Team first.",
+      "If the Rate Card in Airtable spells a contractor differently from Titan Team, the tab says which names to rename.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "new",
     title: "Paid on completion: a payment plan with nothing up front",
     details: [

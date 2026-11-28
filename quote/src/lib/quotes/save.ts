@@ -14,6 +14,7 @@ import { loadContract } from "./contract";
 import { getQuote, measuredOutFor } from "./load";
 import { alreadySaved, basisRefusal, measuredOut, prelimRefusal, changeSlot, workingDraft, cleanEditorQuote, fingerprint, isRecordId, newVersionRefusal, planIsEmpty, planSave, type SavePlan } from "./savePlan";
 import { ids, num, str } from "./values";
+import { makeNewContractors } from "./newContractor";
 
 /**
  * Saving the editor to Airtable (milestone 3, 2026-10-14). What to write is decided in
@@ -22,7 +23,17 @@ import { ids, num, str } from "./values";
  * detached from the version.
  */
 
-export type SaveResult = { ok: true; versionId: string; writes: number; /** Editor id -> the record it was created as. */ ids?: Record<string, string> } | { ok: false; message: string; conflict?: boolean };
+export type SaveResult =
+  | {
+      ok: true;
+      versionId: string;
+      writes: number;
+      /** Editor id -> the record it was created as. */
+      ids?: Record<string, string>;
+      /** New contractors this save added to Titan Team and the Rate Card (2026-11-28); the editor reloads the card. */
+      made?: string[];
+    }
+  | { ok: false; message: string; conflict?: boolean };
 
 /**
  * An autosave's answer (2026-11-05): the version as Airtable now has it, read back after the
@@ -31,7 +42,7 @@ export type SaveResult = { ok: true; versionId: string; writes: number; /** Edit
  * again. `fresh` is null only when the writes went through and the read back did not.
  */
 export type AutosaveResult =
-  | { ok: true; writes: number; ids: Record<string, string>; fresh: { quote: EditorQuote; base: string } | null }
+  | { ok: true; writes: number; ids: Record<string, string>; fresh: { quote: EditorQuote; base: string } | null; made?: string[] }
   | { ok: false; message: string; conflict?: boolean };
 
 export const BASES = ["Preliminary", "Measured"] as const;
@@ -61,7 +72,7 @@ export async function autosaveVersion(versionId: string, raw: unknown, base: str
   if (!r.ok) return r;
   const now = await getQuote(versionId).catch(() => null);
   const quote = now ? fromQuote(now) : null;
-  return { ok: true, writes: r.writes, ids: r.ids ?? {}, fresh: quote ? { quote, base: fingerprint(quote) } : null };
+  return { ok: true, writes: r.writes, ids: r.ids ?? {}, fresh: quote ? { quote, base: fingerprint(quote) } : null, ...(r.made?.length ? { made: r.made } : {}) };
 }
 
 /** Saving a Draft in place, for Save and autosave alike. `person` has already passed the quoter check. */
@@ -86,7 +97,10 @@ async function saveDraft(person: Person, versionId: string, raw: unknown, base: 
   }
   const bad = scheduleTrouble(edited);
   if (bad) return { ok: false, message: bad };
-  const plan = planSave(original, edited);
+  // A contractor picked as new on a line gets their Titan Team row and Rate Card rows first (2026-11-28).
+  const fresh = await makeNewContractors(edited, contractorContext(current, person));
+  if (!fresh.ok) return fresh;
+  const plan = planSave(original, fresh.quote);
   if (planIsEmpty(plan)) return { ok: true, versionId, writes: 0, ids: {} };
   // Who saved, when, and what: in the same update as the version's own fields (2026-10-22).
   const now = new Date();
@@ -94,7 +108,14 @@ async function saveDraft(person: Person, versionId: string, raw: unknown, base: 
   // An autosave later in the same sitting moves Last Edited By / At and leaves the log as it is (2026-11-05).
   if (auto && !autosaveWritesLine(current, person, now)) delete author[VERSION.editLog];
   plan.version = { ...plan.version, ...author };
-  return carryOut(versionId, plan);
+  const done = await carryOut(versionId, plan);
+  return done.ok && fresh.made.length ? { ...done, made: fresh.made } : done;
+}
+
+/** How a new contractor's Rate Card copy says where it came from: the quote, who saved, and the day. */
+function contractorContext(q: Pick<Quote, "link">, person: Person) {
+  const on = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return { quoteLabel: q.link?.quoteNumber ?? "a quote", by: person.name ?? person.email, on };
 }
 
 /**
@@ -145,10 +166,12 @@ export async function saveAsNewVersion(versionId: string, raw: unknown, basis: s
   const n = Math.max(0, ...siblings.map((v) => num(v.fields[VERSION.version]) ?? 0)) + 1;
   const quoteNo = str(quote.fields[QUOTE.quoteNumber]);
 
-  const edited = cleanEditorQuote(raw);
-  const bad = scheduleTrouble(edited);
+  const cleaned = cleanEditorQuote(raw);
+  const bad = scheduleTrouble(cleaned);
   if (bad) return { ok: false, message: bad };
-  const plan = planSave(null, edited);
+  const fresh = await makeNewContractors(cleaned, contractorContext({ link: quoteNo ? ({ quoteNumber: quoteNo } as Quote["link"]) : null }, person));
+  if (!fresh.ok) return fresh;
+  const plan = planSave(null, fresh.quote);
   let created: string;
   try {
     const v = await createRecord(T.versions, {
@@ -169,7 +192,7 @@ export async function saveAsNewVersion(versionId: string, raw: unknown, basis: s
   if (!r.ok) return r;
   // A draft that has been replaced is no longer the one to work on; a sent one stays as sent.
   if (str(from.fields[VERSION.status]) === "Draft") await updateRecord(T.versions, versionId, { [VERSION.status]: "Superseded" });
-  return { ok: true, versionId: created, writes: r.writes + 1 };
+  return { ok: true, versionId: created, writes: r.writes + 1, ...(fresh.made.length ? { made: fresh.made } : {}) };
 }
 
 /**

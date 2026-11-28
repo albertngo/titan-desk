@@ -12,6 +12,8 @@ import {
   cardTotal,
   emptySet,
   groupCards,
+  isCardOf,
+  linkCards,
   MAX_CARDS,
   moveLine,
   moveLineTo,
@@ -26,12 +28,15 @@ import {
   scopeTotals,
   setCard,
   setLine,
+  setPayee,
   stairsOptions,
   type Candidate,
   type CardHeader,
   type PayoutCard,
   type PayoutSet,
+  type Who,
 } from "@/lib/payout/cards";
+import { findPayee, payeeProblem, unmatchedRateNames, type Payee } from "@/lib/payout/team";
 import { cardJpeg } from "./payoutImage";
 
 /**
@@ -52,7 +57,12 @@ type Props = {
   defaultIds: string[];
   candidates: Candidate[];
   header: CardHeader;
-  contractors: string[];
+  /** The Rate Card's Contractor choices, checked against Titan Team names (2026-11-28). */
+  rateNames: string[];
+  /** Who a card can go to: Notion Titan Team, active first (2026-11-28, src/lib/payout/team.ts). */
+  team: Payee[];
+  /** Why Titan Team couldn't be read, when it couldn't. */
+  teamError: string | null;
   camUrl: string | null;
   /** The quote's Notion project (Titan Projects): marking a card final needs it (2026-11-24). */
   projectUrl: string | null;
@@ -93,17 +103,44 @@ function NumBox({ value, onChange, label, placeholder, className }: { value: num
 }
 
 const NO_PROJECT = "This quote has no Notion project yet. It's filled in once the job is won.";
-/** The select value that asks for a typed name (2026-11-17: any payout receiver, not only the Rate Card's). */
-const NEW = "__new__";
-/** Ask for a payout receiver's name; null when cancelled or blank. */
-function askName(): string | null {
-  const name = window.prompt("Who is this payout for? Type any name: a contractor, a crew or a person.");
-  return name && name.trim() ? name.trim().slice(0, 80) : null;
+/** A select value for a person: their Titan Team row. */
+const PICK = "m:";
+const who = (p: Payee): Who => ({ name: p.name, id: p.id });
+
+/** The people to pick from, active first, as select options; `skip` leaves out the ones already chosen. */
+function PeopleOptions({ team, skip = [] }: { team: Payee[]; skip?: string[] }) {
+  const left = team.filter((p) => !skip.includes(p.id));
+  const active = left.filter((p) => p.active);
+  const rest = left.filter((p) => !p.active);
+  return (
+    <>
+      {active.length > 0 && (
+        <optgroup label="Active">
+          {active.map((p) => (
+            <option key={p.id} value={`${PICK}${p.id}`}>{p.name}</option>
+          ))}
+        </optgroup>
+      )}
+      {rest.length > 0 && (
+        <optgroup label="Not active in Titan Team">
+          {rest.map((p) => (
+            <option key={p.id} value={`${PICK}${p.id}`}>{p.name}</option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
 }
 
-export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds, candidates, header, contractors, camUrl, projectUrl }: Props) {
+/** Where a picked person goes: a card, a line moved, a staircase, or a new card. */
+type PickFor = { kind: "card"; cardId: string } | { kind: "line"; lineId: string } | { kind: "stairs"; option: string } | { kind: "new" };
+
+export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds, candidates, header, rateNames, team: initialTeam, teamError, camUrl, projectUrl }: Props) {
+  const team = initialTeam;
   const [seen, setSeen] = useState(raw);
-  const stored = useMemo(() => parsePayouts(seen), [seen]);
+  // Cards saved with a name only are linked to their Titan Team person as they open (2026-11-28); saving keeps that.
+  const saved = useMemo(() => parsePayouts(seen), [seen]);
+  const stored = useMemo(() => (saved ? linkCards(saved, initialTeam) : null), [saved, initialTeam]);
   const [set, setSet] = useState<PayoutSet>(() => stored ?? emptySet());
   const [picked, setPicked] = useState<string[]>(() => (stored?.options.length ? stored.options.filter((id) => options.some((o) => o.id === id)) : defaultIds));
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +150,24 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   const [saving, startSave] = useTransition();
 
   const dirty = !samePayouts(set, stored);
+  // What Airtable holds differs from the screen: changes, or cards just linked to Titan Team. Mark final saves first.
+  const unsaved = dirty || !samePayouts(set, saved);
+  const byId = (value: string) => (value.startsWith(PICK) ? team.find((p) => p.id === value.slice(PICK.length)) : undefined);
+
+  /** A person picked for a card, a line, a staircase or a new card. */
+  function apply(to: PickFor, p: Payee) {
+    const w = who(p);
+    if (to.kind === "card") setSet((s) => setPayee(s, to.cardId, w));
+    else if (to.kind === "line") setSet((s) => moveLineTo(s, to.lineId, w));
+    else if (to.kind === "stairs") setSet((s) => assignOption(s, to.option, w));
+    else setSet((s) => (s.cards.some((c) => isCardOf(c, w)) ? s : addCard(s, w)));
+  }
+
+  /** A select's choice: a person from Titan Team. */
+  function choose(to: PickFor, value: string) {
+    const p = byId(value);
+    if (p) apply(to, p);
+  }
   const unreadable = Boolean(seen.trim()) && !stored;
 
   useEffect(() => {
@@ -126,7 +181,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
 
   function build() {
     if (set.cards.length && !window.confirm("Build the cards again from the ticked options? Lines, rates and notes typed on the cards are replaced. Cards already marked final stay in Project Costs.")) return;
-    setSet(groupCards(candidates, versionId, options.filter((o) => picked.includes(o.id)).map((o) => o.id), stored));
+    setSet(groupCards(candidates, versionId, options.filter((o) => picked.includes(o.id)).map((o) => o.id), stored, team));
     setNotice(null);
     setError(null);
   }
@@ -141,7 +196,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
         return;
       }
       setSeen(r.saved);
-      setSet(parsePayouts(r.saved) ?? emptySet());
+      setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
       setNotice("Saved.");
     });
   }
@@ -158,7 +213,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
     try {
       let at = seen;
       let sent = card;
-      if (dirty) {
+      if (unsaved) {
         const r = await savePayoutsAction(quoteRecordId, seen, set);
         if (!r.ok) {
           setError(r.message);
@@ -185,7 +240,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
       const r = (await res.json().catch(() => ({ ok: false, message: "The app didn't answer. Try again." }))) as { ok: boolean; message?: string; saved?: string; warning?: string | null };
       if (r.saved !== undefined) {
         setSeen(r.saved);
-        setSet(parsePayouts(r.saved) ?? emptySet());
+        setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
       }
       if (!r.ok) setError(r.message ?? "The card wasn't marked final.");
       else setNotice(r.warning ?? `${card.contractor.trim()}'s card is final and in Project Costs. Their Project Week page is updated.`);
@@ -201,6 +256,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   }
 
   const others = (card: PayoutCard) => set.cards.filter((c) => c.id !== card.id);
+
   const busy = saving || pushing !== null;
   const grand = set.cards.reduce((a, c) => a + cardTotal(c), 0);
 
@@ -260,54 +316,56 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                 <li key={s.option}>
                   <label className="po-stair">
                     <span>{s.option}</span>
-                    <select className="in" aria-label={`Contractor for ${s.option}`} value={s.contractor} onChange={(e) => {
-                        const v = e.target.value === NEW ? askName() : e.target.value;
-                        if (v) setSet((x) => assignOption(x, s.option, v));
-                      }}>
-                      <option value="">{s.contractor ? s.contractor : "Pick a contractor…"}</option>
-                      {[...new Set([...contractors, ...set.cards.map((c) => c.contractor.trim()).filter(Boolean)])]
-                        .filter((c) => c.toLowerCase() !== s.contractor.toLowerCase())
-                        .sort()
-                        .map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      <option value={NEW}>+ New contractor…</option>
+                    <select className="in" aria-label={`Contractor for ${s.option}`} value={s.memberId ? `${PICK}${s.memberId}` : ""} onChange={(e) => choose({ kind: "stairs", option: s.option }, e.target.value)}>
+                      <option value="">{s.contractor && !s.memberId ? `${s.contractor} (not in Titan Team)` : "Pick a contractor…"}</option>
+                      <PeopleOptions team={team} />
                     </select>
                   </label>
                 </li>
               ))}
             </ul>
-            <p className="faint">Moves every line of that stairs option onto the contractor&apos;s card, making the card if there isn&apos;t one. + New contractor… takes any name you type.</p>
+            <p className="faint">Moves every line of that stairs option onto the contractor&apos;s card, making the card if there isn&apos;t one.</p>
           </fieldset>
         )}
 
+        {teamError && <div className="rm-odd" role="alert">{teamError}</div>}
+        {!teamError && team.length === 0 && (
+          <div className="rm-odd" role="note">Notion Titan Team isn&apos;t connected on this app, so there is nobody to pick. Cards can be checked and saved, not marked final.</div>
+        )}
+        {team.length > 0 && unmatchedRateNames(rateNames, team).length > 0 && (
+          // One name everywhere (Albert, 2026-11-28: "Match them to Notion names from now on").
+          <div className="rm-odd" role="note">
+            The Rate Card in Airtable lists {unmatchedRateNames(rateNames, team).map((n) => `"${n}"`).join(", ")} as a contractor, but Titan Team has nobody by that exact name. Rename the Contractor choice in Airtable to their Titan Team name, so their lines land on the right card.
+          </div>
+        )}
+
         {set.cards.length === 0 ? (
-          <p className="empty">No payout cards yet. Tick the final options and press Build cards, or press + New contractor to start a card for anyone you type.</p>
+          <p className="empty">No payout cards yet. Tick the final options and press Build cards, or start a card with + Card for… at the foot of the tab.</p>
         ) : (
           <ol className="po-cards">
             {set.cards.map((card) => {
               const state = pushState(card);
-              const problem = pushProblem(card);
+              const match = team.length ? findPayee(team, card) : null;
+              const problem = pushProblem(card) ?? (match ? payeeProblem(match, card.contractor) : null);
+              const linked = match?.ok ? match.payee : null;
               const total = cardTotal(card);
               const split = new Set(card.lines.map((l) => l.option).filter(Boolean)).size > 1;
               const scopes = scopeTotals(card);
               return (
                 <li key={card.id} className="po-card">
                   <div className="po-top">
-                    <input
-                      className="in po-name"
-                      list="po-contractors"
-                      aria-label="Contractor"
-                      placeholder="Contractor"
-                      maxLength={80}
-                      value={card.contractor}
-                      onChange={(e) => setSet((s) => setCard(s, card.id, { contractor: e.target.value }))}
-                    />
+                    <select className="in po-name" aria-label="Contractor" value={linked ? `${PICK}${linked.id}` : ""} onChange={(e) => choose({ kind: "card", cardId: card.id }, e.target.value)}>
+                      <option value="" disabled>{card.contractor.trim() ? `${card.contractor.trim()} (not in Titan Team)` : "Pick a contractor…"}</option>
+                      <PeopleOptions team={team} />
+                    </select>
                     <span className="po-total num">{money(total)}</span>
                     <button type="button" className="iconbtn danger" title="Remove card" aria-label={`Remove ${card.contractor || "this"} card`} onClick={() => window.confirm("Remove this card?") && setSet((s) => removeCard(s, card.id))}>
                       ✕
                     </button>
                   </div>
+                  {linked && card.contractor.trim() !== linked.name && (
+                    <p className="faint po-sub">Went out as &quot;{card.contractor.trim()}&quot;; Titan Team calls them {linked.name}.</p>
+                  )}
                   {scopes.split && (
                     <p className="po-scopes faint num">
                       Flooring {money(scopes.flooring)} · Stairs {money(scopes.stairs)} · Total {money(total)}
@@ -368,18 +426,20 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                                 value=""
                                 onChange={(e) => {
                                   const v = e.target.value;
-                                  if (v === NEW) {
-                                    const name = askName();
-                                    if (name) setSet((s) => moveLineTo(s, l.id, name));
-                                  } else if (v) setSet((s) => moveLine(s, l.id, v));
+                                  if (v.startsWith(PICK)) choose({ kind: "line", lineId: l.id }, v);
+                                  else if (v) setSet((s) => moveLine(s, l.id, v));
                                 }}
                               >
                                 <option value="">Move…</option>
-                                {others(card).map((c) => (
-                                  <option key={c.id} value={c.id}>{c.contractor.trim() || "Unnamed card"}</option>
-                                ))}
-                                <option value={NEW}>+ New contractor…</option>
-                              </select>
+                                {others(card).length > 0 && (
+                                  <optgroup label="Another card">
+                                    {others(card).map((c) => (
+                                      <option key={c.id} value={c.id}>{c.contractor.trim() || "Unnamed card"}</option>
+                                    ))}
+                                  </optgroup>
+                                )}
+                                <PeopleOptions team={team} skip={set.cards.flatMap((c) => (c.memberId ? [c.memberId] : []))} />
+                                        </select>
                               <button type="button" className="iconbtn" title="Remove line" aria-label={`Remove ${l.description || "line"}`} onClick={() => setSet((s) => removeLine(s, card.id, l.id))}>
                                 ✕
                               </button>
@@ -403,9 +463,9 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                       className="btn primary"
                       onClick={() => push(card)}
                       disabled={busy || !projectUrl || problem !== null}
-                      title={!projectUrl ? NO_PROJECT : (problem ?? (dirty ? "Saves the cards, then marks this one final." : undefined))}
+                      title={!projectUrl ? NO_PROJECT : (problem ?? (unsaved ? "Saves the cards, then marks this one final." : undefined))}
                     >
-                      {pushing === card.id ? "Marking final…" : dirty ? "Save and mark final" : state.kind === "never" ? "Mark final" : "Mark final again"}
+                      {pushing === card.id ? "Marking final…" : unsaved ? "Save and mark final" : state.kind === "never" ? "Mark final" : "Mark final again"}
                     </button>
                     {(!projectUrl || problem) && <span className="faint po-why">{!projectUrl ? NO_PROJECT : problem}</span>}
                   </div>
@@ -425,28 +485,22 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
           </ol>
         )}
 
-        <datalist id="po-contractors">
-          {contractors.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
 
         {error && <p className="ca-err rm-err" role="alert">{error}</p>}
         {notice && !error && <p className="po-ok" role="status">{notice}</p>}
 
         <div className="rm-foot">
-          <button
-            type="button"
-            className="chip-btn"
-            title="A card for anyone you type: a contractor, a crew or a person, on the Rate Card or not"
-            onClick={() => {
-              const name = askName();
-              if (name) setSet((s) => addCard(s, name));
-            }}
+          <select
+            className="in po-addcard"
+            aria-label="Add a card for"
+            value=""
+            onChange={(e) => choose({ kind: "new" }, e.target.value)}
             disabled={busy || set.cards.length >= MAX_CARDS}
           >
-            + New contractor
-          </button>
+            <option value="">+ Card for…</option>
+            <PeopleOptions team={team} skip={set.cards.flatMap((c) => (c.memberId ? [c.memberId] : []))} />
+          </select>
+          <span className="faint po-why">Not in the list? They need a row in Notion Titan Team first.</span>
           {camUrl && (
             <a className="linkbtn" href={camUrl} target="_blank" rel="noreferrer">Open CompanyCam</a>
           )}
