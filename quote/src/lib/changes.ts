@@ -23,6 +23,25 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Payment request: when it went, under the button, and the last send in the card",
+    details: [
+      "On Won and Complete, the Request button's status now sits right under it and says when the last request went, with the time (\"Sent Nov 28, 2:14 p.m.\", \"Test sent …\" or \"Auto-sent …\"), so the buttons stay lined up.",
+      "Clicking Request shows the last send first: when, to whom, by email or text, sent as, by whom, the CC and the amount, before you send the next one.",
+      "In Send as, each choice shows what it goes from for what is ticked: the office's email and number, or just the number with only Text ticked, or just the email with only Email ticked.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Picking an option at the bottom of a customer's quote opens it above",
+    details: [
+      "On a customer's quote, choosing an option in the Accept panel or the payment schedule now opens that option's tab above (and its flooring, for an option offered in several), the same as opening a tab already picked it at the bottom. The page stays where it is.",
+      "\"No flooring for now\" or \"No stairs for now\" leaves the tabs as they are. Tapping the open tab again picks that option at the bottom once more.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "HST wording on the same line",
     details: ["The words saying what the HST is on now sit right beside it on one line, for example \"HST on Option 1's materials only\"."],
   },

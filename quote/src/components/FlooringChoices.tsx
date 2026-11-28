@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, useEffect, useState, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useViewReport } from "@/components/ViewedOptions";
 
 /**
@@ -39,6 +39,26 @@ export function FlooringChoices({
     if (lone && report && members?.[0] !== undefined) report.view(members[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The other way (2026-11-28): a flooring picked at the bottom is the one shown here, without moving the page.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!report || !members) return;
+    return report.onShow((index) => {
+      const i = members.indexOf(index);
+      if (i < 0) return;
+      report.choose(members[0], index);
+      setOn((was) => {
+        if (was !== i) asked.current = true;
+        return i;
+      });
+    });
+  }, [report, members]);
+  useLayoutEffect(() => {
+    if (!asked.current) return;
+    asked.current = false;
+    report?.settle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
   const pick = (i: number) => {
     setOn(i);
     if (report && members?.[i] !== undefined) {

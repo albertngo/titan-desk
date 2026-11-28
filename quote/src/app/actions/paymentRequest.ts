@@ -1,7 +1,7 @@
 "use server";
 
 import { requestDocKind, requestPayment, type RequestInput, type RequestResult } from "@/lib/quotes/paymentRequest";
-import { officeEmail, sendAsForCard } from "@/lib/quotes/send";
+import { officeSendsFrom, sendAsForCard } from "@/lib/quotes/send";
 
 /** Request payment on All quotes (2026-11-27). The amount is worked out on the server; checks the quoter inside. */
 export async function requestPaymentAction(versionId: string, input: RequestInput): Promise<RequestResult> {
@@ -12,12 +12,19 @@ export async function requestPaymentAction(versionId: string, input: RequestInpu
   });
 }
 
-/** Who a payment request may go out as (2026-11-27): the office first and by default, then the Send card's people. */
-export type PaymentSendAs = { office: string | null; people: { email: string; label: string }[] };
+/**
+ * Who a payment request may go out as (2026-11-27): the office first and by default, then the Send card's people. Each
+ * with the address its email would go from and the number its text would go from (2026-11-28), for the dropdown.
+ */
+export type SendFrom = { emailFrom: string | null; textFrom: string | null };
+export type PaymentSendAs = { office: (SendFrom & { email: string }) | null; people: (SendFrom & { email: string; label: string })[] };
 
 export async function paymentSendAsAction(): Promise<PaymentSendAs> {
-  const [card, office] = await Promise.all([sendAsForCard(null), Promise.resolve(officeEmail())]).catch(() => [null, officeEmail()] as const);
-  return { office, people: card ? card.choices.map((c) => ({ email: c.email, label: c.label })) : [] };
+  const [card, office] = await Promise.all([sendAsForCard(null).catch(() => null), officeSendsFrom().catch(() => null)]);
+  return {
+    office: office?.email ? { email: office.email, emailFrom: office.emailFrom, textFrom: office.textFrom } : null,
+    people: card ? card.choices.map((c) => ({ email: c.email, label: c.label, emailFrom: c.emailFrom, textFrom: c.textFrom })) : [],
+  };
 }
 
 /** Invoice or statement project (2026-11-28), for which channels the Request payment card starts with. */

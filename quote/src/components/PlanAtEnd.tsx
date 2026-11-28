@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
 import { DepositParts } from "@/components/DepositParts";
-import { useFollowViewed } from "@/components/ViewedOptions";
+import { useFollowViewed, useViewReport } from "@/components/ViewedOptions";
 import { hstOn, hstWhere, leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
 
 /**
@@ -26,6 +26,9 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
     }),
   );
   // The option on screen above is the one picked here (Albert, 2026-11-28), until the customer picks another here.
+  // Picking here opens that option above too (2026-11-28), keeping this box where it is on screen.
+  const viewing = useViewReport();
+  const panel = useRef<HTMLElement>(null);
   useFollowViewed((part, index) => {
     if (!options.some((x) => x.index === index && x.part === part)) return;
     setPicks((now) => (now.includes(index) ? now : [...options.filter((x) => x.part !== part && now.includes(x.index)).map((x) => x.index), index]));
@@ -62,7 +65,7 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
   const sumRange = (k: "lowWithHst" | "highWithHst") => chosen.reduce((a, x) => a + (x.o.range ? x.o.range[k] : x.o.totals.total), 0);
 
   return (
-    <section className="cq-card cq-plan" aria-labelledby="plan-h">
+    <section ref={panel} className="cq-card cq-plan" aria-labelledby="plan-h">
       <h2 id="plan-h">Payment schedule{ranged ? ", on the final price" : withHst ? ", with HST" : ""}</h2>
       {(split || options.length > 1) && <p className="cq-plan-note">It follows the options you choose.</p>}
       {parts.map((part) => {
@@ -76,7 +79,10 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
             <legend>{split ? words.which : "Which option?"}</legend>
             {mine.map((x) => (
               <label key={x.index} className={x.index === current ? "on" : undefined}>
-                <input type="radio" name={`plan-option-${part}`} checked={x.index === current} onChange={() => choose(x.index)} />
+                <input type="radio" name={`plan-option-${part}`} checked={x.index === current} onChange={() => {
+                    choose(x.index);
+                    viewing?.show(x.index, panel.current);
+                  }} />
                 <span className="nm">Option {optionNo(copy, x.index)}: {optionTitle(copy, x.index)}</span>
                 <span className="amt">{price(x.o)}</span>
               </label>

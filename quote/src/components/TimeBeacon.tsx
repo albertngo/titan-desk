@@ -24,7 +24,7 @@ export function TimeBeacon({ path }: { path: string }) {
     everySeconds: CUSTOMER_REPORT_SECONDS,
     tick: () => {
       seconds.current += 1;
-      for (const index of Object.values(viewing?.viewed ?? {})) options.current[index] = (options.current[index] ?? 0) + 1;
+      for (const { index } of Object.values(viewing?.viewed ?? {})) options.current[index] = (options.current[index] ?? 0) + 1;
     },
     flush: () => {
       if (seconds.current < 2 || seconds.current === sentAt.current) return;
