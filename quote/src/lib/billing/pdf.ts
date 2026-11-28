@@ -13,6 +13,7 @@ export function billingPdf(s: BillingSnapshot): Uint8Array<ArrayBuffer> {
     project: s.project,
     hstNumber: s.hstNumber,
     payments: s.payments,
+    total: t.total,
     paid: t.paid,
     balance: t.balance,
     credit: t.credit,

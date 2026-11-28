@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Statements show the payments taken off the total",
+    details: [
+      "The PDF of a statement, receipt or invoice now starts from the contract total, takes off each payment with its date and method, and ends on the balance owing.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "A receipt is a statement until it's paid in full",
     details: [
       "The R- document (when HST isn't on every line) is now called a Statement while there's a balance owing, and a Receipt once the project is paid in full.",
