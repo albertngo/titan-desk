@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Won and Complete rows are easier to read",
+    details: [
+      "On All quotes, Won and Complete, each project's details now sit in their own box under the row: the job (dates, walkthrough, work orders), then the money (contract, paid, balance), then the buttons, each set apart by a line.",
+      "Notion's Ready to Collect and the follow-up notes have their own line at the bottom of the box, and the section headings (Not ready to collect, Paid in full) stand further apart.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "Someone else: active people who do that work",
     details: [
       "In the editor, Someone else under a line's Contractor (and the option's Crew) now lists only people ticked Active in Notion Titan Team, and only those whose role fits the line: Bin Disposal for disposal, Delivery for delivery, Subcontractor or GC for other labour.",
