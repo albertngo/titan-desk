@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
 import { DepositParts } from "@/components/DepositParts";
+import { useFollowViewed } from "@/components/ViewedOptions";
 import { leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, stageNote, stagesOf, type CustomerCopy } from "@/lib/send/copy";
 
 /**
@@ -24,6 +25,11 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
       return rec ? [rec.index] : !split && mine[0] ? [mine[0].index] : [];
     }),
   );
+  // The option on screen above is the one picked here (Albert, 2026-11-28), until the customer picks another here.
+  useFollowViewed((part, index) => {
+    if (!options.some((x) => x.index === index && x.part === part)) return;
+    setPicks((now) => (now.includes(index) ? now : [...options.filter((x) => x.part !== part && now.includes(x.index)).map((x) => x.index), index]));
+  });
   const chosen = options.filter((x) => picks.includes(x.index));
   const ranged = chosen.some((x) => x.o.range);
   const total = chosen.reduce((a, x) => a + x.o.totals.total, 0);

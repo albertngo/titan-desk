@@ -23,6 +23,24 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "The customer's payment schedule follows the option they are looking at",
+    details: [
+      "On a customer's quote, the option open in the Flooring tabs and the one open in the Stairs tabs (and the flooring picked in Choose your flooring) are now the ones ticked in the Accept panel and the payment schedule at the end, so scrolling down shows the schedule for what they were looking at.",
+      "A different pick made at the bottom stays until they open another option in that group.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "fixed",
+    title: "+ Add a payment keeps the final at 20% on the material deposit",
+    details: [
+      "On a schedule with \"paid so far\" payments (the material deposit), + Add a payment now adds another \"paid so far\" payment: it takes the 80% and the one before it moves halfway (for example 35 / 60 / 80, final 20%). Before, it added a plain share, which could take the whole balance and leave the final at $0.",
+      "A plain share beside the material now reads \"% of the rest\", with a line saying it is a percent of what is left after the material, not of the total.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "Titan Team: Rate Card Name is now Old Card Name",
     details: [
       "Contractors are spelled the same everywhere: the Titan Team Name in Notion is the Rate Card's Contractor in Airtable and the name in the app.",

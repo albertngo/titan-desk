@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { StageAmount } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { PAYMENT_ROUND } from "@/lib/calc";
-import { autoReason, depositSplit, MAX_STAGES, PAY_HOWS, PAY_LABELS, PRESETS, sameSchedule, scheduleProblems, type PayHow, type PaymentSchedule, type PresetKey, type ScheduleStage, type StagePart } from "@/lib/pricing/schedule";
+import { autoReason, depositSplit, MAX_STAGES, PAY_HOWS, PAY_LABELS, PRESETS, sameSchedule, scheduleProblems, shareOfRest, withAddedStage, type PayHow, type PaymentSchedule, type PresetKey, type ScheduleStage, type StagePart } from "@/lib/pricing/schedule";
 
 /**
  * The payment schedule in the editor's terms (Albert, 2026-10-27): pick a preset, then change any
@@ -72,10 +72,9 @@ export function ScheduleEditor({
     const next = PRESETS[key].schedule();
     onChange(key === auto.preset || sameSchedule(next, auto) ? null : next);
   };
-  const add = () => {
-    const at = s.stages.length - 1;
-    edit([...s.stages.slice(0, at), { label: `Payment ${at + 1}`, when: "", part: { kind: "share", pct: 10 }, pay: null }, s.stages[at]]);
-  };
+  // On a "paid so far" schedule the added payment is one too (2026-11-28): `withAddedStage()`.
+  const add = () => edit(withAddedStage(s.stages));
+  const ofRest = shareOfRest(s.stages);
 
   return (
     <div className="sched" aria-labelledby={hid}>
@@ -187,7 +186,7 @@ export function ScheduleEditor({
                         if ((x.part.kind === "share" || x.part.kind === "topUp" || x.part.kind === "ofTotal" || x.part.kind === "upTo") && v !== x.part.pct) setPart(i, { kind: x.part.kind, pct: v });
                       }}
                     />
-                    {x.part.kind === "ofTotal" ? "% of the total" : "%"}
+                    {x.part.kind === "ofTotal" ? "% of the total" : x.part.kind === "share" && ofRest ? "% of the rest" : "%"}
                   </>
                 ) : x.part.kind === "materials" ? (
                   "the material"
@@ -241,6 +240,13 @@ export function ScheduleEditor({
                 </button>
               ) : (
                 <span />
+              )}
+              {/* A share that is not of the total (2026-11-28), so it can't be read as "paid so far". */}
+              {x.part.kind === "share" && ofRest && (
+                <p className="sched-help">
+                  {x.part.pct}% of what is left after the {s.stages.some((y) => y.part.kind === "materials") ? "material" : "fixed payments"}, not of the total.
+                  {a ? ` This payment: ${money(a.amount)}.` : ""}
+                </p>
               )}
               {/* A running-total stage in plain words (Albert, 2026-11-26: "% of total paid so far" wording, on its own line). */}
               {(x.part.kind === "topUp" || x.part.kind === "upTo") && (

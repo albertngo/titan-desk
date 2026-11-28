@@ -1,6 +1,7 @@
 "use client";
 
-import { Children, useState, type ReactNode } from "react";
+import { Children, useEffect, useState, type ReactNode } from "react";
+import { useViewReport } from "@/components/ViewedOptions";
 
 /**
  * "Choose your flooring" on the customer's page (Albert, 2026-11-26): an option offered in several floorings shows one
@@ -14,6 +15,8 @@ export function FlooringChoices({
   diffs,
   headline,
   why,
+  members,
+  lone = false,
   children,
 }: {
   labels: string[];
@@ -24,9 +27,25 @@ export function FlooringChoices({
   /** A preliminary's "From $4,700 (Laminate) to $8,600 (Engineered oak)". */
   headline?: string;
   why?: string;
+  /** The option index of each flooring, so the schedule at the end follows the one picked here (2026-11-28). */
+  members?: number[];
+  /** Not inside an option tab (the page's only option): it reports itself from the start, as a tab row would. */
+  lone?: boolean;
   children: ReactNode;
 }) {
   const [on, setOn] = useState(0);
+  const report = useViewReport();
+  useEffect(() => {
+    if (lone && report && members?.[0] !== undefined) report.view(members[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const pick = (i: number) => {
+    setOn(i);
+    if (report && members?.[i] !== undefined) {
+      report.choose(members[0], members[i]);
+      report.view(members[i]);
+    }
+  };
   const blocks = Children.toArray(children);
   return (
     <div className="cq-choices">
@@ -37,7 +56,7 @@ export function FlooringChoices({
         <div className="cq-choose-l" role="radiogroup" aria-labelledby="choose-h">
           {labels.map((l, i) => (
             <label key={i} className={`cq-floor${i === on ? " on" : ""}`}>
-              <input type="radio" name="cq-floor" checked={i === on} onChange={() => setOn(i)} />
+              <input type="radio" name="cq-floor" checked={i === on} onChange={() => pick(i)} />
               <span className="t">{l}</span>
               <span className="d">
                 {diffs[i] || figures[i]}

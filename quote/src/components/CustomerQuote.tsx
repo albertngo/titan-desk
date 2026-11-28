@@ -7,7 +7,8 @@ import { money, rate } from "@/lib/format";
 import { OptionSwitcher } from "@/components/OptionSwitcher";
 import { PlanAtEnd } from "@/components/PlanAtEnd";
 import { FlooringChoices } from "@/components/FlooringChoices";
-import { discountRows, dollars, hstRow, isLump, optionEntries, type OptionEntry, isSplit, scopeHeading, scopeOf, scopesOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyState, type CopyText, type CustomerCopy } from "@/lib/send/copy";
+import { ViewedOptions } from "@/components/ViewedOptions";
+import { discountRows, dollars, hstRow, isLump, optionEntries, type OptionEntry, partOf, isSplit, scopeHeading, scopeOf, scopesOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyState, type CopyText, type CustomerCopy } from "@/lib/send/copy";
 
 /** The customer page's display face (2026-11-07, brand guide): Cysan, for the customer's name, the option
  *  prices and the total only. PT Serif comes from the root layout. Scoped to .cq. */
@@ -213,7 +214,7 @@ function Sections({ sections }: { sections: CopyOption["sections"] }) {
  * One option as the customer counts them (2026-11-26): a plain option's block, or for an option offered in several
  * floorings the "Choose your flooring" picker with each flooring's own block under it.
  */
-function EntryBlock({ e, copy, numbered, end }: { e: OptionEntry; copy: CustomerCopy; numbered: boolean; end: boolean }) {
+function EntryBlock({ e, copy, numbered, end, lone = false }: { e: OptionEntry; copy: CustomerCopy; numbered: boolean; end: boolean; lone?: boolean }) {
   const no = numbered ? e.no : null;
   if (e.members.length < 2) return <OptionBlock o={copy.options[e.members[0]]} i={no} copy={copy} end={end} />;
   const grp = e.members.map((i) => copy.options[i]);
@@ -233,7 +234,7 @@ function EntryBlock({ e, copy, numbered, end }: { e: OptionEntry; copy: Customer
     why = "Your flooring choice sets most of the price. Each range covers the space until we've measured.";
   }
   return (
-    <FlooringChoices labels={labels} figures={figures} diffs={diffs} headline={headline} why={why}>
+    <FlooringChoices labels={labels} figures={figures} diffs={diffs} headline={headline} why={why} members={e.members} lone={lone}>
       {grp.map((o, k) => <OptionBlock key={k} o={o} i={no} copy={copy} end={end} />)}
     </FlooringChoices>
   );
@@ -351,6 +352,8 @@ export function CustomerQuote({
         )}
       </header>
 
+      {/* Which option is on screen in each Part (Albert, 2026-11-28): the Accept panel and the schedule at the end follow it. */}
+      <ViewedOptions parts={copy.options.map((o) => partOf(o))}>
       <main className="cq-main">
         {noteSlot}
         {!noteSlot && note && state === "replaced" ? (
@@ -411,11 +414,12 @@ export function CustomerQuote({
                   return { no: e.no, name: o.name, price, tag: leadPrice(copy, o.totals).tag, recommended: o.recommended };
                 })}
                 panels={mine.map((e) => <EntryBlock key={e.no} e={e} copy={copy} numbered end={scheduleAtEnd} />)}
+                views={mine.map((e) => e.members)}
               />
             );
           })
         ) : (
-          entries.map((e) => <EntryBlock key={e.no} e={e} copy={copy} numbered={false} end={scheduleAtEnd} />)
+          entries.map((e) => <EntryBlock key={e.no} e={e} copy={copy} numbered={false} end={scheduleAtEnd} lone />)
         )}
 
         {after}
@@ -432,6 +436,7 @@ export function CustomerQuote({
         </div>
         {c.website && <footer className="cq-legal">{c.website}</footer>}
       </main>
+      </ViewedOptions>
     </div>
   );
 }
