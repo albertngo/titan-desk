@@ -647,6 +647,24 @@ export function customerCopy(quote: Quote, at: { sentOn: string; validUntil: str
 /** Whether an option's totals charge HST (2026-11-04): its own, else the copy's, for copies frozen before. */
 export const hstOf = (copy: Pick<CustomerCopy, "showHst">, t: Pick<CopyTotals, "hstCharged">): boolean => t.hstCharged ?? copy.showHst;
 
+/** What an option's HST is on: all of it, only its materials, or nothing. "part" is for the Accept panel: some of it, add-ons included. */
+export type HstOn = "all" | "materials" | "part" | null;
+export const hstOn = (copy: Pick<CustomerCopy, "showHst">, t: Pick<CopyTotals, "hst" | "hstCharged">): HstOn => (hstOf(copy, t) ? "all" : t.hst !== 0 ? "materials" : null);
+
+/**
+ * Where the HST of options taken together is charged, under the HST line (Albert, 2026-11-28: "HST should show (on which
+ * option only if it is one or the other or just on materials, etc) Clarity"): "On Option 1's materials only", "On
+ * Option 2 only", "On Option 1 and Option 3's materials only". Null when it needs no words: no HST at all, or every
+ * option taken carries it in full.
+ */
+export function hstWhere(items: { no: number; on: HstOn }[]): string | null {
+  const taxed = items.filter((i) => i.on);
+  if (!taxed.length || (taxed.length === items.length && taxed.every((i) => i.on === "all"))) return null;
+  const words = taxed.map((i) => (i.on === "all" ? `Option ${i.no}` : i.on === "materials" ? `Option ${i.no}'s materials` : `part of Option ${i.no}`));
+  const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+  return `On ${list} only`;
+}
+
 /** The HST row of an option's totals: an option with HST off may still charge it on some materials. */
 export function hstRow(copy: Pick<CustomerCopy, "showHst">, t: Pick<CopyTotals, "hst" | "hstCharged">): { label: string; amount: number | null } {
   if (hstOf(copy, t)) return { label: "HST (13%)", amount: t.hst };

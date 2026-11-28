@@ -5,7 +5,7 @@ import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
 import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed } from "@/components/ViewedOptions";
-import { leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
+import { hstOn, hstWhere, leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
 
 /**
  * The payment schedule once, at the end of the customer's page (Albert, 2026-11-26: "The payment option on the customer
@@ -57,6 +57,8 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
   // 2026-11-28: "add in the dollar cost next to the option names… show the addition of both -> total").
   const price = (o: CopyOption) => (o.range ? rangeText(o.range.low, o.range.high) : `${money(leadPrice(copy, o.totals).amount)} ${leadPrice(copy, o.totals).tag}`);
   const hst = chosen.reduce((a, x) => a + x.o.totals.hst, 0);
+  // Which option the HST is on, and whether only on its materials (2026-11-28).
+  const hstNote = hstWhere(chosen.map((x) => ({ no: optionNo(copy, x.index), on: hstOn(copy, x.o.totals) })));
   const sumRange = (k: "lowWithHst" | "highWithHst") => chosen.reduce((a, x) => a + (x.o.range ? x.o.range[k] : x.o.totals.total), 0);
 
   return (
@@ -100,7 +102,10 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
           ))}
           {!ranged && (
             <div>
-              <dt>HST</dt>
+              <dt>
+                HST
+                {hstNote && <span className="sub">{hstNote}</span>}
+              </dt>
               <dd>{hst ? money(hst) : "Not included"}</dd>
             </div>
           )}
