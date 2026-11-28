@@ -19,7 +19,7 @@ export type RequestKind = "second" | "final";
  * What the log keeps: a request from a button, or (2026-11-27, step 2b) the automatic reminder. "ready" is the reminder on
  * a two-installment plan: the final payment, to have ready when the project finishes, not due yet.
  */
-export type LogKind = RequestKind | "ready";
+export type LogKind = RequestKind | "ready" | "deposit";
 
 export const REQUEST_WORDS: Record<RequestKind, { button: string; title: string; noun: string }> = {
   second: { button: "Request 2nd payment", title: "Request second payment", noun: "second payment" },
@@ -45,7 +45,7 @@ export type PaymentRequest = {
   test: boolean;
 };
 
-const KINDS: readonly LogKind[] = ["second", "final", "ready"];
+const KINDS: readonly LogKind[] = ["second", "final", "ready", "deposit"];
 /** The log keeps the newest this many; older ones are in the version history. */
 export const KEEP = 40;
 
@@ -101,7 +101,12 @@ export function requestProblem(kind: RequestKind, plan: PlanProgress | null, cha
 /** The version history line: "Final payment of $450.00 requested by email and text", "(test, to themselves)". */
 export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "email" | "text" | "test" | "as" | "cc" | "auto">, money: (n: number) => string): string {
   const how = [r.email ? "email" : null, r.text ? "text" : null].filter(Boolean).join(" and ");
-  const what = r.kind === "ready" ? `Reminder to have the final payment of ${money(r.amount)} ready, by ${how}` : `${r.kind === "second" ? "Second" : "Final"} payment of ${money(r.amount)} requested by ${how}`;
+  const what =
+    r.kind === "ready"
+      ? `Reminder to have the final payment of ${money(r.amount)} ready, by ${how}`
+      : r.kind === "deposit"
+        ? `Deposit of ${money(r.amount)} not in yet: reminder by ${how}`
+        : `${r.kind === "second" ? "Second" : "Final"} payment of ${money(r.amount)} requested by ${how}`;
   const by = r.auto ? " (automatic)" : "";
   const as = r.as === "office" ? ", as the office" : r.as ? `, as ${r.as}` : "";
   return `${what}${as}${r.cc ? `, cc ${r.cc}` : ""}${by}${r.test ? (r.auto ? " (test: sent to the office, not the customer)" : " (test: sent to themselves, not the customer)") : ""}`;
@@ -109,6 +114,58 @@ export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "emai
 
 /** The sender a request starts on (Albert, 2026-11-27: "default is office, cc'd the PM. But able to select who to send it out as"). */
 export const OFFICE = "office";
+
+/**
+ * Paid on completion (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-deposit-reminders-and-paid-on-completion:
+ * "it is probably just best if we SELECT the payment plan that we expect this behaviour for (which si the payment upon
+ * completion)"): a plan whose first payment is due on completion, the building-manager jobs that clear in one to two
+ * months. Such a contract gets no automatic payment message at all, and its follow-up comes due two months after the end.
+ */
+export const onCompletionPlan = (stages: { when: string }[]) => stages.length > 0 && /complet/i.test(stages[0].when);
+
+/** Days from one YYYY-MM-DD to another (negative when `to` is earlier). */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+
+/** How long after the end a paid-on-completion project's follow-up comes due (Albert, 2026-11-28: "after 2months?"). */
+export const COMPLETION_FOLLOW_UP_DAYS = 60;
+
+/** The day a paid-on-completion project with a balance should be followed up, or null when it isn't one. */
+export function completionFollowUp(p: { end: string | null }, plan: PlanProgress | null): string | null {
+  if (!plan || !p.end || plan.balance <= 0 || !onCompletionPlan(plan.stages)) return null;
+  return new Date(Date.parse(`${p.end}T12:00:00Z`) + COMPLETION_FOLLOW_UP_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** How long after acceptance a job with no start date gets its deposit reminder, and how far ahead of the start the other one goes. */
+export const DEPOSIT_AFTER_DAYS = 5;
+export const DEPOSIT_BEFORE_START_DAYS = 7;
+/** The no-start-date reminder goes only for an acceptance this recent, so switching reminders on never chases old jobs. */
+export const DEPOSIT_RECENT_DAYS = 14;
+
+/**
+ * The automatic deposit reminder (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-deposit-reminder-option-3,
+ * "lets go with that"). The acceptance message already asks for the deposit, so there is no two-day reminder. While the
+ * deposit isn't all in and the job hasn't started:
+ * - **7 days before the start:** a reminder, unless the acceptance or an earlier reminder already landed inside that week;
+ * - **5 days after acceptance:** a reminder only for a job with no Confirmed Start Date yet (and only for an acceptance in
+ *   the last 14 days, so switching reminders on never chases old jobs);
+ * - two reminders at most.
+ * Never on a paid-on-completion plan, a project won outside the app, or once the project has started (the second-payment
+ * reminder then asks for what is owing, the deposit included). Tests and live requests count as for `reminderFor()`.
+ */
+export function depositReminderFor(p: { start: string | null }, plan: PlanProgress | null, acceptedOn: string | null, list: PaymentRequest[], today: string, live: boolean): boolean {
+  if (!plan || plan.stages.length === 0 || onCompletionPlan(plan.stages) || plan.depositOwing <= 0) return false;
+  if (p.start && p.start <= today) return false;
+  const sent = list.filter((r) => r.kind === "deposit" && (live ? !r.test : r.test && r.auto === true)).map((r) => r.at.slice(0, 10));
+  if (sent.length >= 2) return false;
+  if (p.start) {
+    if (daysBetween(today, p.start) > DEPOSIT_BEFORE_START_DAYS) return false;
+    // Skipped when the acceptance or an earlier reminder already landed inside the week.
+    const lastAsk = [acceptedOn, ...sent].filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
+    return !lastAsk || daysBetween(lastAsk, p.start) > DEPOSIT_BEFORE_START_DAYS;
+  }
+  const since = acceptedOn ? daysBetween(acceptedOn, today) : null;
+  return sent.length === 0 && since !== null && since >= DEPOSIT_AFTER_DAYS && since <= DEPOSIT_RECENT_DAYS;
+}
 
 /**
  * The automatic reminder (Albert, 2026-11-27; vault 05_decisions/2026-11-27-quote-payment-request-buttons-and-auto-
@@ -126,6 +183,7 @@ export const OFFICE = "office";
 export function reminderFor(p: { start: string | null; end: string | null }, plan: PlanProgress | null, list: PaymentRequest[], today: string, live: boolean): "second" | "ready" | null {
   if (!plan || !p.start || p.start > today) return null;
   if (p.end && p.end < today) return null;
+  if (onCompletionPlan(plan.stages)) return null;
   const already = (k: LogKind) => list.some((r) => r.kind === k && (live ? !r.test : r.test && r.auto === true));
   if (plan.stages.length >= 3) return plan.secondOwing > 0 && !already("second") ? "second" : null;
   if (plan.stages.length === 2) return plan.secondOwing === 0 && plan.balance > 0 && !already("ready") && !already("final") ? "ready" : null;

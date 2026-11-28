@@ -7,7 +7,7 @@ import { coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
 import type { CoPick } from "@/lib/quotes/quickChange";
-import { lastAsked, OFFICE, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { completionFollowUp, lastAsked, OFFICE, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
@@ -400,6 +400,20 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
           <PlanPopover id={`plan-${id}`} plan={plan} p={p} name={name} />
         </span>
       </span>
+      {view === "won" && plan && !onCompletionPlan(plan.stages) && plan.depositOwing > 0 && !hasStarted(p, today) && (
+        <span className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 7 days before the start (not if they accepted that week), or 5 days after acceptance when there's no start date.">
+          Deposit not in · {cad(plan.depositOwing)}
+        </span>
+      )}
+      {plan && onCompletionPlan(plan.stages) && (
+        <span className="chip" title="Paid on completion: no automatic payment messages. Payment usually clears 1 to 2 months after the end.">
+          Paid on completion
+        </span>
+      )}
+      {view === "complete" && (() => {
+        const follow = completionFollowUp(p, plan);
+        return follow ? <span className={`chip ${follow <= today ? "warn" : ""}`}>{follow <= today ? "Follow up: 2 months since the end" : `Follow up from ${dayWords(follow)}`}</span> : null;
+      })()}
       {coVersionId && <ChangeOrder id={`co-${id}`} versionId={coVersionId} name={name} paid={plan?.paid ?? null} />}
       {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} requests={request.requests} live={request.live} onDone={request.onDone} />}
       {view === "complete" && (

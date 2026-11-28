@@ -4,6 +4,7 @@
  */
 
 import type { PayHow } from "@/lib/pricing/schedule";
+import type { CopyStage } from "@/lib/send/copy";
 
 export type VersionRow = {
   id: string;
@@ -66,7 +67,7 @@ export type QuoteHead = {
   /** Quotes → Contract's total with HST, when the quote has a contract (2026-11-07, the Value column). */
   contractTotal?: number | null;
   /** The contract's payment plan, in dollars (2026-11-27, the Won and Complete views): each stage's label, when, how and amount. */
-  contractStages?: { label: string; when: string; pay: PayHow; amount: number | null }[];
+  contractStages?: { label: string; when: string; pay: PayHow; amount: number | null; kind?: CopyStage["kind"] }[];
 };
 
 /** The longest Quote Description kept: a label for the list, not the project notes. */

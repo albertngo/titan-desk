@@ -1090,7 +1090,12 @@ export function billingEmailMessage(
  */
 export type PaymentAsk = {
   /** "ready" (2026-11-27): the automatic reminder on a two-installment plan, the final to have ready, not due yet. */
-  kind: "second" | "final" | "ready";
+  /** "deposit" (2026-11-28): the automatic reminder that the deposit isn't in yet. */
+  kind: "second" | "final" | "ready" | "deposit";
+  /** On a deposit reminder: the Confirmed Start Date, when Notion has it (YYYY-MM-DD). */
+  startsOn?: string | null;
+  /** On a second-payment request: the deposit isn't all in either (2026-11-28), so the words name both. */
+  depositToo?: boolean;
   /** How many payments are in so far (2026-11-28: "Total paid so far: XXXXX (# payments)"). */
   count?: number;
   /** On a "ready" reminder: the day the project should finish, when Notion has it (YYYY-MM-DD). */
@@ -1107,16 +1112,22 @@ export type PaymentAsk = {
   testFor: string | null;
 };
 
+const startWords = (ask: PaymentAsk) => (ask.startsOn ? ` Your start date is ${longDate(ask.startsOn)}.` : "");
+
 const askLead = (ask: PaymentAsk) =>
-  ask.kind === "second"
-    ? `Your project is under way. As set out in your payment plan, your second payment of ${cad.format(ask.due)} is due now.`
+  ask.kind === "deposit"
+    ? `We haven't received your deposit of ${cad.format(ask.due)} yet. It secures your materials and your start date.${startWords(ask)}`
+    : ask.kind === "second"
+    ? ask.depositToo
+      ? `Your project is under way. As set out in your payment plan, your deposit and second payment are due now: ${cad.format(ask.due)}.`
+      : `Your project is under way. As set out in your payment plan, your second payment of ${cad.format(ask.due)} is due now.`
     : ask.kind === "ready"
       ? `Your project is under way. Your final payment of ${cad.format(ask.due)} will be due when we finish${ask.endsOn ? `, which we expect on ${longDate(ask.endsOn)}` : ""}. Nothing is due today; this is just so it's ready.`
       : `Your project is complete. Thank you for choosing us! The balance of ${cad.format(ask.due)} is now due.`;
 
 export function paymentRequestEmailMessage(copy: CustomerCopy, ask: PaymentAsk, to: { contactId: string; firstName: string | null }, ctx: { etransfer: string }, sender: Sender | null = null, options: { emailFrom?: string | null; cc?: string[]; attach?: boolean } = {}): GhlMessage {
   const hi = greetingName(to.firstName);
-  const noun = ask.kind === "second" ? "second payment" : "final payment";
+  const noun = ask.kind === "deposit" ? "deposit" : ask.kind === "second" ? (ask.depositToo ? "deposit and second payment" : "second payment") : "final payment";
   const test = ask.testFor ? `[Test for ${ask.testFor}] ` : "";
   const subject = ask.kind === "ready" ? `${test}Your final payment for ${copy.quoteNumber}, ${copy.company.name}: due when we finish` : `${test}Your ${noun} for ${copy.quoteNumber}, ${copy.company.name}`;
   const preheader = ask.kind === "ready" ? `${cad.format(ask.due)} due when we finish. Nothing is due today.` : `${cad.format(ask.due)} due now. Total ${cad.format(ask.total)}, paid so far ${cad.format(ask.paid)}.`;
@@ -1132,7 +1143,7 @@ export function paymentRequestEmailMessage(copy: CustomerCopy, ask: PaymentAsk, 
   const body =
     row(
       eyebrow(`${esc(copy.quoteNumber)} &middot; ${esc(noun)}`) +
-        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, your` : "Your"} ${esc(noun)} ${ask.kind === "ready" ? "is due when we finish" : "is due"}.</h1>` +
+        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, your` : "Your"} ${esc(noun)} ${ask.kind === "ready" ? "is due when we finish" : ask.kind === "second" && ask.depositToo ? "are due" : "is due"}.</h1>` +
         para(esc(askLead(ask))),
       "40px 40px 16px",
     ) +
@@ -1162,8 +1173,12 @@ export function payShort(pay: CopyStage["pay"], ctx: { etransfer: string; quoteN
 }
 
 const textLead = (ask: PaymentAsk) =>
-  ask.kind === "second"
-    ? "Your project is under way, and your second payment is due now."
+  ask.kind === "deposit"
+    ? `We haven't received your deposit yet. It secures your materials and your start date.${startWords(ask)}`
+    : ask.kind === "second"
+    ? ask.depositToo
+      ? "Your project is under way, and your deposit and second payment are due now."
+      : "Your project is under way, and your second payment is due now."
     : ask.kind === "ready"
       ? `Your project is under way. Your final payment will be due when we finish${ask.endsOn ? `, which we expect on ${longDate(ask.endsOn)}` : ""}. Nothing is due today; this is just so it's ready.`
       : "Your project is complete. Thank you for choosing us! Your final payment is due now.";
