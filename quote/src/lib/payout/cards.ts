@@ -235,7 +235,7 @@ export function groupCards(candidates: Candidate[], versionId: string | null, op
 }
 
 /**
- * Each card without a Titan Team row gets the one its name matches (Name, then the old Rate Card Name; exactly one), so
+ * Each card without a Titan Team row gets the one its name matches (Name, then the Old Card Name; exactly one), so
  * a card built from the Rate Card or saved before 2026-11-28 links by id from then on. A card never marked final also
  * takes the person's Titan Team Name; one already final keeps the name it went out with. No match = left as it is,
  * for staff to pick.

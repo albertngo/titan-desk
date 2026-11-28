@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Titan Team: Rate Card Name is now Old Card Name",
+    details: [
+      "Contractors are spelled the same everywhere: the Titan Team Name in Notion is the Rate Card's Contractor in Airtable and the name in the app.",
+      "The Notion column that held the short names (ROY, HIEN, TITAN) is now Old Card Name and keeps only the names on payout cards saved before today, so those still link. Leave it alone; new cards link by the person.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "Titan Team: Project Week Last Sent is now Project Week Snapshot",
     details: [
       "The column never held a date: it is the app's note of what the last Project Week text said, so the next one can say what changed. The date of the last send is Project Week Sent. Leave the Snapshot column alone.",

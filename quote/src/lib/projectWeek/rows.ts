@@ -14,7 +14,7 @@ export type Row = { id: string; properties?: Props };
 export const CARD_MARK = "quote-card:";
 export const cardMark = (quoteRecordId: string, cardId: string) => `${CARD_MARK}${quoteRecordId}/${cardId}`;
 
-export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Rate Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Snapshot", notionUser: "Notion User" } as const;
+export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Old Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Snapshot", notionUser: "Notion User" } as const;
 export const PROJECT = { customer: "Name", street: "Street Address", city: "City", phone: "Contact", type: "Project Type", start: "Confirmed Start Date", end: "Project End Date", contractors: "Contractor", shareLink: "CCAM Share Link", camUrl: "CompanyCam Link", pm: "Project Manager", quoteLink: "Quote Link" } as const;
 export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source" } as const;
 export const WORK_ORDER = { status: "Status", contractor: "Contractor To Fix", project: "Project" } as const;
@@ -64,6 +64,13 @@ export function cleanGroupId(v: string | null): string | null {
  * The snapshot column's old name (Albert, 2026-11-28: it read like a date). Notion renames a column in place, so until
  * every deployment runs this code the column may carry either name: read both, and write whichever the row has.
  */
+/**
+ * Old Card Name was Rate Card Name until 2026-11-28 (Albert: "check the Rate card matches in Notion to the app/airtable").
+ * The Rate Card's contractors are spelled as the Titan Team Name now, so the column keeps only the old names on payout
+ * cards saved before that day. Read under either name while deployments catch up; the app never writes it.
+ */
+export const OLD_CARD_NAME_WAS = "Rate Card Name";
+
 export const LAST_SENT_OLD = "Project Week Last Sent";
 export const snapshotKey = (props: Record<string, unknown> | undefined): string => (props && !(TEAM.lastSent in props) && LAST_SENT_OLD in props ? LAST_SENT_OLD : TEAM.lastSent);
 
@@ -87,7 +94,7 @@ export function memberOf(r: Row): Member {
 /** A Titan Team row as a payout card's contractor (2026-11-28, src/lib/payout/team.ts). */
 export function payeeOf(r: Row): Payee {
   const p = r.properties ?? {};
-  return { id: dashed(r.id), name: text(p[TEAM.name]) ?? "", oldName: text(p[TEAM.rateCardName]), active: check(p[TEAM.active]), roles: multi(p[TEAM.role]) };
+  return { id: dashed(r.id), name: text(p[TEAM.name]) ?? "", oldName: text(p[TEAM.rateCardName] ?? p[OLD_CARD_NAME_WAS]), active: check(p[TEAM.active]), roles: multi(p[TEAM.role]) };
 }
 
 export function jobOf(r: Row): Job {
