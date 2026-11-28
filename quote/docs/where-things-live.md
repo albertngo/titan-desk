@@ -740,10 +740,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `relayTime()` passes them to `/api/activity` as kind `time`, and `recordTime()` keeps the larger figure per visit in
   Quote Versions → **Customer View Time** (JSON, last 100 visits) and **Customer Minutes Viewed**. **Staff:**
   `StaffTimer` in the editor reports the signed-in person's counted seconds every minute and when hidden
-  (`logStaffTimeAction()` → `src/lib/quotes/staffTime.ts`, the only writer), added to **Sync Data** (JSON per email:
+  (`logStaffTimeAction()` → `src/lib/quotes/staffTime.ts`, the only writer), added to **Staff Time** (JSON per email:
   `draft` seconds while the version was a Draft, `after` once sent, sittings split by a 15 min gap, first and last) and
-  **Sync Total** (all staff's draft minutes). The two columns were named Staff Time and Staff Minutes Before Send until
-  Albert had them renamed to these bland names and their descriptions cleared (2026-11-28); the app finds them by field ID.
+  **Staff Minutes Before Send** (all staff's draft minutes). Renamed Sync Data / Sync Total and back the same day: Airtable
+  is never shown to staff (Albert, 2026-11-28), so the columns keep plain names; what staff must not see is the app.
   Stored only: no screen shows staff time. **For Albert only
   (Albert, 2026-11-28: "I dont want staff to see evidence of this being tracked like that. only for me"):** nothing staff
   see may mention staff time, What's new included. Its 2026-11-28 entry was edited to drop the staff line, a one-time
