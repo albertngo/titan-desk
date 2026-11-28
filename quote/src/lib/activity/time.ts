@@ -10,7 +10,7 @@
  * - The customer (Customer View Time, Customer Minutes Viewed): one entry per visit (a page load), its seconds and the
  *   seconds each option was open on screen, by option index in the frozen copy. The page reports running totals for its
  *   visit, so a report that arrives twice or late never counts twice: the larger figure stands.
- * - Staff (Staff Time, Staff Minutes Before Send): per signed-in email, seconds while the version was a Draft (before it
+ * - Staff (Quote Versions → Sync Data, Sync Total; named for staff time until 2026-11-28): per signed-in email, seconds while the version was a Draft (before it
  *   was sent) and after, how many sittings (a gap of `SITTING_GAP_MINUTES` starts a new one), first and last active.
  *   The editor reports what it counted since its last report, so each report adds.
  */
