@@ -92,6 +92,7 @@ export default async function CustomerQuotePage({ params, searchParams }: { para
         copy={copy}
         state={state}
         scheduleAtEnd={!copy.change}
+        timePath={`/c/${token}/time`}
         pdfHref={offersPdf(copy) ? `/c/${token}/${pdfName(copy)}?d=1` : null}
         newerHref={found.newerToken ? `/c/${found.newerToken}` : null}
         after={

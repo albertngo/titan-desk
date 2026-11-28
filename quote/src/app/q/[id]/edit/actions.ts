@@ -3,6 +3,7 @@
 import { quickFormForBrowser, quickOption, type QuickOptionResult } from "@/lib/quotes/quickOption";
 import type { CatalogueProduct } from "@/lib/editor/model";
 import { productBoxes, searchProducts } from "@/lib/quotes/load";
+import { logStaffTime } from "@/lib/quotes/staffTime";
 import { autosaveVersion, saveAsNewVersion, saveVersion, setDraftBasis, type AutosaveResult, type SaveResult } from "@/lib/quotes/save";
 
 /** Server actions for the editor. Each checks the quoter allowlist inside. Quote pages are dynamic, so nothing needs revalidating. */
@@ -47,4 +48,9 @@ export async function searchCatalogueAction(query: string): Promise<CataloguePro
 /** Box sizes of the catalogue products on the editor's lines (2026-11-17), for the whole-boxes button. Quoters only. */
 export async function productBoxesAction(recordIds: unknown): Promise<Record<string, number>> {
   return productBoxes(Array.isArray(recordIds) ? recordIds.filter((x): x is string => typeof x === "string") : []);
+}
+
+/** Staff time (2026-11-28): the active seconds the editor counted on this version, stored for Albert, shown nowhere. */
+export async function logStaffTimeAction(versionId: string, seconds: number): Promise<{ ok: boolean }> {
+  return logStaffTime(String(versionId ?? ""), seconds);
 }

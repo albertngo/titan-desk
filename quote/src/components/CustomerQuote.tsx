@@ -8,6 +8,7 @@ import { OptionSwitcher } from "@/components/OptionSwitcher";
 import { PlanAtEnd } from "@/components/PlanAtEnd";
 import { FlooringChoices } from "@/components/FlooringChoices";
 import { ViewedOptions } from "@/components/ViewedOptions";
+import { TimeBeacon } from "@/components/TimeBeacon";
 import { discountRows, dollars, hstRow, isLump, optionEntries, type OptionEntry, partOf, isSplit, scopeHeading, scopeOf, scopesOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyState, type CopyText, type CustomerCopy } from "@/lib/send/copy";
 
 /** The customer page's display face (2026-11-07, brand guide): Cysan, for the customer's name, the option
@@ -310,6 +311,7 @@ export function CustomerQuote({
   note: noteSlot,
   after,
   scheduleAtEnd = false,
+  timePath,
 }: {
   copy: CustomerCopy;
   state: CopyState;
@@ -327,6 +329,8 @@ export function CustomerQuote({
    * one, else in PlanAtEnd. Off for an accepted quote and a change, which show the one schedule they have where it was.
    */
   scheduleAtEnd?: boolean;
+  /** Where the page reports the customer's time on it (2026-11-28; `TimeBeacon`): the link's own /c/<token>/time. Absent = not counted. */
+  timePath?: string;
 }) {
   const c = copy.company;
   // An option offered in several floorings counts once (2026-11-26).
@@ -354,6 +358,7 @@ export function CustomerQuote({
 
       {/* Which option is on screen in each Part (Albert, 2026-11-28): the Accept panel and the schedule at the end follow it. */}
       <ViewedOptions parts={copy.options.map((o) => partOf(o))}>
+      {timePath && <TimeBeacon path={timePath} />}
       <main className="cq-main">
         {noteSlot}
         {!noteSlot && note && state === "replaced" ? (

@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -477,7 +477,8 @@ describe("open tracking (2026-10-27: no sign-in, key-gated, the customer deploym
     expect(text).not.toMatch(/createRecords?\(|updateRecords\(/);
     for (const m of text.matchAll(/updateRecord\(T\.(\w+)/g)) expect(m[1]).toBe("versions");
     const written = [...text.matchAll(/\[VERSION\.(\w+)\]:/g)].map((m) => m[1]);
-    const tracking = ["openedCount", "firstOpenedAt", "lastOpenedAt", "pdfDownloads", "activityLog", "firstOpenNotedAt", "summaryNotedAt"];
+    // The customer's time on the page (2026-11-28) is tracking too.
+    const tracking = ["openedCount", "firstOpenedAt", "lastOpenedAt", "pdfDownloads", "activityLog", "firstOpenNotedAt", "summaryNotedAt", "customerViewTime", "customerMinutesViewed"];
     expect(written.every((w) => tracking.includes(w))).toBe(true);
     expect(text.match(/sendMessage\(\{ type: "(\w+)"/g)).toEqual(['sendMessage({ type: "InternalComment"']);
     expect(text).not.toMatch(/setFollowUpTags|sendToGhl/);
@@ -502,7 +503,7 @@ describe("open tracking (2026-10-27: no sign-in, key-gated, the customer deploym
     expect(all.filter((f) => /QUOTE_STAFF_URL/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/accept/settings.ts", "lib/quotes/acceptClient.ts", RELAY].sort());
     expect(all.filter((f) => /QUOTE_ACTIVITY_KEY/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([RELAY, TRACK].sort());
     const importers = all.filter((f) => /from ["']@\/lib\/activity\/relay["']/.test(f.text)).map((f) => f.rel).sort();
-    expect(importers).toEqual(["app/c/[token]/[file]/route.ts", "app/c/[token]/seen/route.ts"]);
+    expect(importers).toEqual(["app/c/[token]/[file]/route.ts", "app/c/[token]/seen/route.ts", "app/c/[token]/time/route.ts"]);
   });
 
   it("staff opening a customer link from the Send card are never counted", () => {
@@ -766,3 +767,22 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
     expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}-[0-9a-f]{32})$/;");
   });
 });
+
+describe("staff time (2026-11-28: stored only, for Albert)", () => {
+  const rel = "lib/quotes/staffTime.ts";
+  const text = () => code(all.find((f) => f.rel === rel)!.text);
+
+  it("is server-only, signed in, and writes only the two staff time fields on Quote Versions", () => {
+    expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
+    expect(text()).toMatch(/const person = await requireQuoterPerson\(\);/);
+    expect(text()).not.toMatch(/createRecords?\(|updateRecords\(/);
+    expect(text().match(/updateRecord\(T\.(\w+)/g)).toEqual(["updateRecord(T.versions"]);
+    expect([...text().matchAll(/\[VERSION\.(\w+)\]:/g)].map((m) => m[1]).sort()).toEqual(["staffMinutesBeforeSend", "staffTime"]);
+  });
+
+  it("is reached only from the editor's server action, and shown nowhere", () => {
+    expect(all.filter((f) => /@\/lib\/quotes\/staffTime/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/edit/actions.ts"]);
+    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel)).toEqual([rel]);
+  });
+});
+
