@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { boardBlocks, buildBoard, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
-import { cardMark, cleanGroupId, costLineOf, jobOf, memberOf, payeeOf } from "@/lib/projectWeek/rows";
+import { cardMark, cleanGroupId, costLineOf, jobOf, memberOf, payeeOf, snapshotKey } from "@/lib/projectWeek/rows";
 
 /** Installer Project Week (Albert, 2026-11-24). Invented people, jobs and amounts only. */
 
@@ -437,5 +437,19 @@ describe("filling a project's links from its quote (2026-11-25)", () => {
     expect(linkUpdates({ camUrl: null, quoteLink: "https://onedrive.example/folder" }, facts, base)).toEqual({ "CompanyCam Link": facts.camUrl, "Quote Link": facts.quoteLink });
     expect(linkUpdates({ camUrl: "https://app.companycam.com/projects/999", quoteLink: `${base}/q/recBBBBBBBBBBBBBB` }, facts, base)).toEqual({});
     expect(linkUpdates({ camUrl: null, quoteLink: null }, undefined, base)).toEqual({});
+  });
+});
+
+describe("the snapshot column's rename (2026-11-28: Last Sent to Snapshot)", () => {
+  const rt = (t: string) => ({ rich_text: [{ plain_text: t }] });
+  it("reads the snapshot under either name", () => {
+    expect(memberOf({ id: "c".repeat(32), properties: { "Project Week Snapshot": rt("new") } }).lastSent).toBe("new");
+    expect(memberOf({ id: "c".repeat(32), properties: { "Project Week Last Sent": rt("old") } }).lastSent).toBe("old");
+  });
+  it("writes to the name the row has, the new one by default", () => {
+    expect(snapshotKey({ "Project Week Last Sent": rt("") })).toBe("Project Week Last Sent");
+    expect(snapshotKey({ "Project Week Snapshot": rt("") })).toBe("Project Week Snapshot");
+    expect(snapshotKey({})).toBe("Project Week Snapshot");
+    expect(snapshotKey(undefined)).toBe("Project Week Snapshot");
   });
 });

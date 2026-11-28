@@ -359,68 +359,85 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
   const wo = workOrderWords(p.workOrders);
   const ready = readyToCollect(p.ready);
   const due = view === "won" ? plan?.secondOwing ?? null : plan?.balance ?? null;
+  const follow = view === "complete" ? completionFollowUp(p, plan) : null;
+  const notes = [
+    view === "won" && plan && !onCompletionPlan(plan.stages) && plan.depositOwing > 0 && !hasStarted(p, today) ? (
+      <span key="dep" className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 7 days before the start (not if they accepted that week), or 5 days after acceptance when there's no start date.">
+        Deposit not in · {cad(plan.depositOwing)}
+      </span>
+    ) : null,
+    plan && onCompletionPlan(plan.stages) ? (
+      <span key="poc" className="chip" title="Paid on completion: no automatic payment messages. Payment usually clears 1 to 2 months after the end.">
+        Paid on completion
+      </span>
+    ) : null,
+    follow ? (
+      <span key="fu" className={`chip ${follow <= today ? "warn" : ""}`}>
+        {follow <= today ? "Follow up: 2 months since the end" : `Follow up from ${dayWords(follow)}`}
+      </span>
+    ) : null,
+    view === "complete" ? (
+      <span key="ready" className={`pj-ready${ready ? " yes" : ""}`} title="Ready to Collect, from the Notion project">
+        {ready ? "Ready to collect" : `Notion: ${p.ready ?? "Ready to Collect is blank"}`}
+      </span>
+    ) : null,
+  ].filter(Boolean);
+  // Layout (2026-11-28, "proper dividers and spacing"): one panel under the row, three groups split by rules (the job,
+  // the money, the buttons), and Notion's notes on their own line underneath.
   return (
     <div className="pj-line">
-      {view === "complete" ? (
-        <span className="pj-cell">
-          <span className="k">Ended</span>
-          {dayWords(p.end)}
-        </span>
-      ) : (
-        <span className="pj-cell">
-          <span className="k">{hasStarted(p, today) ? "Started" : "Starts"}</span>
-          {p.start ? dayWords(p.start) : <span className="faint">No date</span>}
-          {p.end && !isFinished(p, today) ? <span className="faint"> · ends {dayWords(p.end)}</span> : null}
-        </span>
-      )}
-      {view === "complete" && (
-        <>
-          <span className="pj-cell">
-            <span className="k">Walkthrough</span>
-            <span className={`chip ${wt.tone === "plain" ? "" : wt.tone}`}>{wt.text}</span>
+      <div className="pj-main">
+        <div className="pj-grp pj-job">
+          {view === "complete" ? (
+            <span className="pj-cell">
+              <span className="k">Ended</span>
+              {dayWords(p.end)}
+            </span>
+          ) : (
+            <span className="pj-cell">
+              <span className="k">{hasStarted(p, today) ? "Started" : "Starts"}</span>
+              {p.start ? dayWords(p.start) : <span className="faint">No date</span>}
+              {p.end && !isFinished(p, today) ? <span className="faint"> · ends {dayWords(p.end)}</span> : null}
+            </span>
+          )}
+          {view === "complete" && (
+            <>
+              <span className="pj-cell">
+                <span className="k">Walkthrough</span>
+                <span className={`chip ${wt.tone === "plain" ? "" : wt.tone}`}>{wt.text}</span>
+              </span>
+              <span className="pj-cell">
+                <span className="k">Work orders</span>
+                <span className={`chip ${wo.open ? "warn" : ""}`}>{wo.text}</span>
+              </span>
+            </>
+          )}
+        </div>
+        <div className="pj-grp pj-money">
+          <span className="pj-cell num">
+            <span className="k">Contract</span>
+            {plan ? cad(plan.total) : <span className="faint">n/a</span>}
           </span>
-          <span className="pj-cell">
-            <span className="k">Work orders</span>
-            <span className={`chip ${wo.open ? "warn" : ""}`}>{wo.text}</span>
+          <span className="pj-cell num">
+            <span className="k">Paid</span>
+            {p.payments === null ? <span className="faint">Couldn&apos;t read</span> : <span>{cad(plan?.paid ?? 0)} <span className="faint">· {p.payments.length} {p.payments.length === 1 ? "payment" : "payments"}</span></span>}
           </span>
-        </>
-      )}
-      <span className="pj-cell num">
-        <span className="k">Contract</span>
-        {plan ? cad(plan.total) : <span className="faint">n/a</span>}
-      </span>
-      <span className="pj-cell num">
-        <span className="k">Paid</span>
-        {p.payments === null ? <span className="faint">Couldn&apos;t read</span> : `${cad(plan?.paid ?? 0)} · ${p.payments.length} ${p.payments.length === 1 ? "payment" : "payments"}`}
-      </span>
-      <span className="pj-cell num">
-        <span className="k">{view === "won" ? "Due now" : "Balance"}</span>
-        <span className="pj-due">
-          <strong>{due === null ? "n/a" : due === 0 ? (view === "won" ? "Nothing" : "Paid in full") : cad(due)}</strong>
-          <PlanPopover id={`plan-${id}`} plan={plan} p={p} name={name} />
-        </span>
-      </span>
-      {view === "won" && plan && !onCompletionPlan(plan.stages) && plan.depositOwing > 0 && !hasStarted(p, today) && (
-        <span className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 7 days before the start (not if they accepted that week), or 5 days after acceptance when there's no start date.">
-          Deposit not in · {cad(plan.depositOwing)}
-        </span>
-      )}
-      {plan && onCompletionPlan(plan.stages) && (
-        <span className="chip" title="Paid on completion: no automatic payment messages. Payment usually clears 1 to 2 months after the end.">
-          Paid on completion
-        </span>
-      )}
-      {view === "complete" && (() => {
-        const follow = completionFollowUp(p, plan);
-        return follow ? <span className={`chip ${follow <= today ? "warn" : ""}`}>{follow <= today ? "Follow up: 2 months since the end" : `Follow up from ${dayWords(follow)}`}</span> : null;
-      })()}
-      {coVersionId && <ChangeOrder id={`co-${id}`} versionId={coVersionId} name={name} paid={plan?.paid ?? null} />}
-      {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} requests={request.requests} live={request.live} onDone={request.onDone} />}
-      {view === "complete" && (
-        <span className={`pj-ready${ready ? " yes" : ""}`} title="Ready to Collect, from the Notion project">
-          {ready ? "Ready to collect" : `Notion: ${p.ready ?? "Ready to Collect is blank"}`}
-        </span>
-      )}
+          <span className="pj-cell num">
+            <span className="k">{view === "won" ? "Due now" : "Balance"}</span>
+            <span className="pj-due">
+              <strong>{due === null ? "n/a" : due === 0 ? (view === "won" ? "Nothing" : "Paid in full") : cad(due)}</strong>
+              <PlanPopover id={`plan-${id}`} plan={plan} p={p} name={name} />
+            </span>
+          </span>
+        </div>
+        {(coVersionId || (request && plan)) && (
+          <div className="pj-grp pj-acts">
+            {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} requests={request.requests} live={request.live} onDone={request.onDone} />}
+            {coVersionId && <ChangeOrder id={`co-${id}`} versionId={coVersionId} name={name} paid={plan?.paid ?? null} />}
+          </div>
+        )}
+      </div>
+      {notes.length > 0 && <div className="pj-notes">{notes}</div>}
     </div>
   );
 }

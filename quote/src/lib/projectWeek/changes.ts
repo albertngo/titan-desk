@@ -5,7 +5,7 @@ import { serializeWork } from "./work";
  * What changed since an installer's last Project Week text (Albert, 2026-11-25: "in the SMS itself, lets say whats
  * changed. a super short summary Phrase like: Some dates changed, Extra job, Scope Changed, Payout"; vault
  * `05_decisions/2026-11-25-project-week-whats-new`). After a live text the run keeps a small snapshot of what was sent
- * on the person's Titan Team row (Project Week Last Sent); the next text compares against it. Pure.
+ * on the person's Titan Team row (Project Week Snapshot); the next text compares against it. Pure.
  *
  * The snapshot holds short fingerprints, never the address, scope or amount itself: a job's dates as dates, and
  * one hash each for its address, work and payout, and whether it had a photos link; plus the ready-to-pay line ids.
