@@ -653,8 +653,8 @@ export const hstOn = (copy: Pick<CustomerCopy, "showHst">, t: Pick<CopyTotals, "
 
 /**
  * Where the HST of options taken together is charged, under the HST line (Albert, 2026-11-28: "HST should show (on which
- * option only if it is one or the other or just on materials, etc) Clarity"): "On Option 1's materials only", "On
- * Option 2 only", "On Option 1 and Option 3's materials only". Null when it needs no words: no HST at all, or every
+ * option only if it is one or the other or just on materials, etc) Clarity"; then "right beside the HST on the same
+ * line"): "HST on Option 1's materials only", "HST on Option 2 only", "HST on Option 1 and Option 3's materials only". Null when it needs no words: no HST at all, or every
  * option taken carries it in full.
  */
 export function hstWhere(items: { no: number; on: HstOn }[]): string | null {
@@ -662,7 +662,7 @@ export function hstWhere(items: { no: number; on: HstOn }[]): string | null {
   if (!taxed.length || (taxed.length === items.length && taxed.every((i) => i.on === "all"))) return null;
   const words = taxed.map((i) => (i.on === "all" ? `Option ${i.no}` : i.on === "materials" ? `Option ${i.no}'s materials` : `part of Option ${i.no}`));
   const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-  return `On ${list} only`;
+  return `on ${list} only`;
 }
 
 /** The HST row of an option's totals: an option with HST off may still charge it on some materials. */

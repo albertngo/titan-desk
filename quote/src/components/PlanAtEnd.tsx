@@ -103,8 +103,9 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
           {!ranged && (
             <div>
               <dt>
-                HST
-                {hstNote && <span className="sub">{hstNote}</span>}
+                <span>
+                HST{hstNote && <span className="hst-on"> {hstNote}</span>}
+                </span>
               </dt>
               <dd>{hst ? money(hst) : "Not included"}</dd>
             </div>
