@@ -7,7 +7,7 @@ import { coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
 import type { CoPick } from "@/lib/quotes/quickChange";
-import { completionFollowUp, lastAsked, OFFICE, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { completionFollowUp, lastSendRows, OFFICE, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
@@ -104,7 +104,6 @@ export function PlanPopover({ id, plan, p, name }: { id: string; plan: PlanProgr
 }
 
 
-const askedWords = (r: PaymentRequest | null) => (r ? `Asked ${dayWords(r.at.slice(0, 10))} by ${[r.email ? "email" : null, r.text ? "text" : null].filter(Boolean).join(" and ")}` : null);
 
 /**
  * Request payment (Albert, 2026-11-27): the button on a Won row whose second payment is due, or a Complete row with a
@@ -134,8 +133,9 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const due = requestAmount(kind, plan);
-  const asked = lastAsked(requests, kind);
-  const lastTest = [...requests].reverse().find((r) => r.kind === kind && r.test) ?? null;
+  // When the last one went, under the button, and its details in the card before the next (Albert, 2026-11-28).
+  const status = sentStatus(requests, kind);
+  const last = lastSendRows(requests, kind, cad);
   const send = async () => {
     setBusy(true);
     setMsg(null);
@@ -151,7 +151,7 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
         <button type="button" className="btn small primary" popoverTarget={id} onClick={loadSenders}>
           {w.button}
         </button>
-        {asked ? <span className="faint">{askedWords(asked)}</span> : lastTest ? <span className="faint">Test sent {dayWords(lastTest.at.slice(0, 10))}</span> : null}
+        {status && <span className="faint">{status}</span>}
       </span>
       <div id={id} popover="auto" className="pj-pop pj-reqcard">
         <div className="pj-pop-h">
@@ -166,6 +166,19 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
         </div>
         <div className="pj-req-body">
           {!live && <p className="pj-test">Test: this goes to your own GHL contact, not the customer, so you can read it. Settings, Payment requests turns it on for customers.</p>}
+          {last.length > 0 && (
+            <section className="pj-req-last" aria-label="Last sent">
+              <strong>Last sent</strong>
+              <dl>
+                {last.map((r) => (
+                  <div key={r.label}>
+                    <dt>{r.label}</dt>
+                    <dd>{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
           <div className="pj-req-nums">
             <span><span className="k">Contract</span>{cad(plan.total)}</span>
             <span><span className="k">Paid</span>{cad(plan.paid)}</span>
@@ -195,7 +208,6 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
             <label><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email{docKind === "receipt" ? " (manual, link only)" : ""}</label>
             <label><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> Text, from {asWho === OFFICE ? "the office's" : "their own"} number</label>
           </div>
-          {asked && <p className="faint">{askedWords(asked)}.</p>}
           {msg && <p className={msg.ok ? "pj-ok" : "pj-bad"} role="status">{msg.text}</p>}
         </div>
         <div className="pj-req-f">

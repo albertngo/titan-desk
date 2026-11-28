@@ -6,7 +6,7 @@ import { acceptAction } from "@/app/c/[token]/actions";
 import { acceptedTotals } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { DepositParts } from "@/components/DepositParts";
-import { useFollowViewed } from "@/components/ViewedOptions";
+import { useFollowViewed, useViewReport } from "@/components/ViewedOptions";
 import { acceptStages, depositSplit, paidOnCompletion, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
 import { hstWhere, partKeys, partWords, type HstOn } from "@/lib/send/copy";
 
@@ -99,6 +99,9 @@ export function AcceptPanel({
     setTicked(ticked.filter((k) => next.some((i) => k.startsWith(`${i}.`))));
   };
   // The option on screen above is the one picked here (Albert, 2026-11-28), until the customer picks another here.
+  // Picking here opens that option above too (2026-11-28), keeping this box where it is on screen.
+  const viewing = useViewReport();
+  const panel = useRef<HTMLElement>(null);
   useFollowViewed((part, index) => {
     // Two Parts can arrive together on the first load, so each works from the picks as they stand.
     if (!options.some((x) => x.index === index && x.part === part)) return;
@@ -120,7 +123,7 @@ export function AcceptPanel({
   };
 
   return (
-    <section className="cq-card cq-accept" aria-labelledby="acc-h">
+    <section ref={panel} className="cq-card cq-accept" aria-labelledby="acc-h">
       <h2 id="acc-h">Accept this quote</h2>
       {parts.map((part) => {
         const mine = options.filter((x) => x.part === part);
@@ -132,7 +135,10 @@ export function AcceptPanel({
             <legend>{split ? words.which : "Which option?"}</legend>
             {mine.map((x) => (
               <label key={x.index} className={x.index === current ? "on" : undefined}>
-                <input type="radio" name={`acc-option-${part}`} checked={x.index === current} onChange={() => choose(part, x.index)} />
+                <input type="radio" name={`acc-option-${part}`} checked={x.index === current} onChange={() => {
+                    choose(part, x.index);
+                    viewing?.show(x.index, panel.current);
+                  }} />
                 <span className="nm">
                   Option {x.no ?? x.index + 1}: {x.name}
                 </span>

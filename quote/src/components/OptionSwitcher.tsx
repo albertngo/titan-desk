@@ -42,22 +42,46 @@ export function OptionSwitcher({
   const first = Math.max(0, tabs.findIndex((t) => t.recommended));
   const [on, setOn] = useState(first);
   const report = useViewReport();
+  /** An option picked at the bottom (2026-11-28) that this row is switching to, so the page is held by that box instead. */
+  const asked = useRef<number | null>(null);
   // The tab on screen, from the start and on every switch, is what the bottom of the page follows.
   useEffect(() => {
     const members = views?.[on];
-    if (report && members?.length) report.view(report.current(members[0]));
+    if (!report || !members?.length) return;
+    report.view(asked.current !== null && members.includes(asked.current) ? asked.current : report.current(members[0]));
+    asked.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [from, setFrom] = useState<"left" | "right" | null>(null);
+  // The other way (Albert, 2026-11-28): an option picked at the bottom opens its tab here, without moving the page.
+  const onNow = useRef(on);
+  useEffect(() => {
+    onNow.current = on;
+  }, [on]);
+  useEffect(() => {
+    if (!report || !views) return;
+    return report.onShow((index) => {
+      const k = views.findIndex((m) => m.includes(index));
+      if (k < 0 || k === onNow.current) return;
+      asked.current = index;
+      setFrom(k > onNow.current ? "right" : "left");
+      setOn(k);
+    });
+  }, [report, views]);
   const row = useRef<HTMLDivElement>(null);
   /** Where the option buttons sat on screen when one was pressed, so the page can be put back exactly there. */
   const held = useRef<number | null>(null);
 
   const pick = (k: number, focus = false) => {
-    if (k === on) return;
+    // The open tab tapped again still counts as looking at it (2026-11-28): after "No … for now" at the bottom, it picks it again.
+    if (k === on) {
+      const members = views?.[k];
+      if (report && members?.length) report.view(report.current(members[0]));
+      return;
+    }
     held.current = row.current?.getBoundingClientRect().top ?? null;
     setFrom(k > on ? "right" : "left");
     setOn(k);
@@ -67,10 +91,13 @@ export function OptionSwitcher({
   // Switching never moves the page (Albert, 2026-10-31: "it doesn't scroll down into an odd place"): options of
   // different lengths would otherwise shift what is on screen, so the buttons are kept where the finger left them.
   useLayoutEffect(() => {
+    // Switched from the bottom: the box it was picked in stays put, not this row.
+    if (held.current === null && asked.current !== null) report?.settle();
     if (held.current === null || !row.current) return;
     const drift = row.current.getBoundingClientRect().top - held.current;
     held.current = null;
     if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: "instant" as ScrollBehavior });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   // Arrow keys move between options, as on any tab row.
   const onKey = (e: React.KeyboardEvent, k: number) => {

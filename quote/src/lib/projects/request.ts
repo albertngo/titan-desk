@@ -197,3 +197,48 @@ export function reminderWindow(now: Date): boolean {
   const hour = Number(parts.hour);
   return parts.weekday !== "Sun" && hour >= 9 && hour < 19;
 }
+
+/* ---------- the last send, in words (Albert, 2026-11-28) ---------- */
+
+/** "Nov 28, 2:14 p.m." in Toronto time. */
+export const sentAtWords = (iso: string): string => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const day = d.toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" });
+  return `${day}, ${time}`;
+};
+
+/** The newest send of this kind, a test or the real one. */
+export const lastSend = (list: PaymentRequest[], kind: RequestKind): PaymentRequest | null => [...list].reverse().find((r) => r.kind === kind) ?? null;
+
+/**
+ * The status under the Request button (Albert, 2026-11-28: "have it say when it was sent"): "Sent Nov 28, 2:14 p.m.",
+ * "Test sent …" or "Auto-sent …" for the newest send of this kind; null when none went.
+ */
+export function sentStatus(list: PaymentRequest[], kind: RequestKind): string | null {
+  const r = lastSend(list, kind);
+  if (!r) return null;
+  return `${r.test ? "Test sent" : r.auto ? "Auto-sent" : "Sent"} ${sentAtWords(r.at)}`;
+}
+
+/**
+ * The last send's details, shown in the card before the next one goes (Albert, 2026-11-28: "clicking request brings up
+ * the more details of whom, how, when, etc of the last send before you confirm the send"). `cad` formats the amount.
+ */
+export function lastSendRows(list: PaymentRequest[], kind: RequestKind, cad: (n: number) => string): { label: string; value: string }[] {
+  const r = lastSend(list, kind);
+  if (!r) return [];
+  const how = [r.email ? "Email" : null, r.text ? "Text" : null].filter(Boolean).join(" and ") || "Nothing";
+  const before = list.filter((x) => x.kind === kind && !x.test).length;
+  return [
+    { label: "When", value: sentAtWords(r.at) },
+    { label: "To", value: r.test ? "Your own GHL contact (a test, not the customer)" : "The customer" },
+    { label: "How", value: how },
+    { label: "Sent as", value: r.as === "office" ? "The office" : r.as ?? r.by },
+    { label: "By", value: r.auto ? "The automatic reminder" : r.by },
+    ...(r.cc ? [{ label: "CC", value: r.cc }] : []),
+    { label: "Amount", value: cad(r.amount) },
+    ...(before > 1 ? [{ label: "Asked before", value: `${before} times in all` }] : []),
+  ];
+}
