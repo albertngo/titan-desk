@@ -156,7 +156,14 @@ export function walkthroughWords(s: string | null): { text: string; tone: "good"
 }
 
 /** What the quote's contract says, as the list carries it. */
-export type ContractMoney = { total: number | null; stages: Pick<CopyStage, "label" | "when" | "pay" | "amount">[] };
+export type ContractMoney = { total: number | null; stages: (Pick<CopyStage, "label" | "when" | "pay" | "amount"> & { kind?: CopyStage["kind"] })[] };
+
+/** How many stages make the deposit (2026-11-28): the first and the top-ups right after it (the rest of a material deposit). */
+export function depositStageCount(stages: { kind?: CopyStage["kind"] }[]): number {
+  let n = 1;
+  while (n < stages.length && stages[n].kind === "topUp") n++;
+  return n;
+}
 
 /**
  * The project's payment plan against what has come in: the contract's own stages and total; a project won outside the
@@ -166,7 +173,7 @@ export type ContractMoney = { total: number | null; stages: Pick<CopyStage, "lab
 export function projectPlan(contract: ContractMoney, p: Pick<ProjectStatus, "payments" | "valueApprox">): PlanProgress | null {
   const total = contract.total ?? p.valueApprox;
   if (total === null || !p.payments) return null;
-  return planProgress(contract.total !== null ? contract.stages : [], total, paidTotal(p.payments.map((x) => x.amount)));
+  return planProgress(contract.total !== null ? contract.stages : [], total, paidTotal(p.payments.map((x) => x.amount)), depositStageCount(contract.stages));
 }
 
 /** Ready for second payment: on site, not finished, and paid below every stage but the final one. */

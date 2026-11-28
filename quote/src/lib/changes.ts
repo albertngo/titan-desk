@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "new",
+    title: "Deposit reminders, and jobs paid on completion",
+    details: [
+      "If the deposit isn't in, the customer gets a reminder from the office 2 days after accepting, and again 7 days before the start date. If both fall in the same week, only one goes. Won shows \"Deposit not in\" until it arrives.",
+      "A contract whose payment is due on completion gets no automatic payment messages. On Complete it shows when to follow up: 2 months after the end.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "changed",
     title: "Payment texts show the totals; statements go as a link, on request",
     details: [

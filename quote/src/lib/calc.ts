@@ -402,6 +402,12 @@ export type PlanProgress = {
   dueBeforeFinal: number;
   /** What is still owing of that, never below nothing. */
   secondOwing: number;
+  /**
+   * The deposit (2026-11-28): the first stage, with the top-ups that complete it when the caller says how many stages it
+   * takes, and what of it is still owing. Nothing on a plan with no stages.
+   */
+  deposit: number;
+  depositOwing: number;
 };
 
 /**
@@ -409,7 +415,7 @@ export type PlanProgress = {
  * balance, and what of the payments due by the first day on site is still owing. A stage with no dollar amount (a
  * range) counts as nothing. Within a cent counts as paid.
  */
-export function planProgress(stages: { label: string; when: string; pay: PayHow; amount: number | null }[], total: number, paid: number): PlanProgress {
+export function planProgress(stages: { label: string; when: string; pay: PayHow; amount: number | null }[], total: number, paid: number, depositStages = 1): PlanProgress {
   let left = round2(paid);
   const out: StageProgress[] = stages.map((s) => {
     const amount = round2(s.amount ?? 0);
@@ -421,7 +427,9 @@ export function planProgress(stages: { label: string; when: string; pay: PayHow;
   const dueBeforeFinal = round2(out.slice(0, -1).reduce((a, s) => a + s.amount, 0));
   const balance = round2(total - paid);
   const second = round2(dueBeforeFinal - paid);
-  return { stages: out, total: round2(total), paid: round2(paid), balance: balance <= 0.01 ? 0 : balance, dueBeforeFinal, secondOwing: second <= 0.01 ? 0 : second };
+  const deposit = round2(out.slice(0, Math.max(1, depositStages)).reduce((a, s) => a + s.amount, 0));
+  const depositLeft = round2(deposit - paid);
+  return { stages: out, total: round2(total), paid: round2(paid), balance: balance <= 0.01 ? 0 : balance, dueBeforeFinal, secondOwing: second <= 0.01 ? 0 : second, deposit, depositOwing: depositLeft <= 0.01 ? 0 : depositLeft };
 }
 
 /* ---------- +C/O, the quick change order (2026-11-27) ---------- */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planProgress } from "@/lib/calc";
-import { addRequest, KEEP, lastAsked, parseRequests, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest } from "@/lib/projects/request";
+import { addRequest, completionFollowUp, depositReminderFor, KEEP, lastAsked, onCompletionPlan, parseRequests, reminderFor, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest } from "@/lib/projects/request";
 import { collectGroup, type ProjectStatus } from "@/lib/projects/status";
 import { paymentRequestEmailMessage, paymentRequestSmsMessage, type PaymentAsk } from "@/lib/send/plan";
 import type { CustomerCopy } from "@/lib/send/copy";
@@ -173,5 +173,77 @@ describe("the automatic reminder (Albert, 2026-11-27, step 2b)", () => {
   it("the history marks it automatic", () => {
     expect(requestLogWhat(req({ kind: "ready", as: "office", auto: true, amount: 500 }), money)).toBe("Reminder to have the final payment of $500.00 ready, by email and text, as the office (automatic)");
     expect(requestLogWhat(req({ kind: "second", as: "office", auto: true, test: true, amount: 350, text: false }), money)).toBe("Second payment of $350.00 requested by email, as the office (automatic) (test: sent to the office, not the customer)");
+  });
+});
+
+describe("deposits and paid on completion (Albert, 2026-11-28)", () => {
+  const plan3 = (paid: number) => planProgress(stages, 1000, paid);
+  const onCompletion = [{ label: "Payment in full", when: "Within 48 hours of completion", pay: null, amount: 1000 }];
+  const TODAY = "2026-12-10";
+  const sent = (at: string): PaymentRequest => req({ kind: "deposit", at: `${at}T15:00:00.000Z`, auto: true, test: false });
+
+  it("the deposit is the first stage, with its top-ups, and what of it is owing", async () => {
+    expect(plan3(0)).toMatchObject({ deposit: 350, depositOwing: 350 });
+    expect(plan3(200).depositOwing).toBe(150);
+    expect(plan3(350).depositOwing).toBe(0);
+    const { depositStageCount } = await import("@/lib/projects/status");
+    expect(depositStageCount([{ kind: "materials" }, { kind: "topUp" }, { kind: "upTo" }, { kind: "balance" }])).toBe(2);
+    expect(depositStageCount([{ kind: "share" }, { kind: "balance" }])).toBe(1);
+    expect(planProgress(stages, 1000, 400, 2).depositOwing).toBe(300);
+  });
+
+  it("reminds 2 days after acceptance, and again 7 days before the start if it still isn't in", () => {
+    // Accepted Dec 8, starting Dec 30: the two-day one goes.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(true);
+    // The next day nothing more, until the start is a week away.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-11", true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-23", true)).toBe(true);
+    // Never a third.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10"), sent("2026-12-23")], "2026-12-28", true)).toBe(false);
+  });
+
+  it("only one when the start is already within the week at two days", () => {
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(true);
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-11", true)).toBe(false);
+  });
+
+  it("not before two days, not for an old acceptance with no start near, not once it's in, started, or paid on completion", () => {
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-11-01", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(350), "2026-12-08", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-09" }, plan3(0), "2026-12-01", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, planProgress(onCompletion, 1000, 0), "2026-12-08", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, null, "2026-12-08", [], TODAY, true)).toBe(false);
+  });
+
+  it("a test reminder counts only against tests, a live one only against live ones", () => {
+    const test = { ...sent("2026-12-10"), test: true };
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [test], "2026-12-11", true)).toBe(true);
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [test], "2026-12-11", false)).toBe(false);
+  });
+
+  it("paid on completion: no second-payment or ready reminder, and a follow-up two months after the end", () => {
+    expect(onCompletionPlan(onCompletion)).toBe(true);
+    expect(onCompletionPlan(stages)).toBe(false);
+    const p = planProgress(onCompletion, 1000, 0);
+    expect(reminderFor({ start: "2026-12-01", end: null }, p, [], TODAY, true)).toBeNull();
+    expect(completionFollowUp({ end: "2026-12-01" }, p)).toBe("2027-01-30");
+    expect(completionFollowUp({ end: "2026-12-01" }, planProgress(onCompletion, 1000, 1000))).toBeNull();
+    expect(completionFollowUp({ end: "2026-12-01" }, plan3(0))).toBeNull();
+  });
+
+  it("the deposit text and a second request that still lacks the deposit say so", () => {
+    const copy = { quoteNumber: "Q-1000", company: { name: "Example Floors", email: "office@example.com", address: null } } as unknown as CustomerCopy;
+    const to = { contactId: "c1", firstName: "Jane" };
+    const d = paymentRequestSmsMessage(copy, { kind: "deposit", due: 350, total: 1000, paid: 0, count: 0, pay: "etransfer", doc: null, startsOn: "2026-12-14", testFor: null }, to, { etransfer: "pay@example.com" });
+    const text = d.type === "SMS" ? d.message : "";
+    expect(text).toContain("We haven't received your deposit yet");
+    expect(text).toContain("Total owing now: $350.00");
+    expect(text).toContain("(0 payments)");
+    const e = paymentRequestEmailMessage(copy, { kind: "deposit", due: 350, total: 1000, paid: 0, pay: "etransfer", doc: null, testFor: null }, to, { etransfer: "pay@example.com" });
+    expect(e.type === "Email" && e.subject).toBe("Your deposit for Q-1000, Example Floors");
+    const both = paymentRequestSmsMessage(copy, { kind: "second", due: 700, total: 1000, paid: 0, pay: "etransfer", doc: null, depositToo: true, testFor: null }, to, { etransfer: "pay@example.com" });
+    expect(both.type === "SMS" && both.message).toContain("your deposit and second payment are due now");
+    expect(requestLogWhat(req({ kind: "deposit", amount: 350, auto: true, as: "office", email: false }), money)).toBe("Deposit of $350.00 not in yet: reminder by text, as the office (automatic)");
   });
 });

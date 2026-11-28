@@ -1409,6 +1409,28 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     - "Total owing now" with how to pay it (`payShort()`), or "Owing when we finish" on the reminder.
   - **The PDF** reads as a sum: the contract total, each payment taken off with its date and method, total paid, then
     the balance. E-transfer references show on an invoice only.
+- **Deposit reminders and paid on completion (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-deposit-reminders-and-paid-on-completion`).**
+  - **The deposit reminder** goes from the hourly payments run (`runPaymentReminders()`, rule `depositReminderFor()` in
+    `src/lib/projects/request.ts`), as the office, while the deposit isn't all in the Master Payments Log and the job
+    hasn't started. Like the other reminders it is a text only on a statement project, text and email on an invoice
+    project, and test until Settings turns requests on.
+    - The first goes 2 days after acceptance (only for an acceptance in the last 14 days, so old jobs are never
+      chased), or once the Confirmed Start Date is 7 days away or less, whichever comes first.
+    - A second goes 7 days before the start only if the first went before that week. So when the start is already
+      within 7 days at the two-day mark, only one goes.
+    - Logged as kind `deposit` on Quotes → Payment Requests.
+    - The deposit is the first stage plus the top-ups after it (`depositStageCount()`, `depositParts()`).
+  - **A second-payment request** that finds the deposit still owing says "your deposit and second payment are due now"
+    (`depositToo`).
+  - **Won rows** show "Deposit not in · $…" until the deposit is in or the job starts.
+  - **Paid on completion:** a contract whose first payment is due on completion (`onCompletionPlan()`: the first
+    stage's "when" says completion) gets no automatic payment message at all: no deposit, second or ready reminder.
+    - The buttons still work.
+    - Its rows say "Paid on completion".
+    - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
+      months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
+    - The plan option in the editor, with wording for a contract that has no deposit, is the next step.
 - **The HST flips after a number was issued (Albert, 2026-10-31,** replacing "ask Albert before a second number":
   "the old invoice is considered void… continue creating a receipt", then the same day: "a fluid switch, back and
   forth. Whatever we email through, we'll include. Whatever we don't, stay in the background"). Each kind keeps one
