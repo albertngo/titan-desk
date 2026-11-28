@@ -1433,7 +1433,17 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     - Its rows say "Paid on completion".
     - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
       months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
-    - The plan option in the editor, with wording for a contract that has no deposit, is the next step.
+    - **The "Paid on completion" plan** (editor's payment schedule, `PRESETS.completion`): one stage, "Payment in full",
+      within 48 hours of completion, the balance, nothing up front. `paidOnCompletion()` in
+      `src/lib/pricing/schedule.ts` is the one test, used by the reminders above and by the customer's words.
+    - **Customer wording for a contract with no deposit:**
+      - the sent quote's steps and payment words ("Nothing is due until the work is done", no "Send the deposit");
+      - the accept panel's note ("Nothing is due today. Payment is due when the work is done.");
+      - the acceptance email ("Due on completion", no deposit steps);
+      - the acceptance text ("Nothing is due today: payment in full of $… is due within 48 hours of completion");
+      - the accepted page ("Due on completion").
+      The stage's own wording is as the preset has it. A quote whose material carries HST is still flagged against the
+      material-deposit rule; keep the plan with the schedule's override.
 - **The HST flips after a number was issued (Albert, 2026-10-31,** replacing "ask Albert before a second number":
   "the old invoice is considered void… continue creating a receipt", then the same day: "a fluid switch, back and
   forth. Whatever we email through, we'll include. Whatever we don't, stay in the background"). Each kind keeps one

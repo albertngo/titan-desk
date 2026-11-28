@@ -5,7 +5,7 @@ import { termsHref, termsLabel, type Terms } from "../src/lib/accept/terms";
 import { optionTotals } from "../src/lib/calc";
 import { ACCEPT_FIELDS, SALES_PIPELINE_ID } from "../src/lib/ghl/ids";
 import { buildContract, buildLost, buildWon, wonStageId } from "../src/lib/link/ghlRequest";
-import { PRESETS } from "../src/lib/pricing/schedule";
+import { cleanSchedule, paidOnCompletion, PRESETS, scheduleProblems } from "../src/lib/pricing/schedule";
 import type { Quote, QuoteLine, QuoteOption } from "../src/lib/quotes/types";
 import { acceptedPdfName, customerCopy, pdfName, type CustomerCopy, type Letterhead } from "../src/lib/send/copy";
 import { quotePdf } from "../src/lib/send/pdf";
@@ -407,5 +407,56 @@ describe("flooring choices reach the customer (2026-11-26)", () => {
     const a = buildAcceptance(c, input({ optionIndexes: [1] }), { now: NOW, terms: TERMS, method: "link", recordedBy: null, userAgent: null });
     expect(a.picks!.map((p) => p.index)).toEqual([1]);
     expect(a.totals.total).toBe(c.options[1].totals.total);
+  });
+});
+
+describe("paid on completion (Albert, 2026-11-28)", () => {
+  const copy = copyOf();
+  const a0 = buildAcceptance(copy, input(), { now: NOW, terms: TERMS, method: "link", recordedBy: null, userAgent: null });
+  const total = a0.totals.total;
+  const a = { ...a0, stages: [{ label: "Payment in full", when: "Within 48 hours of completion", pay: null, amount: total, pct: null, kind: "balance" as const }] };
+  const to = { contactId: "ctc1", firstName: "Sam", link: "https://quote.example/c/x", pdfUrl: "https://quote.example/c/x/accepted.pdf", termsUrl: null };
+
+  it("is a preset of one payment of the whole total on completion, and nothing up front", () => {
+    const s = PRESETS.completion.schedule();
+    expect(s.stages).toEqual([{ label: "Payment in full", when: "Within 48 hours of completion", part: { kind: "balance" }, pay: null }]);
+    expect(scheduleProblems(s)).toEqual([]);
+    expect(cleanSchedule({ preset: "completion", stages: s.stages })?.preset).toBe("completion");
+    expect(paidOnCompletion(s.stages)).toBe(true);
+    expect(paidOnCompletion(PRESETS["35-35-30"].schedule().stages)).toBe(false);
+    expect(paidOnCompletion(PRESETS.full.schedule().stages)).toBe(false);
+  });
+
+  it("the acceptance email and text ask for no deposit", () => {
+    const e = acceptedEmailMessage(copy, a, to, { etransfer: "deposits@example.com", acceptedWhen: "Tuesday, November 3, 2026 at 2:14 pm" }, { email: "pat.quoter@example.com", firstName: "Pat" });
+    if (e.type !== "Email") throw new Error("expected an email");
+    expect(e.html).toContain("Due on completion");
+    expect(e.html).toContain("Within 48 hours of completion. Nothing is due today.");
+    expect(e.html).not.toContain("Nothing is final until the deposit is in");
+    expect(e.html).not.toContain("Send the deposit");
+    expect(e.html).toContain("Pat will call you to set your start date.");
+    const t = acceptedSmsMessage(copy, a, to, { etransfer: "deposits@example.com" }, { email: "pat.quoter@example.com", firstName: "Pat" });
+    if (t.type !== "SMS") throw new Error("expected a text");
+    expect(t.message).toContain("Nothing is due today: payment in full of");
+    expect(t.message).toContain("is due within 48 hours of completion. We'll call you to set your start date.");
+    expect(t.message).not.toContain("deposit");
+    expect(t.message).toMatch(/^[\x20-\x7e\n]+$/);
+  });
+});
+
+describe("the sent quote on a paid-on-completion plan (2026-11-28)", () => {
+  it("asks for no deposit in its steps or its payment words", async () => {
+    const { emailMessage, paymentWords } = await import("../src/lib/send/plan");
+    const base = copyOf();
+    const stage = { label: "Payment in full", when: "Within 48 hours of completion", pay: null, amount: base.options[0].totals.total, pct: null, kind: "balance" as const };
+    const c = { ...base, options: base.options.map((o) => ({ ...o, schedule: [stage] })) };
+    expect(paymentWords(c.options[0])).toBe("Payment in full within 48 hours of completion. Nothing is due until the work is done.");
+    const to = { contactId: "c", firstName: "Sam", link: "https://quote.example/c/x", pdfUrl: "https://quote.example/c/x/q.pdf" };
+    const on = emailMessage(c, to, null, { acceptOnline: true });
+    expect(on.type === "Email" && on.html).toContain("the payment details straight away");
+    expect(on.type === "Email" && on.html).not.toContain("Send the deposit");
+    const off = emailMessage(c, to, null, {});
+    expect(off.type === "Email" && off.html).toContain("Nothing is due until the work is done.");
+    expect(off.type === "Email" && off.html).not.toContain("Once the deposit is in");
   });
 });

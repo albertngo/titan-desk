@@ -1,4 +1,5 @@
 import type { PlanProgress, StageProgress } from "@/lib/calc";
+import { paidOnCompletion } from "@/lib/pricing/schedule";
 
 /**
  * Payment requests from All quotes (Albert, 2026-11-27; vault 05_decisions/2026-11-27-quote-payment-request-buttons-and-
@@ -121,7 +122,7 @@ export const OFFICE = "office";
  * completion)"): a plan whose first payment is due on completion, the building-manager jobs that clear in one to two
  * months. Such a contract gets no automatic payment message at all, and its follow-up comes due two months after the end.
  */
-export const onCompletionPlan = (stages: { when: string }[]) => stages.length > 0 && /complet/i.test(stages[0].when);
+export const onCompletionPlan = paidOnCompletion;
 
 /** Days from one YYYY-MM-DD to another (negative when `to` is earlier). */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
