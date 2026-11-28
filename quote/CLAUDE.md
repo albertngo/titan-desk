@@ -52,6 +52,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The GHL mobile-quote workflow is retired (Albert, 2026-10-18).
 - Follow-up tags (Albert, 2026-10-27).
 - Open tracking (Albert, 2026-10-27).
+- Time spent, by the customer and by staff (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-time-tracking-customer-and-staff`): active time only; staff time stored, shown nowhere.
 - Customer view (Albert, 2026-10-15).
 - Sending (milestone 4, Albert 2026-10-15).
 - The email and the text (Albert, 2026-10-22: recreate the GHL "Rough quote is ready" template and improve on it).

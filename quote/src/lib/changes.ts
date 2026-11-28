@@ -22,6 +22,24 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "new",
+    title: "Time spent on a quote is recorded",
+    details: [
+      "A customer's quote link now records how long it was on their screen on each visit, and how long each option was open, next to the opens it already counted.",
+      "The editor records how long each person actively works on a version, before and after it is sent. Only active time counts: a tab left open adds nothing. It is stored for review and not shown in the app.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Prices and a total in the customer's payment schedule",
+    details: [
+      "On a customer's quote with no Accept button (a preliminary, or a link past its date), the payment schedule at the end now shows each option's price beside its name, as on its tab.",
+      "Under the choices, the options picked are listed with their prices, then HST and the total, before the payments. On a preliminary it shows the ranges and the total range with HST.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "changed",
     title: "The customer's payment schedule follows the option they are looking at",
     details: [

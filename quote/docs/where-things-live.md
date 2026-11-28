@@ -730,6 +730,20 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   tick and says why. The cure is a number on that GHL user (Settings → My Staff → the user → LC Phone). Only a won text
   for a version with no Sent By, signed by the company, still goes without one.
   Make 4975508 forwards the message body verbatim, so nothing changed in Make.
+- **Time spent, by the customer and by staff (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-time-tracking-customer-and-staff`:
+  "how long per staff spends on each quote before sending it out. To understand how long a quote takes, if it is rushed or
+  not. And whether mistakes come out because of it"; "only store the data so I can look at it later and ask about it
+  later").** Only active time counts: the page on screen and a move, scroll, tap or key in the last 3 minutes
+  (`useActiveClock()`). Pure rules in `src/lib/activity/time.ts`, tested in `tests/time.test.ts`. **The customer:**
+  `TimeBeacon` on `/c/<token>` (inside `ViewedOptions`, never with `#staff`) posts its visit's running totals and seconds
+  per option open (by option index in the frozen copy) to `/c/<token>/time` every 30 s of counted time and when hidden;
+  `relayTime()` passes them to `/api/activity` as kind `time`, and `recordTime()` keeps the larger figure per visit in
+  Quote Versions → **Customer View Time** (JSON, last 100 visits) and **Customer Minutes Viewed**. **Staff:**
+  `StaffTimer` in the editor reports the signed-in person's counted seconds every minute and when hidden
+  (`logStaffTimeAction()` → `src/lib/quotes/staffTime.ts`, the only writer), added to **Staff Time** (JSON per email:
+  `draft` seconds while the version was a Draft, `after` once sent, sittings split by a 15 min gap, first and last) and
+  **Staff Minutes Before Send** (all staff's draft minutes). Stored only: no screen shows staff time. The quick form and
+  the quote page are not timed.
 - **Who worked on a version (Albert, 2026-10-22).** Quote Versions carries **Created By (app)**,
   **Last Edited By**, **Last Edited At** and an append-only **Edit Log** (one line per save, new
   version, quick-form fill or send: Toronto time, the signed-in email, what changed, e.g. `saved: 2

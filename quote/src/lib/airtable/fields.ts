@@ -175,6 +175,11 @@ export const VERSION = {
   firstOpenNotedAt: "fldnYRsV8IQiqaJMJ",
   summaryNotedAt: "fldsrd6yHGpXCYHlf",
   trackActivity: "fldOXliSwNNIRRALZ",
+  /** Time spent (2026-11-28; src/lib/activity/time.ts): the customer's on the link, and staff's in the editor. JSON + minutes. */
+  customerViewTime: "fldowlBLvzT38FDTK",
+  customerMinutesViewed: "fldcyOTZOzRW8kknH",
+  staffTime: "fldPofWCwlUybo7xl",
+  staffMinutesBeforeSend: "fldxP1Yjxqkx4saFV",
 } as const;
 
 export const OPTION = {

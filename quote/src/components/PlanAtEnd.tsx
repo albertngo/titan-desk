@@ -5,7 +5,7 @@ import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
 import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed } from "@/components/ViewedOptions";
-import { leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, stageNote, stagesOf, type CustomerCopy } from "@/lib/send/copy";
+import { leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
 
 /**
  * The payment schedule once, at the end of the customer's page (Albert, 2026-11-26: "The payment option on the customer
@@ -53,6 +53,11 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
   const n = depositSplit(lines);
   const dep = n >= 2 ? lines.slice(0, n) : [];
   const withHst = chosen.some((x) => leadPrice(copy, x.o.totals).addsHst);
+  // Each option's price beside its name, as on its tab, and what the chosen ones add up to before the schedule (Albert,
+  // 2026-11-28: "add in the dollar cost next to the option names… show the addition of both -> total").
+  const price = (o: CopyOption) => (o.range ? rangeText(o.range.low, o.range.high) : `${money(leadPrice(copy, o.totals).amount)} ${leadPrice(copy, o.totals).tag}`);
+  const hst = chosen.reduce((a, x) => a + x.o.totals.hst, 0);
+  const sumRange = (k: "lowWithHst" | "highWithHst") => chosen.reduce((a, x) => a + (x.o.range ? x.o.range[k] : x.o.totals.total), 0);
 
   return (
     <section className="cq-card cq-plan" aria-labelledby="plan-h">
@@ -71,6 +76,7 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
               <label key={x.index} className={x.index === current ? "on" : undefined}>
                 <input type="radio" name={`plan-option-${part}`} checked={x.index === current} onChange={() => choose(x.index)} />
                 <span className="nm">Option {optionNo(copy, x.index)}: {optionTitle(copy, x.index)}</span>
+                <span className="amt">{price(x.o)}</span>
               </label>
             ))}
             {split && (
@@ -82,6 +88,28 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
           </fieldset>
         );
       })}
+      {chosen.length > 0 && (
+        <dl className="acc-sum cq-plan-sum">
+          {chosen.map((x) => (
+            <div key={x.index}>
+              <dt>
+                Option {optionNo(copy, x.index)}: {optionTitle(copy, x.index)}
+              </dt>
+              <dd>{x.o.range ? rangeText(x.o.range.low, x.o.range.high) : money(x.o.totals.subtotal)}</dd>
+            </div>
+          ))}
+          {!ranged && (
+            <div>
+              <dt>HST</dt>
+              <dd>{hst ? money(hst) : "Not included"}</dd>
+            </div>
+          )}
+          <div className="tot">
+            <dt>{ranged ? "Total, with HST" : "Total"}</dt>
+            <dd>{ranged ? rangeText(sumRange("lowWithHst"), sumRange("highWithHst")) : money(total)}</dd>
+          </div>
+        </dl>
+      )}
       {lines.length === 0 ? (
         <p className="cq-plan-note">Choose an option to see its payment schedule.</p>
       ) : (

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { activityKeyOk, noteSentLinks, noteSummaries, recordActivity } from "@/lib/quotes/activity";
+import { activityKeyOk, noteSentLinks, noteSummaries, recordActivity, recordTime } from "@/lib/quotes/activity";
 
 /**
  * Open tracking (2026-10-27), called by the customer deployment and a daily GitHub Actions run,
@@ -7,6 +7,7 @@ import { activityKeyOk, noteSentLinks, noteSummaries, recordActivity } from "@/l
  * x-quote-key header is checked here and again in every function it calls.
  *
  *   POST {token, kind: "open" | "pdf", device}   → count it; the first open posts a GHL comment
+ *   POST {token, kind: "time", visit, seconds, options, device} → the customer's time on the page (2026-11-28)
  *   POST {step: "summaries"}                      → the three-day summary comments
  *   POST {step: "sent-notes", versionIds: [...]}  → once, by hand: the send note for versions sent before 2026-11-05
  */
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     const r =
       step === "summaries" ? await noteSummaries(key)
       : step === "sent-notes" ? await noteSentLinks(key, (body as { versionIds?: unknown }).versionIds)
+      : (body as { kind?: unknown })?.kind === "time" ? await recordTime(key, body)
       : await recordActivity(key, body);
     return r.ok ? NextResponse.json(r) : NextResponse.json({ ok: false, message: r.message }, { status: r.status });
   } catch (e) {

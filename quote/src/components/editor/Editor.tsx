@@ -74,6 +74,7 @@ import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partValue, schedule
 import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
+import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, choicesOf, isFollower, removeChoice, roundChoices, showFirst, staffName, startChoices, syncChoices } from "@/lib/editor/choices";
 
@@ -832,6 +833,8 @@ export default function Editor({
 
   return (
     <div className={`page${version.change ? " is-change" : ""}`}>
+      {/* Staff time on this version (Albert, 2026-11-28): stored for later, shown nowhere. */}
+      <StaffTimer versionId={version.id} />
       {/* Editing an accepted quote (Albert, 2026-10-31: "make it a little bit more obvious"): a band that stays
           in view while scrolling, so nobody mistakes a change for an ordinary draft. */}
       {version.change && (

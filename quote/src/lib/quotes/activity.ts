@@ -2,7 +2,8 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { listByIds, listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
-import { applyActivity, firstOpenComment, parseActivity, sentComment, summaryComment, summaryDue, type ActivityInfo, type TrackState } from "@/lib/activity/track";
+import { applyViewTime, parseTimeReport } from "@/lib/activity/time";
+import { applyActivity, DEVICES, firstOpenComment, parseActivity, sentComment, summaryComment, summaryDue, type ActivityInfo, type TrackState } from "@/lib/activity/track";
 import { customerUrl, staffQuoteLink } from "@/lib/accept/settings";
 import { addContactNote, makeConfigured, sendMessage } from "@/lib/make/client";
 import { torontoToday } from "@/lib/send/copy";
@@ -93,6 +94,25 @@ export async function recordActivity(key: string | null, raw: unknown, now = new
   const posted = await comment(row, (info) => firstOpenComment(info, now, report.device));
   if (!posted) await updateRecord(T.versions, row.id, { [VERSION.firstOpenNotedAt]: null }).catch(() => undefined);
   return { ok: true, counted, noted: posted };
+}
+
+/**
+ * Record the customer's time on the page (2026-11-28): a visit's running totals, reported by the customer deployment
+ * like an open (`relayTime()`). Only on a version that went out; the larger figure for a visit stands
+ * (`applyViewTime()`), so a repeated or late report never counts twice.
+ */
+export async function recordTime(key: string | null, raw: unknown, now = new Date()): Promise<ActivityResult> {
+  if (!activityKeyOk(key)) return { ok: false, status: 401, message: "Wrong or missing key." };
+  const report = parseTimeReport(raw);
+  if (!report) return { ok: false, status: 400, message: "That report didn't make sense." };
+  const device = (DEVICES as readonly string[]).includes((raw as { device?: string }).device ?? "") ? (raw as { device: string }).device : "Other";
+  const found = await listRecords(T.versions, { fields: [VERSION.status, VERSION.customerViewTime, VERSION.customerToken], filterByFormula: `{${VERSION.customerToken}}='${report.token}'` });
+  if (found.length !== 1) return { ok: false, status: 404, message: "No such quote." };
+  const f = found[0].fields;
+  if (!["Sent", "Superseded", "Accepted", "Won"].includes(str(f[VERSION.status]) ?? "")) return { ok: true, counted: false, noted: false };
+  const next = applyViewTime(str(f[VERSION.customerViewTime]), report, device, now);
+  await updateRecord(T.versions, found[0].id, { [VERSION.customerViewTime]: next.json, [VERSION.customerMinutesViewed]: next.minutes });
+  return { ok: true, counted: true, noted: false };
 }
 
 export type SummaryResult = { ok: true; noted: number; failed: number } | { ok: false; status: number; message: string };
