@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useViewReport } from "@/components/ViewedOptions";
 
 /**
  * The options on a customer's quote, side by side (Albert, 2026-10-31: "it should stay in the same
@@ -21,9 +22,32 @@ export type SwitchTab = {
   recommended: boolean;
 };
 
-export function OptionSwitcher({ label, heading, tabs, panels }: { label: string; heading: string; tabs: SwitchTab[]; panels: React.ReactNode[] }) {
+export function OptionSwitcher({
+  label,
+  heading,
+  tabs,
+  panels,
+  views,
+}: {
+  label: string;
+  heading: string;
+  tabs: SwitchTab[];
+  panels: React.ReactNode[];
+  /**
+   * The option indexes behind each tab (several for an option offered in several floorings), so the schedule at the end
+   * follows the tab on screen (Albert, 2026-11-28; `ViewedOptions`).
+   */
+  views?: number[][];
+}) {
   const first = Math.max(0, tabs.findIndex((t) => t.recommended));
   const [on, setOn] = useState(first);
+  const report = useViewReport();
+  // The tab on screen, from the start and on every switch, is what the bottom of the page follows.
+  useEffect(() => {
+    const members = views?.[on];
+    if (report && members?.length) report.view(report.current(members[0]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 

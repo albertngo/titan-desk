@@ -6,6 +6,7 @@ import { acceptAction } from "@/app/c/[token]/actions";
 import { acceptedTotals } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { DepositParts } from "@/components/DepositParts";
+import { useFollowViewed } from "@/components/ViewedOptions";
 import { acceptStages, depositSplit, paidOnCompletion, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
 import { partKeys, partWords } from "@/lib/send/copy";
 
@@ -87,6 +88,17 @@ export function AcceptPanel({
     setPicks(next);
     setTicked(ticked.filter((k) => next.some((i) => k.startsWith(`${i}.`))));
   };
+  // The option on screen above is the one picked here (Albert, 2026-11-28), until the customer picks another here.
+  useFollowViewed((part, index) => {
+    // Two Parts can arrive together on the first load, so each works from the picks as they stand.
+    if (!options.some((x) => x.index === index && x.part === part)) return;
+    setPicks((now) => {
+      if (now.includes(index)) return now;
+      const next = [...options.filter((x) => x.part !== part && now.includes(x.index)).map((x) => x.index), index];
+      setTicked((t) => t.filter((k) => next.some((i) => k.startsWith(`${i}.`))));
+      return next;
+    });
+  });
 
   const accept = () => {
     setError(null);

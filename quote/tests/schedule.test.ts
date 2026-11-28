@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { materialsDeposit, optionTotals, stageAmountProblems, stageAmounts, type LineInput } from "../src/lib/calc";
-import { autoReason, autoSchedule, MATERIAL_FIRST_WHEN, MATERIAL_WHEN, materialFirst, materialFirstSchedule, ruleBreaks, scheduleFlags, cleanSchedule, defaultSchedule, payWords, PRESETS, sameSchedule, scheduleField, scheduleProblems, shownStage, suggestsMaterialDeposit, type PaymentSchedule } from "../src/lib/pricing/schedule";
+import { materialsDeposit, optionTotals, restageAmounts, stageAmountProblems, stageAmounts, type LineInput } from "../src/lib/calc";
+import { autoReason, autoSchedule, MATERIAL_FIRST_WHEN, MATERIAL_WHEN, materialFirst, materialFirstSchedule, ruleBreaks, shareOfRest, withAddedStage, scheduleFlags, cleanSchedule, defaultSchedule, payWords, PRESETS, sameSchedule, scheduleField, scheduleProblems, shownStage, suggestsMaterialDeposit, type PaymentSchedule } from "../src/lib/pricing/schedule";
 import { cleanEditorQuote, fingerprint, planSave } from "../src/lib/quotes/savePlan";
 import { VERSION } from "../src/lib/airtable/fields";
 import { blankQuote, setSchedule } from "../src/lib/editor/model";
@@ -416,5 +416,48 @@ describe("flags a schedule that goes against the HST rules (2026-11-05)", () => 
     expect(scheduleFlags(noTopUp, o([big, small], false))).toEqual(["On Option 1 the material is 8% of the total, under 35%, and no payment after it brings the deposit up to 35% in store."]);
     // The material over 35% needs no top-up.
     expect(scheduleFlags(noTopUp, o([install, floor], false))).toEqual([]);
+  });
+});
+
+describe("+ Add a payment (2026-11-28)", () => {
+  const total = 10000;
+  const run = (s: PaymentSchedule, material: number) =>
+    // A material deposit of `material` dollars, frozen as acceptance freezes it.
+    restageAmounts(s, s.stages.map((x) => ({ amount: x.part.kind === "materials" ? material : null })), total).map((x) => x.amount);
+
+  it("on the material deposit, adds a paid-so-far row and keeps the final at 20%", () => {
+    const base = PRESETS.materials.schedule();
+    const s = { ...base, stages: withAddedStage(base.stages) };
+    expect(s.stages.map((x) => x.part)).toEqual([{ kind: "materials" }, { kind: "topUp", pct: 35 }, { kind: "upTo", pct: 60 }, { kind: "upTo", pct: 80 }, { kind: "balance" }]);
+    expect(s.stages[2].reset).toEqual({ kind: "upTo", pct: 80 });
+    expect(s.stages[3].pay).toBe("onsite");
+    expect(scheduleProblems(s)).toEqual([]);
+    // Material 38%: nothing more for the deposit, then up to 60%, up to 80%, final 20%.
+    expect(run(s, 3800)).toEqual([3800, 0, 2200, 2000, 2000]);
+  });
+
+  it("splits from the row the staff member already moved (55 then 80)", () => {
+    const base = PRESETS.materials.schedule();
+    const stages = base.stages.map((x) => (x.part.kind === "upTo" ? { ...x, part: { kind: "upTo" as const, pct: 55 } } : x));
+    const s = { ...base, stages: withAddedStage(stages) };
+    expect(s.stages.map((x) => x.part)).toEqual([{ kind: "materials" }, { kind: "topUp", pct: 35 }, { kind: "upTo", pct: 45 }, { kind: "upTo", pct: 55 }, { kind: "balance" }]);
+  });
+
+  it("with no room between targets, goes halfway to 100%", () => {
+    const base = PRESETS.materials.schedule();
+    const stages = base.stages.map((x) => (x.part.kind === "upTo" ? { ...x, part: { kind: "upTo" as const, pct: 37 } } : x));
+    const s = withAddedStage(stages);
+    expect(s.map((x) => x.part)).toEqual([{ kind: "materials" }, { kind: "topUp", pct: 35 }, { kind: "upTo", pct: 37 }, { kind: "upTo", pct: 70 }, { kind: "balance" }]);
+  });
+
+  it("a schedule of plain shares still gets a 10% share", () => {
+    const s = withAddedStage(defaultSchedule().stages);
+    expect(s.map((x) => x.part)).toEqual([{ kind: "share", pct: 35 }, { kind: "share", pct: 35 }, { kind: "share", pct: 10 }, { kind: "balance" }]);
+    expect(s[2].label).toBe("Payment 3");
+  });
+
+  it("a share is of the rest only beside the material or a fixed amount", () => {
+    expect(shareOfRest(defaultSchedule().stages)).toBe(false);
+    expect(shareOfRest(PRESETS.materials.schedule().stages)).toBe(true);
   });
 });

@@ -474,6 +474,43 @@ export function depositSplit(shown: { kind: string }[]): number {
   return n;
 }
 
+/**
+ * "+ Add a payment" (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-added-payment-follows-paid-so-far): the
+ * stages with one more payment put in just before the balance. On a schedule whose payments are "paid so far" rows (an
+ * `upTo`, as the material deposit's second payment is), the new one is too: it takes the last row's target, so the final
+ * stays where it was (20%), and that row moves halfway between the targets either side of it, rounded to 5% (35 / 80
+ * becomes 35 / 60 / 80). With no room between them, the new row goes halfway from the last target to 100%. A schedule
+ * of plain shares (35 / 35 / 30) gets a 10% share, as before. Before then every added payment was a share, and on a
+ * material deposit a share is a percent of what is left after the material, not of the total: typed as 80 meaning
+ * "80% paid", it took the whole balance and left the final at $0.
+ */
+export function withAddedStage(stages: ScheduleStage[]): ScheduleStage[] {
+  const at = stages.length - 1;
+  const label = `Payment ${at + 1}`;
+  const before = stages.slice(0, at);
+  const running = (p: StagePart) => p.kind === "topUp" || p.kind === "upTo";
+  const lastRun = before.map((x) => x.part).findLastIndex(running);
+  if (lastRun < 0 || !before.some((x) => x.part.kind === "upTo"))
+    return [...before, { label, when: "", part: { kind: "share", pct: 10 }, pay: null }, stages[at]];
+  const target = (before[lastRun].part as { pct: number }).pct;
+  const pay = before[lastRun].pay;
+  const prior = before.slice(0, lastRun).map((x) => x.part).findLast(running) as { pct: number } | undefined;
+  const mid = Math.round(((prior?.pct ?? 0) + target) / 2 / 5) * 5;
+  if (before[lastRun].part.kind === "upTo" && mid > (prior?.pct ?? 0) && mid < target) {
+    const moved = before.map((x, k) => (k === lastRun ? { ...x, part: { kind: "upTo" as const, pct: mid }, reset: x.reset ?? x.part } : x));
+    return [...moved, { label, when: "", part: { kind: "upTo", pct: target }, pay }, stages[at]];
+  }
+  const next = Math.min(95, Math.round((target + 100) / 2 / 5) * 5);
+  if (next <= target) return [...before, { label, when: "", part: { kind: "share", pct: 10 }, pay: null }, stages[at]];
+  return [...before, { label, when: "", part: { kind: "upTo", pct: next }, pay }, stages[at]];
+}
+
+/**
+ * Whether a share on this schedule is a percent of what is left rather than of the total (2026-11-28): it is whenever a
+ * stage is fixed dollars or the material, which come off the total first (`restageAmounts()` in src/lib/calc.ts).
+ */
+export const shareOfRest = (stages: ScheduleStage[]) => stages.some((x) => x.part.kind === "materials" || x.part.kind === "amount");
+
 /* ---------- checking and reading ---------- */
 
 /** What is wrong with a schedule, said to staff; empty means it may be saved and sent. */
