@@ -242,3 +242,23 @@ export function lastSendRows(list: PaymentRequest[], kind: RequestKind, cad: (n:
     ...(before > 1 ? [{ label: "Asked before", value: `${before} times in all` }] : []),
   ];
 }
+
+/** "+19055550123" → "905-555-0123"; anything else as it is. */
+export const phoneWords = (n: string): string => {
+  const d = n.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : n;
+};
+
+/**
+ * A Send as choice in the dropdown (Albert, 2026-11-28: "whichever option is selected; office (email, number) or just the
+ * number or just the email"): its name, then what the ticked channels go from: "Office (office@…, 905-555-0123)",
+ * "Office (905-555-0123)" with only text ticked. A ticked channel it can't send by says so ("no text number").
+ */
+export function sendAsLabel(name: string, from: { emailFrom: string | null; textFrom: string | null } | null, channels: { email: boolean; text: boolean }): string {
+  if (!from) return name;
+  const bits = [
+    channels.email ? (from.emailFrom ?? "no email") : null,
+    channels.text ? (from.textFrom ? phoneWords(from.textFrom) : "no text number") : null,
+  ].filter(Boolean);
+  return bits.length ? `${name} (${bits.join(", ")})` : name;
+}

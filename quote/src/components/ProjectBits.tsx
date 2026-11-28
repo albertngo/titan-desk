@@ -7,7 +7,7 @@ import { coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
 import type { CoPick } from "@/lib/quotes/quickChange";
-import { completionFollowUp, lastSendRows, OFFICE, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { completionFollowUp, lastSendRows, OFFICE, sendAsLabel, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
@@ -195,10 +195,11 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
           <label className="pj-req-as">
             <span className="k">Send as</span>
             <select value={asWho} onChange={(e) => setAsWho(e.target.value)}>
-              <option value={OFFICE}>Office{senders?.office ? ` (${senders.office})` : ""}</option>
+              {/* What each choice goes from, for the ticked channels (2026-11-28). */}
+              <option value={OFFICE}>{sendAsLabel("Office", senders?.office ?? null, { email, text })}</option>
               {(senders?.people ?? []).map((p) => (
                 <option key={p.email} value={p.email}>
-                  {p.label}
+                  {sendAsLabel(p.label.replace(/\s*\(.*\)$/, ""), p, { email, text })}
                 </option>
               ))}
             </select>

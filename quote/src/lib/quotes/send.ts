@@ -61,6 +61,20 @@ function customerBase(): string | null {
 /** The office's address (payment requests, 2026-11-27: "default is office"): the letterhead email, or null when unset. */
 export const officeEmail = (): string | null => letterhead().email?.trim().toLowerCase() || null;
 
+/**
+ * What a payment request sent as the office goes from (Albert, 2026-11-28: shown in the Send as dropdown): the office's
+ * email, and the office's own GHL number for a text (a text goes only from the sender's own number, 2026-11-05).
+ */
+export type OfficeFrom = { email: string | null; emailFrom: string | null; textFrom: string | null };
+
+export async function officeSendsFrom(): Promise<OfficeFrom> {
+  await requireQuoterPerson();
+  const email = officeEmail();
+  if (!email) return { email: null, emailFrom: null, textFrom: null };
+  const users = ghlConfigured() ? await locationUsers().catch(() => []) : [];
+  return { email, emailFrom: emailFromFor(senderOf({ email, name: null }), letterhead().email, false), textFrom: textFromFor(email, users) };
+}
+
 /** The letterhead printed on every quote, from this deployment's settings (no real details live in the repo). */
 function letterhead(): Letterhead {
   const v = (k: string) => process.env[k]?.trim() || null;

@@ -27,6 +27,7 @@ export const CHANGES: Change[] = [
     details: [
       "On Won and Complete, the Request button's status now sits right under it and says when the last request went, with the time (\"Sent Nov 28, 2:14 p.m.\", \"Test sent …\" or \"Auto-sent …\"), so the buttons stay lined up.",
       "Clicking Request shows the last send first: when, to whom, by email or text, sent as, by whom, the CC and the amount, before you send the next one.",
+      "In Send as, each choice shows what it goes from for what is ticked: the office's email and number, or just the number with only Text ticked, or just the email with only Email ticked.",
     ],
   },
   {

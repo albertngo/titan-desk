@@ -37,3 +37,16 @@ describe("the last payment request, in words (2026-11-28)", () => {
     expect(lastSendRows([], "final", cad)).toEqual([]);
   });
 });
+
+describe("Send as, in the dropdown (2026-11-28)", () => {
+  it("shows what the ticked channels go from", async () => {
+    const { sendAsLabel, phoneWords } = await import("../src/lib/projects/request");
+    const office = { emailFrom: "office@example.com", textFrom: "+19055550123" };
+    expect(phoneWords("+19055550123")).toBe("905-555-0123");
+    expect(sendAsLabel("Office", office, { email: true, text: true })).toBe("Office (office@example.com, 905-555-0123)");
+    expect(sendAsLabel("Office", office, { email: false, text: true })).toBe("Office (905-555-0123)");
+    expect(sendAsLabel("Office", office, { email: true, text: false })).toBe("Office (office@example.com)");
+    expect(sendAsLabel("Pat", { emailFrom: "pat@example.com", textFrom: null }, { email: false, text: true })).toBe("Pat (no text number)");
+    expect(sendAsLabel("Office", null, { email: true, text: true })).toBe("Office");
+  });
+});
