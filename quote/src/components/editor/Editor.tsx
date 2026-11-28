@@ -37,6 +37,7 @@ import { manualLine,
   removeOption,
   revertLine,
   setContractor,
+  sameCrew,
   setCrew,
   setMaterial,
   setMaterialFigures,
@@ -1184,7 +1185,7 @@ export default function Editor({
                         Crew
                         <select
                           className="in"
-                          value={option.crew ?? ""}
+                          value={crews.find((c) => sameCrew(c.name, option.crew))?.name ?? option.crew ?? ""}
                           onChange={(e) => {
                             const r = setCrew(quote, option.id, e.target.value || null, pricing);
                             apply(r.quote);

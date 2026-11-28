@@ -621,7 +621,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectStatus.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/notion\/projectCosts["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/payouts.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
   });
@@ -636,6 +636,15 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     const loader = code(all.find((f) => f.rel === "lib/quotes/projects.ts")!.text);
     expect(loader).toMatch(/await requireQuoter\(\);/);
     expect(loader).not.toMatch(/createRecords?\(|updateRecords?\(|notionPayout|\bfetch\(/);
+  });
+
+  it("Titan Team as the payout cards' list (2026-11-28): one query, nothing written", () => {
+    const text = code(all.find((f) => f.rel === "lib/notion/team.ts")!.text);
+    expect(text).toMatch(/^import "server-only";/m);
+    expect([...text.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1])).toEqual(["DS.titanTeam"]);
+    expect(text).not.toMatch(/notionPayout|appendBlocks|uploadJpeg|childrenOf|"PATCH"|"DELETE"|"POST"/);
+    const reaches = (f: { rel: string; text: string }) => /from ["']@\/lib\/notion\/team["']/.test(f.text) || (f.rel.startsWith("lib/notion/") && /from ["']\.\/team["']/.test(f.text));
+    expect(all.filter(reaches).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/quotes/payouts.ts"]);
   });
 
   it("writes only lines it made: found by the card's mark, refused once paid", () => {

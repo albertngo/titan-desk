@@ -772,6 +772,15 @@ export function setServiceLevel(
 
 export type Crew = { name: string; covers: number };
 
+/**
+ * Whether two contractor names are the same person, case and spacing aside (2026-11-28: the Rate Card's names became the
+ * Titan Team names, ROY → Roy, and options already hold the old crew name).
+ */
+export const sameCrew = (a: string | null | undefined, b: string | null | undefined) => {
+  const k = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  return k(a) !== "" && k(a) === k(b);
+};
+
 /** Every crew on the card, the one covering the most work first. */
 export function crewsOf(entries: CardEntry[]): Crew[] {
   const covers = new Map<string, number>();
@@ -793,8 +802,8 @@ export function crewState(l: EditorLine, crew: string | null | undefined, entrie
   const e = entryFor(l, entries);
   if (!e) return "cannot";
   if (e.kind !== "rate") return null;
-  if (!e.contractors.some((c) => c.name === crew)) return e.contractors.length > 1 ? "cannot" : null;
-  return l.contractor === crew ? "crew" : "hand";
+  if (!e.contractors.some((c) => sameCrew(c.name, crew))) return e.contractors.length > 1 ? "cannot" : null;
+  return sameCrew(l.contractor, crew) ? "crew" : "hand";
 }
 
 /**
@@ -822,7 +831,7 @@ export function setCrew(
         if (l.sourceKind !== "rate") return l;
         if (crewState(l, o.crew, entries) === "hand") {
           // Set by hand to someone else under the old crew: it stays. Already the new crew: nothing to say.
-          if (l.contractor !== crew) kept.push(l);
+          if (!sameCrew(l.contractor, crew)) kept.push(l);
           return l;
         }
         const e = entryFor(l, entries);
@@ -830,7 +839,7 @@ export function setCrew(
           cannot.push(l);
           return l;
         }
-        const c = e.contractors.find((x) => x.name === crew);
+        const c = e.contractors.find((x) => sameCrew(x.name, crew));
         if (!c) {
           if (e.contractors.length > 1) cannot.push(l);
           return l;

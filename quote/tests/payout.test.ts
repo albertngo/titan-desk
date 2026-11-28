@@ -25,14 +25,21 @@ import {
   rateChanged,
   resetRate,
   serializePayouts,
-  setCard,
   setLine,
+  setPayee,
+  linkCards,
   withPush,
   type PayoutSet,
 } from "../src/lib/payout/cards";
+import { findPayee, payeeList, payeeProblem, unmatchedRateNames, type Payee } from "../src/lib/payout/team";
 import type { Quote, QuoteLine, QuoteOption, RateCard } from "../src/lib/quotes/types";
 
 /** Contractor payout cards (2026-11-04). Invented names, rates and costs only. */
+
+const M1 = "11111111-1111-1111-1111-111111111111";
+const M2 = "22222222-2222-2222-2222-222222222222";
+const M3 = "33333333-3333-3333-3333-333333333333";
+const M4 = "44444444-4444-4444-4444-444444444444";
 
 let n = 0;
 const rec = (p: string) => `rec${p}${String(++n).padStart(14 - p.length, "0")}`.slice(0, 17);
@@ -210,7 +217,7 @@ describe("editing", () => {
   it("adds a typed line and a card, and moves a line between cards", () => {
     let s = addLine(set0(), "c1");
     expect(s.cards[0].lines.at(-1)).toMatchObject({ id: "l3", ref: null, on: true, rate: null, qty: 1 });
-    s = addCard(s, "Crew C");
+    s = addCard(s, { name: "Crew C" });
     expect(s.cards.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
     s = moveLine(s, "l2", "c3");
     expect(s.cards[1].lines).toEqual([]);
@@ -222,7 +229,7 @@ describe("editing", () => {
     expect(pushProblem(s.cards[0])).toMatch(/description, quantity and rate/);
     s = setLine(s, "c1", "l3", { description: "Move fridge", rate: 40 });
     expect(pushProblem(s.cards[0])).toBeNull();
-    expect(pushProblem(setCard(s, "c1", { contractor: " " }).cards[0])).toMatch(/Name the contractor/);
+    expect(pushProblem(setPayee(s, "c1", { name: " " }).cards[0])).toMatch(/Pick who this card is for/);
   });
 
   it("says when a pushed card has changed since", () => {
@@ -323,21 +330,21 @@ describe("flooring and stairs on one card (2026-11-17)", () => {
     const s = stairs();
     const set = buildCards(quote([f, s]), [f.id, s.id], card, null);
     expect(set.cards.map((c) => c.contractor)).toEqual(["Crew A", ""]);
-    expect(stairsOptions(set)).toEqual([{ option: "Main stairs", contractor: "" }]);
-    // No card for Crew B: the unnamed card holding only the stairs is named.
-    const b = assignOption(set, "Main stairs", "Crew B");
-    expect(b.cards.map((c) => [c.contractor, c.lines.length])).toEqual([["Crew A", 1], ["Crew B", 2]]);
+    expect(stairsOptions(set)).toEqual([{ option: "Main stairs", contractor: "", memberId: null }]);
+    // No card for Crew B: the unnamed card holding only the stairs is named, and keeps their Titan Team row.
+    const b = assignOption(set, "Main stairs", { name: "Crew B", id: M2 });
+    expect(b.cards.map((c) => [c.contractor, c.memberId, c.lines.length])).toEqual([["Crew A", undefined, 1], ["Crew B", M2, 2]]);
     // Crew A already has a card: the stairs join it, and the empty card goes.
-    const a = assignOption(b, "Main stairs", "crew a");
+    const a = assignOption(b, "Main stairs", { name: "crew a" });
     expect(a.cards.map((c) => [c.contractor, c.lines.length])).toEqual([["Crew A", 3]]);
-    expect(stairsOptions(a)).toEqual([{ option: "Main stairs", contractor: "Crew A" }]);
-    expect(assignOption(a, "Main stairs", "  ")).toBe(a);
+    expect(stairsOptions(a)).toEqual([{ option: "Main stairs", contractor: "Crew A", memberId: null }]);
+    expect(assignOption(a, "Main stairs", { name: "  " })).toBe(a);
   });
 
   it("prints flooring and stairs as their own sections with subtotals and one total", () => {
     const f = floor();
     const s = stairs();
-    const set = assignOption(buildCards(quote([f, s]), [f.id, s.id], card, null), "Main stairs", "Crew A");
+    const set = assignOption(buildCards(quote([f, s]), [f.id, s.id], card, null), "Main stairs", { name: "Crew A" });
     const c = set.cards[0];
     expect(scopeTotals(c)).toEqual({ split: true, flooring: 800, stairs: 244 });
     const sheet = cardSheet(c, header);
@@ -367,19 +374,63 @@ describe("flooring and stairs on one card (2026-11-17)", () => {
   });
 });
 
-describe("typed payout receivers (2026-11-17)", () => {
-  it("moves a line to a typed name: their card, else a new card named for them", () => {
+describe("one name: the Titan Team person, picked from a list (2026-11-28)", () => {
+  const team: Payee[] = [
+    { id: M1, name: "Crew A", oldName: "CREWA", active: true, roles: ["Subcontractor"] },
+    { id: M2, name: "Jo Helper", oldName: null, active: false, roles: ["Delivery"] },
+    { id: M3, name: "Sam Sales", oldName: null, active: true, roles: ["Sales"] },
+    { id: M4, name: "Bin Co", oldName: null, active: false, roles: [] },
+  ];
+
+  it("lists the people a card can go to, active first, staff-only rows left out", () => {
+    expect(payeeList(team).map((p) => p.name)).toEqual(["Crew A", "Bin Co", "Jo Helper"]);
+  });
+
+  it("finds a card's person by Titan Team row, else Name, else the old Rate Card Name", () => {
+    expect(findPayee(team, { memberId: M2, contractor: "anything" })).toMatchObject({ ok: true, payee: { id: M2 } });
+    expect(findPayee(team, { contractor: " crew  a " })).toMatchObject({ ok: true, payee: { id: M1 } });
+    expect(findPayee(team, { contractor: "crewa" })).toMatchObject({ ok: true, payee: { id: M1 } });
+    expect(findPayee(team, { memberId: "ffffffff-ffff-ffff-ffff-ffffffffffff", contractor: "Crew A" })).toEqual({ ok: false, reason: "gone" });
+    expect(findPayee([...team, { ...team[0], id: M4 }], { contractor: "Crew A" })).toEqual({ ok: false, reason: "many" });
+    expect(payeeProblem(findPayee(team, { contractor: "Typed Guy" }), "Typed Guy")).toMatch(/isn't a Titan Team name/);
+  });
+
+  it("links cards to their person; a card never final takes the Titan Team Name, a final one keeps its name", () => {
+    const o = option({ lines: [line({ description: "Install", contractor: "CREWA" }), line({ description: "Delivery", section: "Delivery", contractor: "Nobody" })] });
+    const built = buildCards(quote([o]), [o.id], card, null, team);
+    expect(built.cards.map((c) => [c.contractor, c.memberId])).toEqual([["Crew A", M1], ["Nobody", undefined]]);
+    const push = { at: "2026-11-20T12:00:00.000Z", by: "sam@example.com", total: 1, sig: "x", file: "f.jpg", camPhotoId: null };
+    const old = { ...built, cards: [{ ...built.cards[0], contractor: "CREWA", memberId: undefined, pushes: [push] }] };
+    expect(linkCards(old, team).cards[0]).toMatchObject({ contractor: "CREWA", memberId: M1 });
+    // A rebuild keeps that person's history, and the name it went out with.
+    expect(buildCards(quote([o]), [o.id], card, old, team).cards[0]).toMatchObject({ contractor: "CREWA", memberId: M1, pushes: [push] });
+  });
+
+  it("keeps the Titan Team row through a save, and refuses a made-up one", () => {
+    const set = addCard(emptySet(), { name: "Jo Helper", id: M2 });
+    expect(parsePayouts(serializePayouts(set, "Sam", "2026-11-28T12:00:00.000Z"))!.cards[0]).toMatchObject({ contractor: "Jo Helper", memberId: M2 });
+    const bad = { ...set, cards: [{ ...set.cards[0], memberId: "not-an-id" }] };
+    expect(parsePayouts(serializePayouts(bad as PayoutSet, "Sam", "2026-11-28T12:00:00.000Z"))!.cards[0].memberId).toBeUndefined();
+  });
+
+  it("moves a line to a person from the list: their card, else a new card for them", () => {
     const o = option({ lines: [line({ description: "Install" }), line({ description: "Baseboard", section: "Moulding" })] });
     const set = buildCards(quote([o]), [o.id], card, null);
     const id = set.cards[0].lines[1].id;
-    const made = moveLineTo(set, id, "  Jo Helper ");
-    expect(made.cards.map((c) => [c.contractor, c.lines.map((l) => l.description)])).toEqual([["Crew A", ["Install"]], ["Jo Helper", ["Baseboard"]]]);
-    const back = moveLineTo(made, id, "crew a");
+    const made = moveLineTo(set, id, { name: "Jo Helper", id: M2 });
+    expect(made.cards.map((c) => [c.contractor, c.memberId, c.lines.map((l) => l.description)])).toEqual([["Crew A", undefined, ["Install"]], ["Jo Helper", M2, ["Baseboard"]]]);
+    const back = moveLineTo(made, id, { name: "crew a" });
     expect(back.cards.map((c) => [c.contractor, c.lines.length])).toEqual([["Crew A", 2], ["Jo Helper", 0]]);
-    expect(moveLineTo(set, id, " ")).toBe(set);
-    expect(moveLineTo(set, "l999", "Jo")).toBe(set);
+    expect(moveLineTo(set, id, { name: " " })).toBe(set);
+    expect(moveLineTo(set, "l999", { name: "Jo" })).toBe(set);
   });
-  it("adds a card with a typed name, trimmed", () => {
-    expect(addCard(emptySet(), "  Sam Crew  ").cards[0].contractor).toBe("Sam Crew");
+
+  it("picks a person for a card, replacing who it was for", () => {
+    const s = setPayee(addCard(emptySet(), { name: "Crew A", id: M1 }), "c1", { name: "Jo Helper", id: M2 });
+    expect(s.cards[0]).toMatchObject({ contractor: "Jo Helper", memberId: M2 });
+  });
+
+  it("lists the Rate Card names Titan Team doesn't have, the any-contractor rate aside", () => {
+    expect(unmatchedRateNames(["Crew A", "All", "CREWA", "Ghost"], team)).toEqual(["CREWA", "Ghost"]);
   });
 });

@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Payout cards: pick the contractor from Titan Team",
+    details: [
+      "On the Payouts tab, who a card is for is now a list of the people in Notion Titan Team (active first), not a box to type in. The same list is in Move… on a line, the Stairs contractor pick, and + Card for… at the foot of the tab.",
+      "Each card remembers the exact Titan Team person, so Mark final always reaches the right Project Costs line. Older cards are matched to their person as they open. Someone not in the list needs a row in Titan Team first.",
+      "If the Rate Card in Airtable spells a contractor differently from Titan Team, the tab says which names to rename.",
+    ],
+  },
+  {
     date: "2026-11-27",
     kind: "new",
     title: "+C/O: a quick change order from Won and Complete",

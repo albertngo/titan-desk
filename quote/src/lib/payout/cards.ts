@@ -3,6 +3,7 @@ import { picksOf } from "@/lib/accept/plan";
 import { optionScope } from "@/lib/quotes/scope";
 import type { Quote, QuoteLine, QuoteOption, RateCard, Scope } from "@/lib/quotes/types";
 import { serializeWork, workFromItems } from "@/lib/projectWeek/work";
+import { findPayee, type Payee } from "./team";
 
 /**
  * Contractor payout cards (Albert, 2026-11-04: "we have to also send the contractor a payout form… select the final
@@ -68,7 +69,19 @@ export const lineScope = (l: Pick<PayoutLine, "scope" | "section">): Scope => l.
  */
 export type PayoutPush = { at: string; by: string; total: number; sig: string; file: string; camPhotoId: string | null; notionPageId?: string | null };
 
-export type PayoutCard = { id: string; contractor: string; note: string; lines: PayoutLine[]; pushes: PayoutPush[] };
+/**
+ * `contractor` is the person's Titan Team Name as shown; `memberId` their Titan Team row (2026-11-28, Albert: "only a drop
+ * down to choose so it less error-prone for the linking"), absent on cards saved before and on a card nobody is picked for.
+ */
+export type PayoutCard = { id: string; contractor: string; memberId?: string; note: string; lines: PayoutLine[]; pushes: PayoutPush[] };
+
+/** Who a card is for, as the list gives it: the Titan Team Name and row id. */
+export type Who = { name: string; id?: string | null };
+
+/** Whether a card is this person's: by Titan Team id when both have one, else by name (any case). */
+export const isCardOf = (c: Pick<PayoutCard, "contractor" | "memberId">, who: Who) => (c.memberId && who.id ? c.memberId === who.id : key(c.contractor) === key(who.name));
+
+const whoFields = (who: Who) => ({ contractor: who.name.trim().slice(0, 80), ...(who.id ? { memberId: who.id } : {}) });
 
 export type PayoutSet = {
   v: typeof PAYOUTS_VERSION;
@@ -191,15 +204,15 @@ export function payoutCandidates(q: Pick<Quote, "acceptance" | "options">, optio
 
 /**
  * The cards for the options picked: one per contractor, in the order their first line comes, lines with no contractor
- * on a card of their own with no name yet. A rebuild keeps each contractor's push history (same name, any case) so a
- * card already in CompanyCam still says so.
+ * on a card of their own with no name yet. A rebuild keeps each contractor's push history (same Titan Team row, else the
+ * same name, any case) so a card already final still says so.
  */
-export function buildCards(q: Pick<Quote, "id" | "acceptance" | "options">, optionIds: string[], card: RateCard, before: PayoutSet | null): PayoutSet {
-  return groupCards(payoutCandidates(q, optionIds, card), q.id, optionIds, before);
+export function buildCards(q: Pick<Quote, "id" | "acceptance" | "options">, optionIds: string[], card: RateCard, before: PayoutSet | null, team: Payee[] = []): PayoutSet {
+  return groupCards(payoutCandidates(q, optionIds, card), q.id, optionIds, before, team);
 }
 
 /** The cards from candidate lines (the tab regroups them in the browser when other options are ticked). */
-export function groupCards(candidates: Candidate[], versionId: string | null, optionIds: string[], before: PayoutSet | null): PayoutSet {
+export function groupCards(candidates: Candidate[], versionId: string | null, optionIds: string[], before: PayoutSet | null, team: Payee[] = []): PayoutSet {
   const picked = new Set(optionIds);
   const groups = new Map<string, { contractor: string; lines: PayoutLine[] }>();
   let n = 0;
@@ -210,10 +223,33 @@ export function groupCards(candidates: Candidate[], versionId: string | null, op
     g.lines.push({ ...lineOf(c), id: `l${++n}` });
     groups.set(k, g);
   }
-  const history = new Map((before?.cards ?? []).map((c) => [key(c.contractor), c.pushes]));
-  const cards = [...groups.values()].slice(0, MAX_CARDS).map((g, i) => ({ id: `c${i + 1}`, contractor: g.contractor, note: "", lines: g.lines.slice(0, MAX_LINES), pushes: g.contractor ? (history.get(key(g.contractor)) ?? []) : [] }));
+  const fresh = [...groups.values()].slice(0, MAX_CARDS).map((g, i): PayoutCard => ({ id: `c${i + 1}`, contractor: g.contractor, note: "", lines: g.lines.slice(0, MAX_LINES), pushes: [] }));
+  // Each person keeps their push history (2026-11-28: by Titan Team row, else the same name), and the name it went out with.
+  const old = linkCards({ ...emptySet(), cards: before?.cards ?? [] }, team).cards.filter((c) => c.contractor.trim() && c.pushes.length);
+  const cards = linkCards({ ...emptySet(), cards: fresh }, team).cards.map((c) => {
+    const was = c.contractor.trim() ? old.find((o) => isCardOf(o, { name: c.contractor, id: c.memberId })) : undefined;
+    return was ? { ...c, contractor: was.contractor, pushes: was.pushes } : c;
+  });
   const known = new Set(candidates.map((c) => c.optionId));
   return { v: PAYOUTS_VERSION, versionId, options: optionIds.filter((id) => known.has(id)), cards, by: null, at: null };
+}
+
+/**
+ * Each card without a Titan Team row gets the one its name matches (Name, then the old Rate Card Name; exactly one), so
+ * a card built from the Rate Card or saved before 2026-11-28 links by id from then on. A card never marked final also
+ * takes the person's Titan Team Name; one already final keeps the name it went out with. No match = left as it is,
+ * for staff to pick.
+ */
+export function linkCards(set: PayoutSet, team: Payee[]): PayoutSet {
+  if (!team.length) return set;
+  return {
+    ...set,
+    cards: set.cards.map((c) => {
+      if (c.memberId) return c;
+      const m = findPayee(team, c);
+      return m.ok ? { ...c, memberId: m.payee.id, contractor: c.pushes.length ? c.contractor : m.payee.name } : c;
+    }),
+  };
 }
 
 /* ---------- editing (the tab only calls these) ---------- */
@@ -226,17 +262,26 @@ function nextId(set: PayoutSet, prefix: "c" | "l"): string {
 
 const mapCard = (set: PayoutSet, cardId: string, f: (c: PayoutCard) => PayoutCard): PayoutSet => ({ ...set, cards: set.cards.map((c) => (c.id === cardId ? f(c) : c)) });
 
-export function addCard(set: PayoutSet, contractor = ""): PayoutSet {
+export function addCard(set: PayoutSet, who: Who = { name: "" }): PayoutSet {
   if (set.cards.length >= MAX_CARDS) return set;
-  return { ...set, cards: [...set.cards, { id: nextId(set, "c"), contractor: contractor.trim().slice(0, 80), note: "", lines: [], pushes: [] }] };
+  return { ...set, cards: [...set.cards, { id: nextId(set, "c"), ...whoFields(who), note: "", lines: [], pushes: [] }] };
 }
 
 export function removeCard(set: PayoutSet, cardId: string): PayoutSet {
   return { ...set, cards: set.cards.filter((c) => c.id !== cardId) };
 }
 
-export function setCard(set: PayoutSet, cardId: string, patch: Partial<Pick<PayoutCard, "contractor" | "note">>): PayoutSet {
+export function setCard(set: PayoutSet, cardId: string, patch: Partial<Pick<PayoutCard, "note">>): PayoutSet {
   return mapCard(set, cardId, (c) => ({ ...c, ...patch }));
+}
+
+/** Who a card is for, picked from the list: their Titan Team Name and row. */
+export function setPayee(set: PayoutSet, cardId: string, who: Who): PayoutSet {
+  return mapCard(set, cardId, (c) => {
+    const { memberId: _old, ...rest } = c;
+    void _old;
+    return { ...rest, ...whoFields(who) };
+  });
 }
 
 export type LinePatch = Partial<Pick<PayoutLine, "description" | "area" | "uom" | "qty" | "rate" | "on">>;
@@ -267,26 +312,24 @@ export function moveLine(set: PayoutSet, lineId: string, toCardId: string): Payo
 /**
  * One contractor for a whole stairs option (Albert, 2026-11-17: "stairs option should be able to CHANGE the payout easily
  * through a whole select; since it is always one contractor that does it"). Every line from that option, on any card,
- * goes to the card of `contractor` (same name, any case). With no such card, an unnamed card holding only this option's
- * lines is named instead, else a new card is made. Cards left empty with no pushes and no note are dropped. Blank
- * contractor = nothing changes.
+ * goes to that person's card (`isCardOf`). With no such card, an unnamed card holding only this option's lines is named
+ * instead, else a new card is made. Cards left empty with no pushes and no note are dropped. Blank name = nothing changes.
  */
-export function assignOption(set: PayoutSet, option: string, contractor: string): PayoutSet {
-  const name = contractor.trim();
-  if (!name || !option) return set;
+export function assignOption(set: PayoutSet, option: string, who: Who): PayoutSet {
+  if (!who.name.trim() || !option) return set;
   const mine = (l: PayoutLine) => l.option === option;
   const moving = set.cards.flatMap((c) => c.lines.filter(mine));
   if (moving.length === 0) return set;
-  let target = set.cards.find((c) => key(c.contractor) === key(name));
+  let target = set.cards.find((c) => isCardOf(c, who));
   let cards = set.cards;
   if (!target) {
     const solo = set.cards.find((c) => !c.contractor.trim() && c.lines.length > 0 && c.lines.every(mine));
     if (solo) {
-      target = { ...solo, contractor: name };
+      target = { ...solo, ...whoFields(who) };
       cards = cards.map((c) => (c.id === solo.id ? target! : c));
     } else {
       if (set.cards.length >= MAX_CARDS) return set;
-      target = { id: nextId(set, "c"), contractor: name, note: "", lines: [], pushes: [] };
+      target = { id: nextId(set, "c"), ...whoFields(who), note: "", lines: [], pushes: [] };
       cards = [...cards, target];
     }
   }
@@ -297,26 +340,24 @@ export function assignOption(set: PayoutSet, option: string, contractor: string)
 }
 
 /** The stairs options on the cards, each with the contractor whose card holds all its lines ("" when split or unnamed). */
-export function stairsOptions(set: PayoutSet): { option: string; contractor: string }[] {
+export function stairsOptions(set: PayoutSet): { option: string; contractor: string; memberId: string | null }[] {
   const names = [...new Set(set.cards.flatMap((c) => c.lines.filter((l) => l.option && lineScope(l) === "Stairs").map((l) => l.option as string)))];
   return names.map((option) => {
     const holders = set.cards.filter((c) => c.lines.some((l) => l.option === option));
-    return { option, contractor: holders.length === 1 ? holders[0].contractor.trim() : "" };
+    return { option, contractor: holders.length === 1 ? holders[0].contractor.trim() : "", memberId: holders.length === 1 ? (holders[0].memberId ?? null) : null };
   });
 }
 
 /**
- * Give a line to a payout receiver by name (Albert, 2026-11-17: "new contractor sections can be created and named
- * manually… having the option to type our own payout receiver is a good backup"): their card (same name, any case),
- * else a new card with that name. Blank name or a full set = nothing changes.
+ * Give a line to a person from the list (2026-11-17, picked from Titan Team since 2026-11-28): their card, else a new card
+ * for them. Blank name or a full set = nothing changes.
  */
-export function moveLineTo(set: PayoutSet, lineId: string, contractor: string): PayoutSet {
-  const name = contractor.trim().slice(0, 80);
-  if (!name || !set.cards.some((c) => c.lines.some((l) => l.id === lineId))) return set;
-  const found = set.cards.find((c) => key(c.contractor) === key(name));
+export function moveLineTo(set: PayoutSet, lineId: string, who: Who): PayoutSet {
+  if (!who.name.trim() || !set.cards.some((c) => c.lines.some((l) => l.id === lineId))) return set;
+  const found = set.cards.find((c) => isCardOf(c, who));
   if (found) return moveLine(set, lineId, found.id);
   if (set.cards.length >= MAX_CARDS) return set;
-  const made = addCard(set, name);
+  const made = addCard(set, who);
   return moveLine(made, lineId, made.cards[made.cards.length - 1].id);
 }
 
@@ -353,7 +394,7 @@ export function pushState(c: PayoutCard): { kind: "never" } | { kind: "current" 
 
 /** Why a card can't be marked final yet, or null. */
 export function pushProblem(c: PayoutCard): string | null {
-  if (!c.contractor.trim()) return "Name the contractor first.";
+  if (!c.contractor.trim()) return "Pick who this card is for.";
   const on = c.lines.filter((l) => l.on);
   if (!on.length) return "Tick at least one line.";
   const blank = on.find((l) => l.rate === null || l.qty === null || !l.description.trim());
@@ -464,6 +505,7 @@ function amount(v: unknown, min: number): number | null {
 }
 
 const ID = /^[cl]\d{1,4}$/;
+const MEMBER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REC = /^rec[A-Za-z0-9]{14}$/;
 
 function cleanLine(v: unknown): PayoutLine | null {
@@ -519,7 +561,8 @@ export function cleanPayouts(input: unknown, stored: PayoutSet | null): PayoutSe
         lines.push(line);
       }
     }
-    cards.push({ id: c.id, contractor: text(c.contractor, 80), note: text(c.note, NOTE_MAX, true), lines, pushes: pushes.get(c.id) ?? [] });
+    const memberId = typeof c.memberId === "string" && MEMBER.test(c.memberId) ? c.memberId : null;
+    cards.push({ id: c.id, contractor: text(c.contractor, 80), ...(memberId ? { memberId } : {}), note: text(c.note, NOTE_MAX, true), lines, pushes: pushes.get(c.id) ?? [] });
   }
   const options = (Array.isArray(o.options) ? o.options : []).filter((x): x is string => typeof x === "string" && REC.test(x)).slice(0, 20);
   const versionId = typeof o.versionId === "string" && REC.test(o.versionId) ? o.versionId : null;

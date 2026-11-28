@@ -4,6 +4,8 @@ import { QUOTE, T } from "@/lib/airtable/fields";
 import { requireQuoter, requireQuoterPerson } from "@/lib/auth";
 import { camDescription, cardFileName, cardScope, cardSig, cardTotal, cleanPayouts, parsePayouts, payoutsRaw, pushProblem, serializePayouts, withPush, type PayoutPush } from "@/lib/payout/cards";
 import { syncCardToProjectCosts } from "@/lib/notion/projectCosts";
+import { listTeam } from "@/lib/notion/team";
+import { payeeList, type Payee } from "@/lib/payout/team";
 import { runProjectWeek } from "@/lib/projectWeek/run";
 import { str } from "./values";
 
@@ -55,6 +57,22 @@ export async function savePayouts(quoteRecordId: string, seen: string, input: un
   return { ok: true, saved };
 }
 
+/**
+ * The Payouts tab's list of people (2026-11-28): Notion Titan Team, active first. `ok: false` when Notion can't be read;
+ * the tab then says so and nobody can be picked until it can. Empty with `ok: true` when Notion isn't connected here.
+ */
+export type PayeesResult = { ok: true; team: Payee[] } | { ok: false; message: string };
+
+export async function loadPayees(): Promise<PayeesResult> {
+  await requireQuoter();
+  try {
+    return { ok: true, team: payeeList(await listTeam()) };
+  } catch (e) {
+    console.error("titan team", why(e));
+    return { ok: false, message: `Notion Titan Team couldn't be read (${why(e)}), so the contractor list is empty. Reload in a minute.` };
+  }
+}
+
 /** Whether these bytes are a JPEG (its first three bytes), the one type a card is sent as. */
 export function isJpeg(bytes: Uint8Array): boolean {
   return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -103,6 +121,7 @@ export async function pushPayoutCard(quoteRecordId: string, seen: string, cardId
     quoteRecordId,
     cardId,
     contractor: card.contractor,
+    memberId: card.memberId ?? null,
     total: cardTotal(card),
     ref: head.projectNumber ?? head.quoteNumber,
     projectUrl,

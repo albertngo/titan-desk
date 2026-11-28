@@ -1455,6 +1455,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   asks for a name and moves the line, or the whole staircase, to that name's card, made if missing (`moveLineTo()`,
   `assignOption()`; names match without case). A card's name stays a free text box with the Rate Card's contractors only
   suggested.
+- **One contractor name, picked from Titan Team (Albert, 2026-11-28: "Can we have a unified naming; and only a drop down
+  to choose so it less error-prone for the linking?", "Match them to Notion names from now on", and "Without the create on
+  the payout card"; vault `05_decisions/2026-11-28-one-contractor-name-titan-team-dropdown`).** The Notion Titan Team
+  **Name** is the one name for a contractor; the Rate Card's Contractor choices in Airtable are spelled the same ("All", a
+  rate for anyone, aside). On the Payouts tab who a card is for is a select of Titan Team people (`payeeList()` in
+  `src/lib/payout/team.ts`: active first, then the rest; rows whose only roles are Sales, Project Manager, Videographer or
+  Editor, and a row called None, left out), read through `src/lib/notion/team.ts` (one query, nothing written). The same
+  list is in a line's Move…, the Stairs contractor pick and **+ Card for…** at the foot; there is no typed name any more
+  (the 2026-11-17 typed payout receivers are gone) and no create on the payout card. A card keeps the person's Titan Team
+  row as `memberId`, so Mark final links by id (`findPayee()`: id, else exactly one Name, else exactly one Rate Card Name,
+  which Titan Team keeps only as the old name on cards saved before, e.g. ROY, HIEN, TITAN). Cards built from the Rate Card
+  or saved before are linked as the tab opens (`linkCards()`): a card never marked final takes the Titan Team Name, one
+  already final keeps the name it went out with; the tab then reads as unsaved and Mark final saves first. A card whose
+  name matches nobody says so and can't be marked final until someone is picked. The tab names any Rate Card contractor
+  Titan Team doesn't spell the same (`unmatchedRateNames()`). Crews compare without case (`sameCrew()` in
+  `src/lib/editor/model.ts`), so options holding "ROY" keep their crew when the Rate Card says "Roy". Tested in
+  `tests/payout.test.ts`.
 - **Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).** The
   payout card's **Mark final** (it was Push to CompanyCam) keeps the picture on Quotes → Payout Cards, then
   `syncCardToProjectCosts()` (`src/lib/notion/projectCosts.ts`) writes the card to Notion **Project Costs**: one Labor line

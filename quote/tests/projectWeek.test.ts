@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { boardBlocks, buildBoard, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
-import { cardMark, cleanGroupId, costLineOf, jobOf, matchRateCardName, memberOf } from "@/lib/projectWeek/rows";
+import { cardMark, cleanGroupId, costLineOf, jobOf, memberOf, payeeOf } from "@/lib/projectWeek/rows";
 
 /** Installer Project Week (Albert, 2026-11-24). Invented people, jobs and amounts only. */
 
@@ -196,7 +196,7 @@ describe("reading Notion rows", () => {
       },
     });
     expect(m.channels).toEqual(["WhatsApp"]); // its own column, never the QA dispatch's
-    expect(m).toMatchObject({ id: A, name: "Alex One", groupId: "120363000000000000@g.us", rateCardName: "Crew A", boardUrl: "https://example.notion.site/abc" });
+    expect(m).toMatchObject({ id: A, name: "Alex One", groupId: "120363000000000000@g.us", boardUrl: "https://example.notion.site/abc" });
     expect(cleanGroupId(null)).toBeNull();
   });
 
@@ -230,11 +230,9 @@ describe("reading Notion rows", () => {
     expect(l).toMatchObject({ projectId: J1, assignedTo: [A], cost: 800, calculated: true, paid: false, fromCard: true });
   });
 
-  it("matches a card's contractor to exactly the Rate Card Name, case and spacing aside", () => {
-    const team = [{ id: A, rateCardName: "Crew  A" }, { id: B, rateCardName: "Crew AB" }];
-    expect(matchRateCardName(team, "crew a").map((m) => m.id)).toEqual([A]);
-    expect(matchRateCardName(team, "Crew")).toEqual([]);
-    expect(matchRateCardName(team, "  ")).toEqual([]);
+  it("reads a Titan Team row as a payout card's contractor: Name, the old Rate Card Name, Active and Role", () => {
+    const p = payeeOf({ id: A.replace(/-/g, ""), properties: { Name: { title: [{ plain_text: "Crew A" }] }, "Rate Card Name": { rich_text: [{ plain_text: "CREW" }] }, Active: { checkbox: true }, Role: { multi_select: [{ name: "Subcontractor" }] } } });
+    expect(p).toEqual({ id: A, name: "Crew A", oldName: "CREW", active: true, roles: ["Subcontractor"] });
   });
 });
 
