@@ -465,10 +465,10 @@ describe("+ Add a payment (2026-11-28)", () => {
 describe("where the HST is, under the HST line (2026-11-28)", () => {
   it("says which option and whether only its materials, and nothing when it needs no words", async () => {
     const { hstWhere } = await import("../src/lib/send/copy");
-    expect(hstWhere([{ no: 1, on: "materials" }, { no: 3, on: null }])).toBe("On Option 1's materials only");
-    expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: null }])).toBe("On Option 1 only");
-    expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: "materials" }])).toBe("On Option 1 and Option 3's materials only");
-    expect(hstWhere([{ no: 2, on: "part" }])).toBe("On part of Option 2 only");
+    expect(hstWhere([{ no: 1, on: "materials" }, { no: 3, on: null }])).toBe("on Option 1's materials only");
+    expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: null }])).toBe("on Option 1 only");
+    expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: "materials" }])).toBe("on Option 1 and Option 3's materials only");
+    expect(hstWhere([{ no: 2, on: "part" }])).toBe("on part of Option 2 only");
     expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: "all" }])).toBeNull();
     expect(hstWhere([{ no: 1, on: null }])).toBeNull();
   });

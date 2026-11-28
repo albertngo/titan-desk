@@ -167,8 +167,9 @@ export function AcceptPanel({
         </div>
         <div>
           <dt>
-            HST
-            {hstNote && <span className="sub">{hstNote}</span>}
+            <span>
+            HST{hstNote && <span className="hst-on"> {hstNote}</span>}
+            </span>
           </dt>
           <dd>{totals.hst ? money(totals.hst) : "Not included"}</dd>
         </div>
