@@ -205,6 +205,19 @@ describe("deposits and paid on completion (Albert, 2026-11-28)", () => {
   it("only one when the start is already within the week at two days", () => {
     expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(true);
     expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-11", true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-13", true)).toBe(false);
+  });
+
+  it("the acceptance message covers the week-before reminder when it lands inside that week (Albert, 2026-11-28)", () => {
+    // Accepted 5 days before the start: nothing the next day, one reminder two days after.
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-09", [], "2026-12-11", true)).toBe(true);
+    // Accepted 8 days before: the week begins the next day, but nothing goes until two days after, and then only once.
+    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [], "2026-12-11", true)).toBe(true);
+    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [sent("2026-12-11")], "2026-12-14", true)).toBe(false);
+    // Accepted long ago and never reminded: the week before the start, once.
+    expect(depositReminderFor({ start: "2026-12-16" }, plan3(0), "2026-11-01", [], TODAY, true)).toBe(true);
   });
 
   it("not before two days, not for an old acceptance with no start near, not once it's in, started, or paid on completion", () => {

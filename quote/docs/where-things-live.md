@@ -1415,10 +1415,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     `src/lib/projects/request.ts`), as the office, while the deposit isn't all in the Master Payments Log and the job
     hasn't started. Like the other reminders it is a text only on a statement project, text and email on an invoice
     project, and test until Settings turns requests on.
-    - The first goes 2 days after acceptance (only for an acceptance in the last 14 days, so old jobs are never
-      chased), or once the Confirmed Start Date is 7 days away or less, whichever comes first.
-    - A second goes 7 days before the start only if the first went before that week. So when the start is already
-      within 7 days at the two-day mark, only one goes.
+    - The acceptance message is the first ask (Albert, same day: "if it is both; the acceptance message should cover
+      it"), and nothing goes within 2 days of the last ask.
+    - The two-day reminder goes 2 days after acceptance (only for an acceptance in the last 14 days, so old jobs are
+      never chased).
+    - The week-before reminder goes once the Confirmed Start Date is 7 days away or less, only if the last ask (the
+      acceptance or a reminder) came before that week. Two reminders at most, and only one when everything falls in
+      the same week.
     - Logged as kind `deposit` on Quotes → Payment Requests.
     - The deposit is the first stage plus the top-ups after it (`depositStageCount()`, `depositParts()`).
   - **A second-payment request** that finds the deposit still owing says "your deposit and second payment are due now"

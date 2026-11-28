@@ -144,22 +144,27 @@ export const DEPOSIT_RECENT_DAYS = 14;
 /**
  * The automatic deposit reminder (Albert, 2026-11-28: "2 days after acceptance (a deposit reminder - auto) and 7days
  * before start if not shown. If the both fall in the same timefrane (start date is within 7days, then only one needs to
- * go out)"). While the deposit isn't all in and the job hasn't started:
- * - the first reminder goes 2 days after acceptance (only for an acceptance in the last 14 days), or once the start is 7
- *   days away or less, whichever comes first;
- * - a second goes when the start is 7 days away or less, only if the first went before that week began.
+ * go out)"; and the same day: "if it is both; the acceptance message should cover it"). The acceptance message is the
+ * first ask for the deposit. While the deposit isn't all in and the job hasn't started:
+ * - nothing goes within 2 days of the last ask (the acceptance, or a reminder);
+ * - the two-day reminder: 2 days after acceptance (only for an acceptance in the last 14 days);
+ * - the week-before reminder: the start is 7 days away or less, and the last ask came before that week. An acceptance
+ *   or a reminder already inside the week covers it;
+ * - two reminders at most.
  * Never on a paid-on-completion plan, a project won outside the app, or once the project has started (the second-payment
  * reminder then asks for what is owing, the deposit included). Tests and live requests count as for `reminderFor()`.
  */
 export function depositReminderFor(p: { start: string | null }, plan: PlanProgress | null, acceptedOn: string | null, list: PaymentRequest[], today: string, live: boolean): boolean {
   if (!plan || plan.stages.length === 0 || onCompletionPlan(plan.stages) || plan.depositOwing <= 0) return false;
   if (p.start && p.start <= today) return false;
-  const sent = list.filter((r) => r.kind === "deposit" && (live ? !r.test : r.test && r.auto === true));
-  const weekOut = Boolean(p.start && daysBetween(today, p.start) <= DEPOSIT_BEFORE_START_DAYS);
-  const afterAcceptance = Boolean(acceptedOn && daysBetween(acceptedOn, today) >= DEPOSIT_AFTER_DAYS && daysBetween(acceptedOn, today) <= DEPOSIT_RECENT_DAYS);
-  if (sent.length === 0) return weekOut || afterAcceptance;
-  if (sent.length === 1 && weekOut && p.start) return daysBetween(sent[0].at.slice(0, 10), p.start) > DEPOSIT_BEFORE_START_DAYS;
-  return false;
+  const sent = list.filter((r) => r.kind === "deposit" && (live ? !r.test : r.test && r.auto === true)).map((r) => r.at.slice(0, 10));
+  if (sent.length >= 2) return false;
+  const lastAsk = [acceptedOn, ...sent].filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
+  if (lastAsk && daysBetween(lastAsk, today) < DEPOSIT_AFTER_DAYS) return false;
+  const since = acceptedOn ? daysBetween(acceptedOn, today) : null;
+  const twoDay = sent.length === 0 && since !== null && since >= DEPOSIT_AFTER_DAYS && since <= DEPOSIT_RECENT_DAYS;
+  const week = Boolean(p.start && daysBetween(today, p.start) <= DEPOSIT_BEFORE_START_DAYS && (!lastAsk || daysBetween(lastAsk, p.start) > DEPOSIT_BEFORE_START_DAYS));
+  return twoDay || week;
 }
 
 /**
