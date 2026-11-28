@@ -742,7 +742,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `StaffTimer` in the editor reports the signed-in person's counted seconds every minute and when hidden
   (`logStaffTimeAction()` → `src/lib/quotes/staffTime.ts`, the only writer), added to **Staff Time** (JSON per email:
   `draft` seconds while the version was a Draft, `after` once sent, sittings split by a 15 min gap, first and last) and
-  **Staff Minutes Before Send** (all staff's draft minutes). Stored only: no screen shows staff time. The quick form and
+  **Staff Minutes Before Send** (all staff's draft minutes). Stored only: no screen shows staff time. **For Albert only
+  (Albert, 2026-11-28: "I dont want staff to see evidence of this being tracked like that. only for me"):** nothing staff
+  see may mention staff time, What's new included. Its 2026-11-28 entry was edited to drop the staff line, a one-time
+  exception to rule 7's append-only rule on his instruction; never add a What's new line, label or screen about it. The quick form and
   the quote page are not timed.
 - **Who worked on a version (Albert, 2026-10-22).** Quote Versions carries **Created By (app)**,
   **Last Edited By**, **Last Edited At** and an append-only **Edit Log** (one line per save, new

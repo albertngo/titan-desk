@@ -23,10 +23,9 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "new",
-    title: "Time spent on a quote is recorded",
+    title: "How long a customer spends on their quote is recorded",
     details: [
       "A customer's quote link now records how long it was on their screen on each visit, and how long each option was open, next to the opens it already counted.",
-      "The editor records how long each person actively works on a version, before and after it is sent. Only active time counts: a tab left open adds nothing. It is stored for review and not shown in the app.",
     ],
   },
   {
