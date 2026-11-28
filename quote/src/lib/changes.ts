@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "new",
+    title: "Paid on completion: a payment plan with nothing up front",
+    details: [
+      "The payment schedule in the editor has a new choice, Paid on completion: one payment of the whole total within 48 hours of completion. Use it for building managers and similar customers who pay after the job.",
+      "The customer's quote, acceptance email, text and accepted page then ask for no deposit, and the app sends them no automatic payment reminders.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "new",
     title: "Deposit reminders, and jobs paid on completion",
     details: [
       "If the deposit isn't in, the customer gets a reminder from the office 7 days before the start date, unless they accepted (or were reminded) within that week. A job with no start date yet gets one 5 days after accepting instead. Won shows \"Deposit not in\" until it arrives.",

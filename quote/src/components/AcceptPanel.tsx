@@ -6,7 +6,7 @@ import { acceptAction } from "@/app/c/[token]/actions";
 import { acceptedTotals } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { DepositParts } from "@/components/DepositParts";
-import { acceptStages, depositSplit, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
+import { acceptStages, depositSplit, paidOnCompletion, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
 import { partKeys, partWords } from "@/lib/send/copy";
 
 /**
@@ -170,7 +170,7 @@ export function AcceptPanel({
           </div>
         ))}
       </dl>
-      <p className="acc-note">Nothing is final until the deposit is in. We send you the details the moment you accept.</p>
+      <p className="acc-note">{paidOnCompletion(shown) ? "Nothing is due today. Payment is due when the work is done." : "Nothing is final until the deposit is in. We send you the details the moment you accept."}</p>
       <label className="acc-terms">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         <span>

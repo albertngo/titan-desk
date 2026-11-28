@@ -2,7 +2,7 @@ import { optionHst, optionTotals, parityDiffs, round2, stageAmountProblems, stag
 import type { Quote } from "@/lib/quotes/types";
 import { scheduleLines } from "@/lib/quotes/scope";
 import { sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
-import { MATERIAL_PURPOSE, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
+import { MATERIAL_PURPOSE, paidOnCompletion, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
 import type { Acceptance } from "@/lib/accept/plan";
 import { CHANGE_ACCEPTED_WORDS, changeWords as changeLine, paidLeft } from "@/lib/change/diff";
 import { addDays, dollars, hstOf, hstRow, isIsoDate, isRange, isSplit, scopeLeads, scopeOf, leadPrice, longDate, offersPdf, optionSchedule, rangeText, rangeWhy, stageNote, stagesOf, type CopyOption, type CopyStage, type CustomerCopy, optionEntries } from "./copy";
@@ -475,7 +475,9 @@ export function paymentWords(o: CopyOption): string {
   const phrase = (s: CopyStage, i: number) => {
     const what =
       s.kind === "balance"
-        ? "the balance"
+        ? i === 0
+          ? "payment in full"
+          : "the balance"
         : s.kind === "materials"
           ? `${i === 0 ? "a deposit" : lower(s.label)} of ${s.amount !== null ? cad.format(s.amount) : "the material's price"} ${MATERIAL_PURPOSE}`
           : s.kind === "amount" && s.amount !== null
@@ -494,6 +496,8 @@ export function paymentWords(o: CopyOption): string {
   // A top-up the material already covered is left out (2026-11-05).
   const parts = stagesOf(o).filter(shownStage).map(phrase);
   const list = parts.length > 1 ? `${parts.slice(0, -1).join("; ")}; and ${parts.at(-1)}` : parts[0];
+  // Paid on completion (2026-11-28): nothing up front, so no deposit sentence.
+  if (paidOnCompletion(stagesOf(o))) return `${list.charAt(0).toUpperCase()}${list.slice(1)}. Nothing is due until the work is done.`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)}. Nothing is final until the deposit is in; once it is, your materials are ordered and your date is locked in.`;
 }
 
@@ -509,6 +513,8 @@ export function emailMessage(
   const prelim = copy.basis === "Preliminary";
   // Online acceptance (2026-10-27): a measured quote says to accept it on the page once it is switched on.
   const online = !prelim && options.acceptOnline === true;
+  // Paid on completion (2026-11-28): every option on it has nothing up front, so the steps ask for no deposit.
+  const noDeposit = copy.options.length > 0 && copy.options.every((o) => paidOnCompletion(stagesOf(o)));
   const several = copy.options.length > 1;
   const phrase = kindPhrase(copyKind(copy), false); // "flooring and stairs quote"
   const what = phrase.replace(/ quote$/, "");
@@ -575,13 +581,17 @@ export function emailMessage(
       ]
     : online
       ? [
-          ["Accept online", `${several ? "Open the quote, pick your option" : "Open the quote"} and press Accept. You&rsquo;ll get the accepted quote and the deposit details straight away.`],
-          ["Send the deposit", "Nothing is final until it&rsquo;s in. Once it is, your materials are ordered and your date is locked in."],
+          ["Accept online", `${several ? "Open the quote, pick your option" : "Open the quote"} and press Accept. You&rsquo;ll get the accepted quote and the ${noDeposit ? "payment" : "deposit"} details straight away.`],
+          noDeposit
+            ? ["We set your date", "We call you to set your start date. Nothing is due until the work is done."]
+            : ["Send the deposit", "Nothing is final until it&rsquo;s in. Once it is, your materials are ordered and your date is locked in."],
           ["Install", "We confirm the crew&rsquo;s arrival the day before they start."],
         ]
       : [
           [several ? "Choose an option" : "Say yes", several ? "Reply with the one you want, or tell us if you&rsquo;d like a mix." : "Reply to this email, or call us, and we hold your dates."],
-          ["We hold your dates", "Once the deposit is in, your start date is yours and the material is ordered."],
+          noDeposit
+            ? ["We hold your dates", "Once you say yes, your start date is yours and the material is ordered. Nothing is due until the work is done."]
+            : ["We hold your dates", "Once the deposit is in, your start date is yours and the material is ordered."],
           ["Install", "We confirm the crew&rsquo;s arrival the day before they start."],
         ];
   const signoff = sender?.firstName ? `${esc(sender.firstName)} &middot; ${esc(copy.company.name)}` : `The ${esc(copy.company.name)} team`;
@@ -749,7 +759,9 @@ export function acceptedEmailMessage(
   const how = { etransfer: ctx.etransfer, quoteNumber: copy.quoteNumber, showroom: copy.company.address };
   const deposit = depositAmount(a.stages);
   const payHow = depositSteps(a.stages, how);
-  const preheader = `Your deposit is ${cad.format(deposit)}. ${payHow.join(" ")}`;
+  // Paid on completion (2026-11-28): nothing is due now; the one payment is the whole total when the work is done.
+  const noDeposit = paidOnCompletion(a.stages);
+  const preheader = noDeposit ? `Nothing is due today. Payment in full, ${cad.format(deposit)}, is due ${(a.stages[0]?.when ?? "on completion").toLowerCase()}.` : `Your deposit is ${cad.format(deposit)}. ${payHow.join(" ")}`;
   const cell = (t: string, right = false, strong = false) =>
     `<td${right ? ' align="right"' : ""} style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${strong ? C.ink : C.body};${strong ? "font-weight:600;" : ""}${right ? "white-space:nowrap;" : ""}">${t}</td>`;
   const what = [
@@ -779,10 +791,12 @@ export function acceptedEmailMessage(
     row(card(`<p style="margin:0 0 6px;font-family:${SERIF};font-size:20px;color:${C.ink};">What you accepted</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${what}</table>`), "0 40px 16px") +
     row(
       card(
-        `<p style="margin:0 0 4px;font-family:${SANS};font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};">Your deposit</p>` +
+        `<p style="margin:0 0 4px;font-family:${SANS};font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};">${noDeposit ? "Due on completion" : "Your deposit"}</p>` +
           `<p class="total" style="margin:0 0 10px;font-family:${SERIF};font-size:30px;color:${C.ink};">${cad.format(deposit)}</p>` +
-          payHow.map((x) => para(esc(x), 15, C.ink, "0 0 8px")).join("") +
-          para("Nothing is final until the deposit is in. Once it is, your materials are ordered and your date is locked in.", 14, C.body, "0"),
+          (noDeposit
+            ? para(esc(`${a.stages[0]?.when ?? "On completion"}. Nothing is due today.`), 15, C.ink, "0 0 8px") + para(esc(payHow.join(" ")), 14, C.body, "0")
+            : payHow.map((x) => para(esc(x), 15, C.ink, "0 0 8px")).join("") +
+              para("Nothing is final until the deposit is in. Once it is, your materials are ordered and your date is locked in.", 14, C.body, "0")),
       ),
       "0 40px 16px",
     ) +
@@ -793,8 +807,12 @@ export function acceptedEmailMessage(
     row(
       eyebrow("What happens next") +
         steps([
-          ["Send the deposit", "It secures your materials, so they don&rsquo;t go out of stock, and your dates."],
-          ["We set your date", `${who} will call you to set your start date. Once the deposit is in, it&rsquo;s locked in.`],
+          ...(noDeposit
+            ? ([["We set your date", `${who} will call you to set your start date.`]] as [string, string][])
+            : ([
+                ["Send the deposit", "It secures your materials, so they don&rsquo;t go out of stock, and your dates."],
+                ["We set your date", `${who} will call you to set your start date. Once the deposit is in, it&rsquo;s locked in.`],
+              ] as [string, string][])),
           ["Install", "We confirm the crew&rsquo;s arrival the day before they start."],
         ]),
       "0 40px 6px",
@@ -819,7 +837,10 @@ export function acceptedSmsMessage(copy: CustomerCopy, a: Acceptance, to: { cont
   return {
     type: "SMS",
     contactId: to.contactId,
-    message: `${hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`} Thank you for accepting quote ${copy.quoteNumber}! Your deposit is ${amount}. ${how} Once it's in, your date is locked in.${smsSchedule(a.stages)}\n\nYour accepted quote:\n${to.link}`,
+    // Paid on completion (2026-11-28): nothing is due now, so no deposit and no how-to-pay yet.
+    message: paidOnCompletion(a.stages)
+      ? `${hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`} Thank you for accepting quote ${copy.quoteNumber}! Nothing is due today: payment in full of ${amount} is due ${gsmPlain((a.stages[0]?.when ?? "on completion").toLowerCase())}. We'll call you to set your start date.\n\nYour accepted quote:\n${to.link}`
+      : `${hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`} Thank you for accepting quote ${copy.quoteNumber}! Your deposit is ${amount}. ${how} Once it's in, your date is locked in.${smsSchedule(a.stages)}\n\nYour accepted quote:\n${to.link}`,
   };
 }
 
