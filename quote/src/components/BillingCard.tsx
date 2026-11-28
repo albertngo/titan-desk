@@ -14,6 +14,8 @@ import { SendAsPicker, type SendAsList } from "./SendQuote";
  * 2026-10-31: invoice and receipt switch back and forth with the contract's HST, each keeping its number on file;
  * exporting marks void the other one only if the customer was emailed it (said here before it happens). An overpayment is shown on the PDF as Paid in full unless staff tick
  * "Show the credit".
+ *
+ * 2026-11-28: the R- document is called a Statement while anything is owing and a Receipt once paid in full (`docTitle()`).
  */
 
 const cad = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
@@ -28,6 +30,7 @@ export function BillingCard({ versionId, s, sendAs = null }: { versionId: string
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   const [showCredit, setShowCredit] = useState(s.creditShown);
   const word = s.title.toLowerCase();
+  const article = s.title === "Invoice" ? "an invoice" : `a ${word}`;
   const blocked = s.payments === null;
   const hidden = Boolean(s.credit) && !showCredit;
 
@@ -50,13 +53,13 @@ export function BillingCard({ versionId, s, sendAs = null }: { versionId: string
         {s.number && <span className="right">{s.number}</span>}
       </div>
       <div className="card-b">
-        <p className="faint bill-why">{s.reason} {s.number ? `Issued ${day(s.issuedAt)}.` : `The number is issued the first time it's exported (${s.kind === "invoice" ? "INV-" : "R-"}…).`}</p>
+        <p className="faint bill-why">{s.reason} {s.number ? `Issued ${day(s.issuedAt)}.` : `The number is issued the first time it's exported (${s.kind === "invoice" ? "INV-" : "R-"}…).`}{s.kind === "receipt" ? " Called a statement while a balance is owing, a receipt once paid in full." : ""}</p>
         {s.willVoid.length > 0 && (
           <p className="sq-msg warn">
-            The customer was emailed {s.willVoid.join(", ")}, but the contract now makes it {s.kind === "invoice" ? "an invoice" : "a receipt"}. {s.number ? "Updating" : "Creating"} the {word} marks {s.willVoid.length === 1 ? "it" : "them"} void: the old PDF says so and the {word} says what it replaces.
+            The customer was emailed {s.willVoid.join(", ")}, but the contract now makes it {article}. {s.number ? "Updating" : "Creating"} the {word} marks {s.willVoid.length === 1 ? "it" : "them"} void: the old PDF says so and the {word} says what it replaces.
           </p>
         )}
-        {s.willRestore && <p className="sq-msg warn">{s.number} was void; the contract makes it {s.kind === "invoice" ? "an invoice" : "a receipt"} again, so updating it makes it current again.</p>}
+        {s.willRestore && <p className="sq-msg warn">{s.number} was void; the contract makes it {article} again, so updating it makes it current again.</p>}
         {s.background.length > 0 && <p className="faint bill-note">{s.background.join(", ")} stays on file in the background (never emailed). It comes back if the HST changes back.</p>}
         {s.voided.filter((v) => !(s.willRestore && v.number === s.number)).map((v) => (
           <p key={v.number} className="faint bill-note">{v.number} is void, replaced by {v.replacedBy} on {day(`${v.on}T12:00:00`)}.</p>
@@ -87,7 +90,8 @@ export function BillingCard({ versionId, s, sendAs = null }: { versionId: string
         {msg && <p className={`sq-msg ${msg.bad ? "bad" : "ok"}`} role="status">{msg.text}</p>}
         {asking ? (
           <div className="bill-ask">
-            <p>Email the {word} to <b>{s.email}</b>, the PDF attached?</p>
+            <p>Email the {word} to <b>{s.email}</b>, {s.kind === "invoice" ? "the PDF attached" : "as a link (the PDF isn't attached)"}?</p>
+            {s.kind === "receipt" && <p className="faint">A statement or receipt goes only when the customer asks for it.</p>}
             {sendAs && <SendAsPicker list={sendAs} value={asEmail} onChange={setAsEmail} disabled={busy} />}
             <div className="sq-again-acts">
               <button type="button" className="btn primary small" disabled={busy} onClick={() => go(true)}>{busy ? "Sending…" : "Email it"}</button>

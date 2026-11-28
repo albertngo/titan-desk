@@ -7,14 +7,15 @@ import { getContact, locationUsers, searchContacts } from "@/lib/ghl/client";
 import { sendMessage } from "@/lib/make/client";
 import { paymentsForProjects, paymentsReaderOn, projectPayments } from "@/lib/notion/payments";
 import { notionPageId } from "@/lib/notion/rows";
-import { addRequest, OFFICE, parseRequests, reminderFor, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
-import { cleanPayments, contractCopy } from "@/lib/billing/doc";
+import { addRequest, daysBetween, DEPOSIT_AFTER_DAYS, DEPOSIT_BEFORE_START_DAYS, DEPOSIT_RECENT_DAYS, depositReminderFor, OFFICE, onCompletionPlan, parseRequests, reminderFor, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { billingKind, cleanPayments, contractCopy, type BillingKind } from "@/lib/billing/doc";
 import { requireQuoterPerson } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { settings } from "@/lib/settings/settings";
-import { customerLinks, fromAttempts, fromTheirNumber, isToken, noNumberWords, noSenderWords, officeFromAttempts, paymentRequestEmailMessage, paymentRequestSmsMessage, textFromFor, type PaymentAsk } from "@/lib/send/plan";
+import { customerLinks, depositParts, fromAttempts, fromTheirNumber, isToken, noNumberWords, noSenderWords, officeFromAttempts, paymentRequestEmailMessage, paymentRequestSmsMessage, textFromFor, type PaymentAsk } from "@/lib/send/plan";
 import { billingForRequest } from "./billing";
 import { loadContract } from "./contract";
+import { parseContract } from "@/lib/contract/model";
 import { authorFields, firstNameOf } from "./history";
 import type { CustomerCopy } from "@/lib/send/copy";
 import { getQuote } from "./load";
@@ -77,12 +78,15 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   const copy = contractCopy(c.view);
 
   let paid: number;
+  let count: number;
   try {
-    paid = paidTotal(cleanPayments(await projectPayments(link.notionProjectUrl)).map((p) => p.amount));
+    const list = cleanPayments(await projectPayments(link.notionProjectUrl));
+    paid = paidTotal(list.map((p) => p.amount));
+    count = list.length;
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "The payments couldn't be read." };
   }
-  const plan = planProgress(c.contract.stages.map((s) => ({ label: s.label, when: s.when, pay: s.pay, amount: s.amount })), c.contract.totals.total, paid);
+  const plan = planProgress(c.contract.stages.map((s) => ({ label: s.label, when: s.when, pay: s.pay, amount: s.amount })), c.contract.totals.total, paid, depositParts(c.contract.stages).length || 1);
   const problem = requestProblem(kind, plan, channels);
   if (problem) return { ok: false, message: problem };
   const amount = requestAmount(kind, plan);
@@ -101,9 +105,12 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   if (channels.email && !to.email) return { ok: false, message: "The GHL contact has no email. Untick email, or add one in GHL." };
   if (channels.text && !to.phone) return { ok: false, message: "The GHL contact has no phone. Untick text, or add one in GHL." };
 
-  // The final request carries the invoice or receipt, refreshed with today's payments.
+  // The final request carries the document, refreshed with today's payments (2026-11-28, vault 05_decisions/2026-11-28-
+  // quote-billing-documents-how-they-go-out): an invoice in the email and the text; a statement only when the email is
+  // ticked, and then as a link in it, never attached and never in the text.
+  const docKind: BillingKind = billingKind(copy);
   let doc: PaymentAsk["doc"] = null;
-  if (kind === "final") {
+  if (kind === "final" && (docKind === "invoice" || channels.email)) {
     const base = customerUrl();
     if (!base) return { ok: false, message: "The customer link address (QUOTE_CUSTOMER_URL) isn't set for this deployment." };
     if (!isToken(fresh.customerToken)) return { ok: false, message: "The contract version has no customer link, so the invoice can't be attached." };
@@ -117,9 +124,9 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   const cc = live && pm && pm.email !== sender.email.toLowerCase() && channels.email ? pm.email : null;
 
   const stage = stageFor(kind, plan);
-  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, pay: stage?.pay ?? null, doc, testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
+  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count, pay: stage?.pay ?? null, doc, depositToo: kind === "second" && plan.depositOwing > 0, testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
   // The office signs as the company; a person signs with their first name.
-  const { sent, failed } = await deliverAsk({ copy, ask, to, sender, asOffice, cc, channels, etransfer });
+  const { sent, failed } = await deliverAsk({ copy, ask, to, sender, asOffice, cc, channels, etransfer, docKind });
   if (sent.length === 0) return { ok: false, message: failed.join(" ") || "Nothing went." };
 
   const r: PaymentRequest = { at: new Date().toISOString(), by: actor.email, as: asWho, cc, kind, amount, email: sent.includes("email"), text: sent.includes("text"), test: !live };
@@ -134,9 +141,24 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   return { ok: true, test: !live, amount, sent, warning: notes.join(" ") || null };
 }
 
-/** Sends one request's email and text (2026-11-27), from the office or a person; each channel on its own. */
-async function deliverAsk(a: { copy: CustomerCopy; ask: PaymentAsk; to: { contactId: string; firstName: string | null }; sender: { email: string; name: string | null }; asOffice: boolean; cc: string | null; channels: { email: boolean; text: boolean }; etransfer: string }): Promise<{ sent: string[]; failed: string[] }> {
-  const { copy, ask, to, sender, asOffice, cc, channels, etransfer } = a;
+/**
+ * Which document the project's contract makes (2026-11-28), for the Request payment card's defaults: an invoice project
+ * starts with email and text ticked, a statement project with the text only. Reads the contract; writes nothing.
+ */
+export async function requestDocKind(versionId: string): Promise<BillingKind | null> {
+  await requireQuoterPerson();
+  const any = await getQuote(versionId);
+  if (!any?.link?.quoteRecordId) return null;
+  const c = await loadContract(any.link.quoteRecordId).catch(() => null);
+  return c ? billingKind(contractCopy(c.view)) : null;
+}
+
+/**
+ * Sends one request's email and text (2026-11-27), from the office or a person; each channel on its own. The document
+ * (2026-11-28): an invoice goes as a link in both and attached to the email; a statement only as a link in the email.
+ */
+async function deliverAsk(a: { copy: CustomerCopy; ask: PaymentAsk; to: { contactId: string; firstName: string | null }; sender: { email: string; name: string | null }; asOffice: boolean; cc: string | null; channels: { email: boolean; text: boolean }; etransfer: string; docKind: BillingKind }): Promise<{ sent: string[]; failed: string[] }> {
+  const { copy, ask, to, sender, asOffice, cc, channels, etransfer, docKind } = a;
   const from = { email: sender.email, firstName: asOffice ? null : firstNameOf(sender) };
   const sent: string[] = [];
   const failed: string[] = [];
@@ -145,7 +167,7 @@ async function deliverAsk(a: { copy: CustomerCopy; ask: PaymentAsk; to: { contac
     let last: unknown = attempts.length ? null : new Error(noSenderWords(from.email));
     for (const emailFrom of attempts) {
       try {
-        await sendMessage(paymentRequestEmailMessage(copy, ask, to, { etransfer }, from, { emailFrom, cc: cc ? [cc] : [] }));
+        await sendMessage(paymentRequestEmailMessage(copy, ask, to, { etransfer }, from, { emailFrom, cc: cc ? [cc] : [], attach: docKind === "invoice" }));
         last = null;
         break;
       } catch (e) {
@@ -160,7 +182,7 @@ async function deliverAsk(a: { copy: CustomerCopy; ask: PaymentAsk; to: { contac
       // A text goes only from the sender's own GHL number, the office's included (2026-11-05); none means it doesn't go.
       const number = textFromFor(sender.email, await locationUsers().catch(() => []));
       if (!number) throw new Error(noNumberWords(sender.email));
-      await sendMessage(fromTheirNumber(paymentRequestSmsMessage(copy, ask, to, { etransfer }, from), number));
+      await sendMessage(fromTheirNumber(paymentRequestSmsMessage(copy, docKind === "invoice" ? ask : { ...ask, doc: null }, to, { etransfer }, from), number));
       sent.push("text");
     } catch (e) {
       failed.push(`The text didn't go: ${e instanceof Error ? e.message : String(e)}`);
@@ -198,19 +220,30 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const live = st.paymentRequestsLive;
   const today = torontoDay(now);
 
-  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion] });
+  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract] });
   const linked = quotes.flatMap((q) => {
     const page = notionPageId(str(q.fields[QUOTE.notionProjectUrl]));
-    return page && str(q.fields[QUOTE.projectNumber]) && ids(q.fields[QUOTE.contractVersion])[0] ? [{ q, page }] : [];
+    const contract = parseContract(str(q.fields[QUOTE.contract]));
+    // A paid-on-completion contract gets no automatic payment message (2026-11-28).
+    if (contract && onCompletionPlan(contract.stages)) return [];
+    // The first acceptance, for the two-day deposit reminder.
+    const acceptedOn = contract ? (contract.items.map((i) => i.on).filter(Boolean).sort()[0] ?? null) : null;
+    return page && str(q.fields[QUOTE.projectNumber]) && ids(q.fields[QUOTE.contractVersion])[0] ? [{ q, page, acceptedOn }] : [];
   });
   if (linked.length === 0) return { ok: true, sent: 0, notes: ["No won projects linked to Notion."] };
   const oldest = linked.map((l) => l.q.createdTime).sort()[0];
   const back = (days: number) => torontoDay(new Date(Date.parse(oldest) - days * 86_400_000));
   const rows = await projectRowsSince(back(30));
-  // Only projects on site or starting can be due a reminder: their payments are read, one project at a time.
-  const due = linked.filter(({ page }) => {
+  // Only projects on site, or (2026-11-28) not started with a deposit reminder possibly due, are read further: their
+  // payments are read one project at a time. The deposit window: a start 7 days away or less, or no start date 5 to 14
+  // days after acceptance (`depositReminderFor()` decides).
+  const due = linked.filter(({ page, acceptedOn }) => {
     const r = rows.get(page);
-    return Boolean(r?.start && r.start <= today && !(r.end && r.end < today));
+    if (!r || (r.end && r.end < today)) return false;
+    if (r.start && r.start <= today) return true;
+    const sinceAccepted = acceptedOn ? daysBetween(acceptedOn, today) : null;
+    const toStart = r.start ? daysBetween(today, r.start) : null;
+    return toStart !== null ? toStart <= DEPOSIT_BEFORE_START_DAYS : sinceAccepted !== null && sinceAccepted >= DEPOSIT_AFTER_DAYS && sinceAccepted <= DEPOSIT_RECENT_DAYS;
   });
   const payments = await paymentsForProjects(due.map((l) => l.page));
 
@@ -224,16 +257,19 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
 
   const notes: string[] = [];
   let sent = 0;
-  for (const { q, page } of due) {
+  for (const { q, page, acceptedOn } of due) {
     if (sent >= REMINDERS_PER_RUN) break;
     const row = rows.get(page);
     if (!row) continue;
     const c = await loadContract(q.id).catch(() => null);
     if (!c) continue;
-    const paid = paidTotal(cleanPayments(payments.get(page) ?? []).map((p) => p.amount));
-    const plan = planProgress(c.contract.stages.map((x) => ({ label: x.label, when: x.when, pay: x.pay, amount: x.amount })), c.contract.totals.total, paid);
+    const received = cleanPayments(payments.get(page) ?? []);
+    const paid = paidTotal(received.map((p) => p.amount));
+    if (onCompletionPlan(c.contract.stages)) continue;
+    const depositStages = depositParts(c.contract.stages).length || 1;
+    const plan = planProgress(c.contract.stages.map((x) => ({ label: x.label, when: x.when, pay: x.pay, amount: x.amount })), c.contract.totals.total, paid, depositStages);
     const list = parseRequests(str(q.fields[QUOTE.paymentRequests]));
-    const kind = reminderFor(row, plan, list, today, live);
+    const kind = reminderFor(row, plan, list, today, live) ?? (depositReminderFor(row, plan, acceptedOn, list, today, live) ? "deposit" : null);
     if (!kind) continue;
     const name = str(q.fields[QUOTE.displayName]) ?? ([str(q.fields[QUOTE.firstName]), str(q.fields[QUOTE.lastName])].filter(Boolean).join(" ") || str(q.fields[QUOTE.quoteNumber]) || "a customer");
     const contactId = str(q.fields[QUOTE.ghlContactId]);
@@ -248,18 +284,20 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
       notes.push(`${name}: the GHL contact couldn't be read, nothing sent.`);
       continue;
     }
-    const channels = { email: Boolean(to.email), text: Boolean(to.phone) };
+    // A statement project's reminder is a text only; an invoice project's goes by text and email (2026-11-28).
+    const copy = contractCopy(c.view);
+    const docKind = billingKind(copy);
+    const channels = { email: docKind === "invoice" && Boolean(to.email), text: Boolean(to.phone) };
     if (!channels.email && !channels.text) {
-      notes.push(`${name}: the contact has no email or phone, nothing sent.`);
+      notes.push(`${name}: ${docKind === "invoice" ? "the contact has no email or phone" : "the contact has no phone (a statement project's reminder is a text only)"}, nothing sent.`);
       continue;
     }
-    const amount = kind === "second" ? plan.secondOwing : plan.balance;
-    const stage = kind === "second" ? stageFor("second", plan) : stageFor("final", plan);
+    const amount = kind === "deposit" ? plan.depositOwing : kind === "second" ? plan.secondOwing : plan.balance;
+    const stage = kind === "deposit" ? (plan.stages.slice(0, depositStages).find((s) => s.state !== "paid") ?? plan.stages[0]) : kind === "second" ? stageFor("second", plan) : stageFor("final", plan);
     const pm = row.pm;
     const cc = live && pm && pm.email !== office && channels.email ? pm.email : null;
-    const copy = contractCopy(c.view);
-    const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, pay: stage?.pay ?? null, doc: null, endsOn: row.end, testFor: live ? null : `${name}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
-    const r = await deliverAsk({ copy, ask, to, sender: { email: office, name: null }, asOffice: true, cc, channels, etransfer });
+    const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count: received.length, pay: stage?.pay ?? null, doc: null, endsOn: row.end, startsOn: row.start, depositToo: kind === "second" && plan.depositOwing > 0, testFor: live ? null : `${name}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
+    const r = await deliverAsk({ copy, ask, to, sender: { email: office, name: null }, asOffice: true, cc, channels, etransfer, docKind });
     if (r.sent.length === 0) {
       notes.push(`${name}: not sent, ${r.failed.join(" ").slice(0, 160)}`);
       continue;
@@ -274,7 +312,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
     } catch {
       notes.push(`${name}: sent, but Airtable didn't record it (it may go again next hour).`);
     }
-    notes.push(`${name}: ${kind === "second" ? "second payment" : "final, to have ready"}, ${money(amount)}, by ${r.sent.join(" and ")}${live ? "" : " (test, to the office)"}.`);
+    notes.push(`${name}: ${kind === "deposit" ? "deposit not in" : kind === "second" ? "second payment" : "final, to have ready"}, ${money(amount)}, by ${r.sent.join(" and ")}${live ? "" : " (test, to the office)"}.`);
   }
   return { ok: true, sent, notes };
 }

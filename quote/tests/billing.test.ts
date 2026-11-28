@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingFile, billingKind, billingLogWhat, billingPlan, billingTotals, BILLING_FILE, cleanPayments, contractCopy, isBillingNumber, parseSnapshot, serializeSnapshot, shownTotals, unvoidLogWhat, voidLogWhat, type BillingSnapshot } from "../src/lib/billing/doc";
+import { billingFile, billingKind, docTitle, billingLogWhat, billingPlan, billingTotals, BILLING_FILE, cleanPayments, contractCopy, isBillingNumber, parseSnapshot, serializeSnapshot, shownTotals, unvoidLogWhat, voidLogWhat, type BillingSnapshot } from "../src/lib/billing/doc";
 import { billingPdf } from "../src/lib/billing/pdf";
 import { optionTotals } from "../src/lib/calc";
 import { notionPageId, paymentOf } from "../src/lib/notion/rows";
@@ -188,7 +188,42 @@ describe("invoice or receipt", () => {
     expect(text).toContain("INV-82571");
     expect(text).toContain("123456789RT0001");
     expect(text).toContain("PAYMENTS RECEIVED");
-    expect(new TextDecoder("latin1").decode(billingPdf(snap({ kind: "receipt", number: "R-10245", hstNumber: null })))).toContain("RECEIPT");
+    // The R- document: a statement while anything is owing, a receipt once paid in full (2026-11-28).
+    const owing = new TextDecoder("latin1").decode(billingPdf(snap({ kind: "receipt", number: "R-10245", hstNumber: null })));
+    expect(owing).toContain("STATEMENT");
+    expect(owing).not.toContain("RECEIPT");
+    const total = snap().copy.options[0].totals.total;
+    const paid = new TextDecoder("latin1").decode(billingPdf(snap({ kind: "receipt", number: "R-10245", hstNumber: null, payments: [{ date: "2026-10-01", amount: total, method: "e-Transfer", reference: null }] })));
+    expect(paid).toContain("RECEIPT");
+    expect(paid).not.toContain("STATEMENT");
+  });
+
+  it("e-transfer references show on an invoice only (2026-11-28)", () => {
+    const pdf = (p: Partial<BillingSnapshot>) => new TextDecoder("latin1").decode(billingPdf(snap(p)));
+    const inv = pdf({});
+    expect(inv).toContain("REF1");
+    expect(inv).toContain("Reference");
+    const stmt = pdf({ kind: "receipt", number: "R-10245", hstNumber: null });
+    expect(stmt).not.toContain("REF1");
+    expect(stmt).not.toContain("Reference");
+    // The statement still lists each payment, taken off the contract total.
+    expect(stmt).toContain("Contract total");
+    expect(stmt).toContain("e-Transfer");
+    expect(stmt).toContain("- $100.00");
+  });
+
+  it("a statement until paid in full, then a receipt; the invoice is always an invoice, and the file name never changes", () => {
+    expect(docTitle("receipt", 250)).toBe("Statement");
+    expect(docTitle("receipt", 0)).toBe("Receipt");
+    expect(docTitle("receipt", null)).toBe("Statement");
+    expect(docTitle("invoice", 250)).toBe("Invoice");
+    expect(docTitle("invoice", 0)).toBe("Invoice");
+    expect(billingFile("receipt", "R-10245")).toBe("Receipt-R-10245.pdf");
+    // An overpayment, credit hidden or shown, owes nothing: a receipt.
+    const total = snap().copy.options[0].totals.total;
+    const over = snap({ kind: "receipt", number: "R-10245", payments: [{ date: "2026-10-01", amount: total + 50, method: null, reference: null }] });
+    expect(docTitle(over.kind, shownTotals(over).balance)).toBe("Receipt");
+    expect(docTitle(over.kind, shownTotals({ ...over, creditShown: false }).balance)).toBe("Receipt");
   });
 
   it("the email attaches the PDF and states what is left", () => {
@@ -200,6 +235,15 @@ describe("invoice or receipt", () => {
     expect(m.attachments).toEqual(["https://q.example/c/x/Invoice-INV-82571.pdf"]);
     expect(m.subject).toBe("Your invoice INV-82571 from Titan Flooring (Q-9001)");
     expect(m.html).toContain("Balance owing");
+    // An R- document with a balance goes as a statement (2026-11-28), at the same Receipt- file.
+    const st = billingEmailMessage(s.copy, { title: "Statement", number: "R-10245", ...t }, { contactId: "c1", firstName: "Pat", pdfUrl: "https://q.example/c/x/Receipt-R-10245.pdf" });
+    if (st.type !== "Email") return;
+    expect(st.subject).toBe("Your statement R-10245 from Titan Flooring (Q-9001)");
+    expect(st.html).toContain("Download your statement");
+    // A statement or receipt goes as a link only (2026-11-28).
+    const link = billingEmailMessage(s.copy, { title: "Receipt", number: "R-10245", ...t }, { contactId: "c1", firstName: "Pat", pdfUrl: "https://q.example/c/x/Receipt-R-10245.pdf" }, null, { attach: false });
+    expect(link.type === "Email" && link.attachments).toBeFalsy();
+    expect(link.type === "Email" && link.html).toContain("Download it with the button below");
   });
   /* 2026-10-31 (Albert): the HST flips after a number was issued; an overpayment may read as Paid in full. */
 

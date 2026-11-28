@@ -1381,6 +1381,69 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   card on the quote page (`BillingCard`); writer `src/lib/quotes/billing.ts`. Customer documents only: Lightspeed
   stays the sale of record and the A/R, and nothing posts to QuickBooks or Lightspeed. Tested in
   `tests/billing.test.ts`.
+- **Statement until paid in full, then Receipt (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-statement-until-paid-then-receipt`: "call it a statement until paid in full, then
+  receipt.").** The R- document is titled **Statement** while the balance it shows is anything above nothing, and
+  **Receipt** once it is paid in full (an overpayment, credit shown or not, counts as paid). `docTitle()` in
+  `src/lib/billing/doc.ts` decides it from the totals the document shows; a balance not known (the payments couldn't
+  be read) is a Statement. The title shows in the PDF heading and its number label, the billing email (subject,
+  eyebrow, button), the final payment request that attaches it and the quote page's card. The R- number and the file
+  name (`Receipt-R-….pdf`, `kindTitle()`) don't change, so a link the customer already has keeps working. The invoice
+  (INV-) is always an Invoice.
+- **How the documents go out, and the payment text (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-billing-documents-how-they-go-out` and
+  `05_decisions/2026-11-28-quote-payment-text-totals-and-references`).**
+  - **Statement and receipt (R-) projects.**
+    - A payment request goes as a text first, with no link. Request payment opens with Text ticked and Email unticked,
+      and the automatic reminder sends a text only.
+    - An email is manual and carries the document as a link only, never attached (`attach: false` on
+      `paymentRequestEmailMessage()` / `billingEmailMessage()`). A final request exports the statement only when the
+      email is ticked.
+    - The quote page's card emails a statement or receipt as a link, "only when the customer asks".
+  - **Invoice (INV-) projects:** text and email, the invoice linked in both and attached to the email, as before.
+  - **Which kind a project is:** `billingKind()` on the contract's copy (`requestDocKind()` for the card's defaults).
+  - **The text** (second, final and the final-when-we-finish reminder; `paymentRequestSmsMessage()`) is the greeting
+    and one line on where the project is, then:
+    - "Total bill";
+    - "Total paid so far" with the number of payments;
+    - "Total owing now" with how to pay it (`payShort()`), or "Owing when we finish" on the reminder.
+  - **The PDF** reads as a sum: the contract total, each payment taken off with its date and method, total paid, then
+    the balance. E-transfer references show on an invoice only.
+- **Deposit reminders and paid on completion (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-deposit-reminders-and-paid-on-completion`).**
+  - **The deposit reminder** goes from the hourly payments run (`runPaymentReminders()`, rule `depositReminderFor()` in
+    `src/lib/projects/request.ts`), as the office, while the deposit isn't all in the Master Payments Log and the job
+    hasn't started. Like the other reminders it is a text only on a statement project, text and email on an invoice
+    project, and test until Settings turns requests on.
+    - The acceptance message is the first ask, so there is no two-day reminder (Albert, same day, option 3; vault
+      `05_decisions/2026-11-28-quote-deposit-reminder-option-3`).
+    - **7 days before the start:** a reminder once the Confirmed Start Date is 7 days away or less, skipped when the
+      acceptance or an earlier reminder already landed inside that week.
+    - **5 days after acceptance:** a reminder only for a job with no Confirmed Start Date yet, and only for an
+      acceptance in the last 14 days, so old jobs are never chased.
+    - Two reminders at most.
+    - Logged as kind `deposit` on Quotes → Payment Requests.
+    - The deposit is the first stage plus the top-ups after it (`depositStageCount()`, `depositParts()`).
+  - **A second-payment request** that finds the deposit still owing says "your deposit and second payment are due now"
+    (`depositToo`).
+  - **Won rows** show "Deposit not in · $…" until the deposit is in or the job starts.
+  - **Paid on completion:** a contract whose first payment is due on completion (`onCompletionPlan()`: the first
+    stage's "when" says completion) gets no automatic payment message at all: no deposit, second or ready reminder.
+    - The buttons still work.
+    - Its rows say "Paid on completion".
+    - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
+      months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
+    - **The "Paid on completion" plan** (editor's payment schedule, `PRESETS.completion`): one stage, "Payment in full",
+      within 48 hours of completion, the balance, nothing up front. `paidOnCompletion()` in
+      `src/lib/pricing/schedule.ts` is the one test, used by the reminders above and by the customer's words.
+    - **Customer wording for a contract with no deposit:**
+      - the sent quote's steps and payment words ("Nothing is due until the work is done", no "Send the deposit");
+      - the accept panel's note ("Nothing is due today. Payment is due when the work is done.");
+      - the acceptance email ("Due on completion", no deposit steps);
+      - the acceptance text ("Nothing is due today: payment in full of $… is due within 48 hours of completion");
+      - the accepted page ("Due on completion").
+      The stage's own wording is as the preset has it. A quote whose material carries HST is still flagged against the
+      material-deposit rule; keep the plan with the schedule's override.
 - **The HST flips after a number was issued (Albert, 2026-10-31,** replacing "ask Albert before a second number":
   "the old invoice is considered void… continue creating a receipt", then the same day: "a fluid switch, back and
   forth. Whatever we email through, we'll include. Whatever we don't, stay in the background"). Each kind keeps one

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import type { PlanProgress } from "@/lib/calc";
-import { paymentSendAsAction, requestPaymentAction, type PaymentSendAs } from "@/app/actions/paymentRequest";
+import { paymentDocKindAction, paymentSendAsAction, requestPaymentAction, type PaymentSendAs } from "@/app/actions/paymentRequest";
 import { coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
 import type { CoPick } from "@/lib/quotes/quickChange";
-import { lastAsked, OFFICE, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { completionFollowUp, lastAsked, OFFICE, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
@@ -117,10 +117,19 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
   // Who it goes out as (Albert, 2026-11-27: "default is office, cc'd the PM. But able to select who to send it out as").
   const [asWho, setAsWho] = useState<string>(OFFICE);
   const [senders, setSenders] = useState<PaymentSendAs | null>(null);
+  // Statement projects start with the text only, email manual; invoice projects with both (Albert, 2026-11-28).
+  const [email, setEmail] = useState(false);
+  const [docKind, setDocKind] = useState<"invoice" | "receipt" | null | undefined>(undefined);
   const loadSenders = () => {
     if (!senders) paymentSendAsAction().then(setSenders).catch(() => setSenders({ office: null, people: [] }));
+    if (docKind === undefined)
+      paymentDocKindAction(versionId)
+        .then((k) => {
+          setDocKind(k);
+          if (k === "invoice") setEmail(true);
+        })
+        .catch(() => setDocKind(null));
   };
-  const [email, setEmail] = useState(true);
   const [text, setText] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -163,7 +172,11 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
             <span className="due"><span className="k">{kind === "second" ? "Due now" : "Balance"}</span>{cad(due)}</span>
           </div>
           <p className="faint">
-            {kind === "final" ? "The invoice or receipt is refreshed with today's payments and attached. " : "Asks for every payment due by the first day on site that isn't in yet. "}
+            {kind === "final"
+              ? docKind === "invoice"
+                ? "The invoice is refreshed with today's payments, linked in the text and attached to the email. "
+                : "The statement is refreshed with today's payments and linked in the email, if you tick it. The text has no link. "
+              : "Asks for every payment due by the first day on site that isn't in yet. "}
             The amount is checked again against Notion before it goes.
           </p>
           <label className="pj-req-as">
@@ -179,7 +192,7 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
           </label>
           <p className="faint">{pm ? `CC ${pm.name} (${pm.email}), the project's PM${live ? "" : ", once requests go to customers"}.` : "No PM on the Notion project to cc."}</p>
           <div className="pj-req-ch" role="group" aria-label="Send by">
-            <label><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email</label>
+            <label><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email{docKind === "receipt" ? " (manual, link only)" : ""}</label>
             <label><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> Text, from {asWho === OFFICE ? "the office's" : "their own"} number</label>
           </div>
           {asked && <p className="faint">{askedWords(asked)}.</p>}
@@ -387,6 +400,20 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
           <PlanPopover id={`plan-${id}`} plan={plan} p={p} name={name} />
         </span>
       </span>
+      {view === "won" && plan && !onCompletionPlan(plan.stages) && plan.depositOwing > 0 && !hasStarted(p, today) && (
+        <span className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 7 days before the start (not if they accepted that week), or 5 days after acceptance when there's no start date.">
+          Deposit not in · {cad(plan.depositOwing)}
+        </span>
+      )}
+      {plan && onCompletionPlan(plan.stages) && (
+        <span className="chip" title="Paid on completion: no automatic payment messages. Payment usually clears 1 to 2 months after the end.">
+          Paid on completion
+        </span>
+      )}
+      {view === "complete" && (() => {
+        const follow = completionFollowUp(p, plan);
+        return follow ? <span className={`chip ${follow <= today ? "warn" : ""}`}>{follow <= today ? "Follow up: 2 months since the end" : `Follow up from ${dayWords(follow)}`}</span> : null;
+      })()}
       {coVersionId && <ChangeOrder id={`co-${id}`} versionId={coVersionId} name={name} paid={plan?.paid ?? null} />}
       {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} requests={request.requests} live={request.live} onDone={request.onDone} />}
       {view === "complete" && (

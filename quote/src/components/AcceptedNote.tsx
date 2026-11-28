@@ -1,7 +1,7 @@
 import { acceptedWhen, type Acceptance } from "@/lib/accept/plan";
 import { termsLabel } from "@/lib/accept/terms";
 import { money } from "@/lib/format";
-import { payWords } from "@/lib/pricing/schedule";
+import { paidOnCompletion, payWords } from "@/lib/pricing/schedule";
 import { depositAmount, depositParts, depositSteps } from "@/lib/send/plan";
 
 /**
@@ -29,6 +29,8 @@ export function AcceptedNote({
   const needsEtransfer = parts.some((s) => s.pay === "etransfer" || s.pay === null);
   const how = etransfer || !needsEtransfer ? depositSteps(a.stages, { etransfer: etransfer ?? "", quoteNumber }) : [parts.map((s) => payWords(s.pay)).filter(Boolean).join("; ") || "We'll send you how to pay it."];
   const first = a.name.split(" ")[0];
+  // Paid on completion (2026-11-28): nothing is due now.
+  const noDeposit = paidOnCompletion(a.stages);
   return (
     <section className="cq-card cq-accepted" role="status" aria-labelledby="accd-h">
       <p className="cq-kicker">Accepted</p>
@@ -41,7 +43,7 @@ export function AcceptedNote({
         Thank you{first ? `, ${first}` : ""}. You accepted {a.option.name} on {acceptedWhen(a.at)}.
       </h2>
       <div className="dep">
-        <span className="k">Your deposit</span>
+        <span className="k">{noDeposit ? "Due on completion" : "Your deposit"}</span>
         <span className="v">{money(depositAmount(a.stages))}</span>
         {how.map((x) => (
           <span className="how" key={x}>
@@ -49,7 +51,7 @@ export function AcceptedNote({
           </span>
         ))}
       </div>
-      <p>Nothing is final until the deposit is in. Once it is, your materials are ordered and your date is locked in. We&apos;ll call you to set your start date.</p>
+      <p>{noDeposit ? "Nothing is due today. Payment in full is due when the work is done. We'll call you to set your start date." : "Nothing is final until the deposit is in. Once it is, your materials are ordered and your date is locked in. We'll call you to set your start date."}</p>
       <p className="links">
         <a href={pdfHref}>Your accepted quote (PDF)</a>
         {termsHref && (

@@ -49,6 +49,51 @@ export const CHANGES: Change[] = [
     ],
   },
   {
+    date: "2026-11-28",
+    kind: "new",
+    title: "Paid on completion: a payment plan with nothing up front",
+    details: [
+      "The payment schedule in the editor has a new choice, Paid on completion: one payment of the whole total within 48 hours of completion. Use it for building managers and similar customers who pay after the job.",
+      "The customer's quote, acceptance email, text and accepted page then ask for no deposit, and the app sends them no automatic payment reminders.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "new",
+    title: "Deposit reminders, and jobs paid on completion",
+    details: [
+      "If the deposit isn't in, the customer gets a reminder from the office 7 days before the start date, unless they accepted (or were reminded) within that week. A job with no start date yet gets one 5 days after accepting instead. Won shows \"Deposit not in\" until it arrives.",
+      "A contract whose payment is due on completion gets no automatic payment messages. On Complete it shows when to follow up: 2 months after the end.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Payment texts show the totals; statements go as a link, on request",
+    details: [
+      "A payment request text now reads: Total bill, Total paid so far (with the number of payments), and Total owing now with how to pay it.",
+      "On a project without HST on every line, Request payment starts with the text only, with no link. Tick Email to send the statement as a link; it's never attached. Automatic reminders on those projects go by text only.",
+      "Statements and receipts list each payment without its e-transfer reference. Invoices still show references and go by text and email with the PDF.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Statements show the payments taken off the total",
+    details: [
+      "The PDF of a statement, receipt or invoice now starts from the contract total, takes off each payment with its date and method, and ends on the balance owing.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "A receipt is a statement until it's paid in full",
+    details: [
+      "The R- document (when HST isn't on every line) is now called a Statement while there's a balance owing, and a Receipt once the project is paid in full.",
+      "It shows on the PDF, the email that sends it, the final payment request and the card on the quote page. The R- number and the link the customer already has stay the same. Invoices are unchanged.",
+    ],
+  },
+  {
     date: "2026-11-27",
     kind: "new",
     title: "+C/O: a quick change order from Won and Complete",

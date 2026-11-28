@@ -52,7 +52,7 @@ export const PAY_HOWS: readonly Exclude<PayHow, null>[] = ["etransfer", "onsite"
  * typing 0 puts it back (Albert: "each edit should adjust the rest. and clearing or 0 means reset").
  */
 export type ScheduleStage = { label: string; when: string; part: StagePart; pay: PayHow; reset?: StagePart };
-export type PresetKey = "35-35-30" | "25-25-25-25" | "50-50" | "full" | "materials" | "cash" | "custom";
+export type PresetKey = "35-35-30" | "25-25-25-25" | "50-50" | "full" | "completion" | "materials" | "cash" | "custom";
 /**
  * `round` (2026-11-26): the payments between the deposit and the final are rounded to this many dollars, the final
  * taking the difference. Every preset and every schedule read from Airtable or the editor has it (50); a schedule frozen
@@ -126,6 +126,21 @@ export const PRESETS: Record<Exclude<PresetKey, "custom">, { name: string; sched
       preset: "full",
       round: PAYMENT_ROUND,
       stages: [stage("Full payment", "On acceptance, to secure your materials and your dates", { kind: "balance" }, "etransfer")],
+    }),
+  },
+  /**
+   * Paid on completion (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-deposit-reminders-and-paid-on-completion:
+   * "it is probably just best if we SELECT the payment plan that we expect this behaviour for (which si the payment upon
+   * completion)"): one payment of the whole total within 48 hours of completion, nothing up front. For building managers
+   * whose payment clears in one to two months. A contract on it gets no automatic payment messages, and the customer's
+   * words say nothing is due until the work is done (`paidOnCompletion()`).
+   */
+  completion: {
+    name: "Paid on completion",
+    schedule: () => ({
+      preset: "completion",
+      round: PAYMENT_ROUND,
+      stages: [stage("Payment in full", WHEN.completion, { kind: "balance" })],
     }),
   },
   /**
@@ -445,6 +460,13 @@ export const shownStage = (s: { kind: string; amount: number | null }) => !((s.k
  * How many of the shown stages, from the first, make up the deposit (2026-11-26): the first and any top-ups right
  * after it. 1 = a deposit of one part; 2 or more = a deposit paid in parts the same day, shown together.
  */
+/**
+ * A plan with nothing up front (2026-11-28): its first payment is due on completion, as the "Paid on completion" preset
+ * makes it. There is then no deposit: the customer's words say nothing is due until the work is done, and the app sends
+ * no automatic payment message (src/lib/projects/request.ts).
+ */
+export const paidOnCompletion = (stages: { when: string }[]) => stages.length > 0 && /complet/i.test(stages[0].when);
+
 export function depositSplit(shown: { kind: string }[]): number {
   if (!shown.length) return 0;
   let n = 1;
@@ -475,7 +497,7 @@ export function scheduleProblems(s: PaymentSchedule): string[] {
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
-const PRESET_KEYS: readonly PresetKey[] = ["35-35-30", "25-25-25-25", "50-50", "full", "materials", "cash", "custom"];
+const PRESET_KEYS: readonly PresetKey[] = ["35-35-30", "25-25-25-25", "50-50", "full", "completion", "materials", "cash", "custom"];
 
 function readPart(raw: unknown): StagePart | null {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
