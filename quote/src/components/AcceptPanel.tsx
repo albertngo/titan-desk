@@ -8,7 +8,7 @@ import { money } from "@/lib/format";
 import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed } from "@/components/ViewedOptions";
 import { acceptStages, depositSplit, paidOnCompletion, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
-import { partKeys, partWords } from "@/lib/send/copy";
+import { hstWhere, partKeys, partWords, type HstOn } from "@/lib/send/copy";
 
 /**
  * The Accept panel on a customer's quote (Albert, 2026-10-27). The customer picks the option, ticks
@@ -27,6 +27,8 @@ export type AcceptOption = {
   name: string;
   subtotal: number;
   hst: number;
+  /** What its HST is on (2026-11-28), for the words under the HST line; absent = all of it when it has any. */
+  hstOn?: HstOn;
   /** What it is an alternative within (2026-10-30): its Part, else its scope. One per Part is taken. */
   part: string;
   addOns: { key: string; description: string; amount: number; taxed: boolean }[];
@@ -77,6 +79,14 @@ export function AcceptPanel({
   }, [chosen, addOns, ticked]);
   // The schedule follows what is chosen (Albert, 2026-11-26): one option's own, or the combined one on two or more.
   const stages = useMemo(() => acceptStages(chosen.map((x) => ({ plan: x.plan, planFacts: x.planFacts, stages: x.frozen })), combined, schedule, totals.total).stages, [chosen, combined, schedule, totals.total]);
+  // Which option the HST is on (2026-11-28); a taxed add-on ticked on an option otherwise without full HST makes it "part".
+  const hstNote = hstWhere(
+    chosen.map((x) => {
+      const on: HstOn = x.hstOn !== undefined ? x.hstOn : x.hst ? "all" : null;
+      const taxedAddOn = x.addOns.some((a) => a.taxed && ticked.includes(a.key));
+      return { no: x.no ?? x.index + 1, on: on !== "all" && taxedAddOn ? "part" : on };
+    }),
+  );
   const shown = stages.filter(shownStage);
   const n = depositSplit(shown);
   const depParts = n >= 2 ? shown.slice(0, n) : [];
@@ -156,7 +166,10 @@ export function AcceptPanel({
           <dd>{money(totals.subtotal)}</dd>
         </div>
         <div>
-          <dt>HST</dt>
+          <dt>
+            HST
+            {hstNote && <span className="sub">{hstNote}</span>}
+          </dt>
           <dd>{totals.hst ? money(totals.hst) : "Not included"}</dd>
         </div>
         <div className="tot">

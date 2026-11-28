@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "changed",
+    title: "The customer's HST line says what it is on",
+    details: [
+      "On a customer's quote, the HST line in the payment schedule's total and in the Accept panel now says which option it is charged on and whether only on its materials, for example \"On Option 1's materials only\". When every option chosen carries HST in full, it just says HST.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "new",
     title: "How long a customer spends on their quote is recorded",
     details: [
