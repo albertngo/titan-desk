@@ -25,7 +25,7 @@ export const CHANGES: Change[] = [
     kind: "new",
     title: "Deposit reminders, and jobs paid on completion",
     details: [
-      "If the deposit isn't in, the customer gets a reminder from the office 2 days after accepting, and again 7 days before the start date. The acceptance message counts as the first ask, so if they accepted within that last week only one reminder goes. Won shows \"Deposit not in\" until it arrives.",
+      "If the deposit isn't in, the customer gets a reminder from the office 7 days before the start date, unless they accepted (or were reminded) within that week. A job with no start date yet gets one 5 days after accepting instead. Won shows \"Deposit not in\" until it arrives.",
       "A contract whose payment is due on completion gets no automatic payment messages. On Complete it shows when to follow up: 2 months after the end.",
     ],
   },

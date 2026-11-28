@@ -235,15 +235,15 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const back = (days: number) => torontoDay(new Date(Date.parse(oldest) - days * 86_400_000));
   const rows = await projectRowsSince(back(30));
   // Only projects on site, or (2026-11-28) not started with a deposit reminder possibly due, are read further: their
-  // payments are read one project at a time. The deposit window: 2 to 14 days after acceptance, or a start 7 days away
-  // or less (`depositReminderFor()` decides).
+  // payments are read one project at a time. The deposit window: a start 7 days away or less, or no start date 5 to 14
+  // days after acceptance (`depositReminderFor()` decides).
   const due = linked.filter(({ page, acceptedOn }) => {
     const r = rows.get(page);
     if (!r || (r.end && r.end < today)) return false;
     if (r.start && r.start <= today) return true;
     const sinceAccepted = acceptedOn ? daysBetween(acceptedOn, today) : null;
     const toStart = r.start ? daysBetween(today, r.start) : null;
-    return (sinceAccepted !== null && sinceAccepted >= DEPOSIT_AFTER_DAYS && sinceAccepted <= DEPOSIT_RECENT_DAYS) || (toStart !== null && toStart <= DEPOSIT_BEFORE_START_DAYS);
+    return toStart !== null ? toStart <= DEPOSIT_BEFORE_START_DAYS : sinceAccepted !== null && sinceAccepted >= DEPOSIT_AFTER_DAYS && sinceAccepted <= DEPOSIT_RECENT_DAYS;
   });
   const payments = await paymentsForProjects(due.map((l) => l.page));
 

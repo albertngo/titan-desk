@@ -135,21 +135,19 @@ export function completionFollowUp(p: { end: string | null }, plan: PlanProgress
   return new Date(Date.parse(`${p.end}T12:00:00Z`) + COMPLETION_FOLLOW_UP_DAYS * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** How long after acceptance the first deposit reminder goes, and how far ahead of the start the second one. */
-export const DEPOSIT_AFTER_DAYS = 2;
+/** How long after acceptance a job with no start date gets its deposit reminder, and how far ahead of the start the other one goes. */
+export const DEPOSIT_AFTER_DAYS = 5;
 export const DEPOSIT_BEFORE_START_DAYS = 7;
-/** A two-day reminder goes only for an acceptance this recent, so switching reminders on never chases old jobs. */
+/** The no-start-date reminder goes only for an acceptance this recent, so switching reminders on never chases old jobs. */
 export const DEPOSIT_RECENT_DAYS = 14;
 
 /**
- * The automatic deposit reminder (Albert, 2026-11-28: "2 days after acceptance (a deposit reminder - auto) and 7days
- * before start if not shown. If the both fall in the same timefrane (start date is within 7days, then only one needs to
- * go out)"; and the same day: "if it is both; the acceptance message should cover it"). The acceptance message is the
- * first ask for the deposit. While the deposit isn't all in and the job hasn't started:
- * - nothing goes within 2 days of the last ask (the acceptance, or a reminder);
- * - the two-day reminder: 2 days after acceptance (only for an acceptance in the last 14 days);
- * - the week-before reminder: the start is 7 days away or less, and the last ask came before that week. An acceptance
- *   or a reminder already inside the week covers it;
+ * The automatic deposit reminder (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-deposit-reminder-option-3,
+ * "lets go with that"). The acceptance message already asks for the deposit, so there is no two-day reminder. While the
+ * deposit isn't all in and the job hasn't started:
+ * - **7 days before the start:** a reminder, unless the acceptance or an earlier reminder already landed inside that week;
+ * - **5 days after acceptance:** a reminder only for a job with no Confirmed Start Date yet (and only for an acceptance in
+ *   the last 14 days, so switching reminders on never chases old jobs);
  * - two reminders at most.
  * Never on a paid-on-completion plan, a project won outside the app, or once the project has started (the second-payment
  * reminder then asks for what is owing, the deposit included). Tests and live requests count as for `reminderFor()`.
@@ -159,12 +157,14 @@ export function depositReminderFor(p: { start: string | null }, plan: PlanProgre
   if (p.start && p.start <= today) return false;
   const sent = list.filter((r) => r.kind === "deposit" && (live ? !r.test : r.test && r.auto === true)).map((r) => r.at.slice(0, 10));
   if (sent.length >= 2) return false;
-  const lastAsk = [acceptedOn, ...sent].filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
-  if (lastAsk && daysBetween(lastAsk, today) < DEPOSIT_AFTER_DAYS) return false;
+  if (p.start) {
+    if (daysBetween(today, p.start) > DEPOSIT_BEFORE_START_DAYS) return false;
+    // Skipped when the acceptance or an earlier reminder already landed inside the week.
+    const lastAsk = [acceptedOn, ...sent].filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
+    return !lastAsk || daysBetween(lastAsk, p.start) > DEPOSIT_BEFORE_START_DAYS;
+  }
   const since = acceptedOn ? daysBetween(acceptedOn, today) : null;
-  const twoDay = sent.length === 0 && since !== null && since >= DEPOSIT_AFTER_DAYS && since <= DEPOSIT_RECENT_DAYS;
-  const week = Boolean(p.start && daysBetween(today, p.start) <= DEPOSIT_BEFORE_START_DAYS && (!lastAsk || daysBetween(lastAsk, p.start) > DEPOSIT_BEFORE_START_DAYS));
-  return twoDay || week;
+  return sent.length === 0 && since !== null && since >= DEPOSIT_AFTER_DAYS && since <= DEPOSIT_RECENT_DAYS;
 }
 
 /**

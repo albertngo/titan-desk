@@ -192,47 +192,44 @@ describe("deposits and paid on completion (Albert, 2026-11-28)", () => {
     expect(planProgress(stages, 1000, 400, 2).depositOwing).toBe(300);
   });
 
-  it("reminds 2 days after acceptance, and again 7 days before the start if it still isn't in", () => {
-    // Accepted Dec 8, starting Dec 30: the two-day one goes.
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(true);
-    // The next day nothing more, until the start is a week away.
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-11", true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-23", true)).toBe(true);
-    // Never a third.
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [sent("2026-12-10"), sent("2026-12-23")], "2026-12-28", true)).toBe(false);
+  it("7 days before the start, if the deposit still isn't in; no two-day reminder (Albert, 2026-11-28, option 3)", () => {
+    // Accepted Dec 1, starting Dec 30: nothing two or five days after (there is a start date), then the week before.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-01", [], "2026-12-03", true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-01", [], "2026-12-06", true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-01", [], "2026-12-23", true)).toBe(true);
+    // Once sent, not again that week.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-01", [sent("2026-12-23")], "2026-12-26", true)).toBe(false);
   });
 
-  it("only one when the start is already within the week at two days", () => {
-    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(true);
-    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-11", true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-08", [sent("2026-12-10")], "2026-12-13", true)).toBe(false);
-  });
-
-  it("the acceptance message covers the week-before reminder when it lands inside that week (Albert, 2026-11-28)", () => {
-    // Accepted 5 days before the start: nothing the next day, one reminder two days after.
+  it("skipped when the acceptance landed inside that week", () => {
     expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-09", [], "2026-12-11", true)).toBe(true);
-    // Accepted 8 days before: the week begins the next day, but nothing goes until two days after, and then only once.
-    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [], "2026-12-11", true)).toBe(true);
-    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [sent("2026-12-11")], "2026-12-14", true)).toBe(false);
-    // Accepted long ago and never reminded: the week before the start, once.
-    expect(depositReminderFor({ start: "2026-12-16" }, plan3(0), "2026-11-01", [], TODAY, true)).toBe(true);
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(0), "2026-12-09", [], "2026-12-12", true)).toBe(false);
+    // Accepted 8 days before: the acceptance was before the week, so the reminder goes once the week begins.
+    expect(depositReminderFor({ start: "2026-12-17" }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(true);
   });
 
-  it("not before two days, not for an old acceptance with no start near, not once it's in, started, or paid on completion", () => {
-    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-09", [], TODAY, true)).toBe(false);
+  it("5 days after acceptance, only for a job with no start date yet; then the week-before one once a start is set", () => {
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-08", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-05", [], TODAY, true)).toBe(true);
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-05", [sent("2026-12-10")], "2026-12-12", true)).toBe(false);
+    // A start set later, the five-day reminder before its week: one more the week before.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-05", [sent("2026-12-10")], "2026-12-23", true)).toBe(true);
+    // Never a third.
+    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-05", [sent("2026-12-10"), sent("2026-12-23")], "2026-12-28", true)).toBe(false);
+  });
+
+  it("not for an old acceptance with no start date, not once it's in, started, paid on completion, or unknown", () => {
     expect(depositReminderFor({ start: null }, plan3(0), "2026-11-01", [], TODAY, true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(350), "2026-12-08", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, plan3(350), "2026-12-01", [], TODAY, true)).toBe(false);
     expect(depositReminderFor({ start: "2026-12-09" }, plan3(0), "2026-12-01", [], TODAY, true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-14" }, planProgress(onCompletion, 1000, 0), "2026-12-08", [], TODAY, true)).toBe(false);
-    expect(depositReminderFor({ start: "2026-12-14" }, null, "2026-12-08", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, planProgress(onCompletion, 1000, 0), "2026-12-01", [], TODAY, true)).toBe(false);
+    expect(depositReminderFor({ start: "2026-12-14" }, null, "2026-12-01", [], TODAY, true)).toBe(false);
   });
 
   it("a test reminder counts only against tests, a live one only against live ones", () => {
     const test = { ...sent("2026-12-10"), test: true };
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [test], "2026-12-11", true)).toBe(true);
-    expect(depositReminderFor({ start: "2026-12-30" }, plan3(0), "2026-12-08", [test], "2026-12-11", false)).toBe(false);
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-05", [test], "2026-12-11", true)).toBe(true);
+    expect(depositReminderFor({ start: null }, plan3(0), "2026-12-05", [test], "2026-12-11", false)).toBe(false);
   });
 
   it("paid on completion: no second-payment or ready reminder, and a follow-up two months after the end", () => {

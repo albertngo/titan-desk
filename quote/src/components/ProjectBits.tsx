@@ -401,7 +401,7 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
         </span>
       </span>
       {view === "won" && plan && !onCompletionPlan(plan.stages) && plan.depositOwing > 0 && !hasStarted(p, today) && (
-        <span className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 2 days after acceptance and again 7 days before the start, once if those fall in the same week.">
+        <span className="chip warn" title="The deposit isn't all in the Master Payments Log. An automatic reminder goes 7 days before the start (not if they accepted that week), or 5 days after acceptance when there's no start date.">
           Deposit not in · {cad(plan.depositOwing)}
         </span>
       )}
