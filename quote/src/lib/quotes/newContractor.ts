@@ -29,8 +29,8 @@ export async function makeNewContractors(q: EditorQuote, ctx: { quoteLabel: stri
   const needs = copiesNeeded(q);
   if (needs.length === 0) return { ok: true, quote: q, made: [] };
   try {
-    for (const name of newNames(needs)) {
-      const p = await ensurePayee(name);
+    for (const { name, roles } of newNames(needs)) {
+      const p = await ensurePayee(name, roles);
       if (!p.ok) return { ok: false, message: `Nothing was saved: ${p.message}` };
     }
     const sources = new Map((await listByIds(RATE_TABLE, [...new Set(needs.map((n) => n.sourceId))])).map((r) => [r.id, r]));

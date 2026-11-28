@@ -1477,13 +1477,16 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   with the copied rates from the line item. If the row is a 'Needs Review' then the rate card shall continue to update he
   rates from whichever the source of the row is"; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`).** In the
   editor, a Rate Card line's Contractor select and the option's Crew select list the card's contractors, then **Someone
-  else** (Titan Team people with no row for the work, from `loadPayees()`), then **+ New contractor…** (a name, asked in
+  else** (Titan Team people with no row for the work, from `loadPayees()`; since the same day only Active rows whose Role
+  fits the work, `fitsWork()` / `rolesForWork()` in `src/lib/payout/team.ts`: Disposal → Bin Disposal, Delivery →
+  Delivery, other labour and a crew → Subcontractor or GC; Albert: "only ACTIVE people… consider if they're a
+  subcontractor, disposal"; vault `05_decisions/2026-11-28-someone-else-active-and-by-role`), then **+ New contractor…** (a name, asked in
   `src/components/editor/NewContractor.tsx`). A person with no row takes the line as it is (`setNewContractor()`: same
   price, cost and source row, `newContractor` set); a new crew does the same for every line there is a choice of
   (`setCrew(..., copy = true)`; shared rows stay). Nothing is made until the quote saves: `saveDraft()` and
   `saveAsNewVersion()` call `makeNewContractors()` (`src/lib/quotes/newContractor.ts`, rules pure in
   `src/lib/catalog/contractorCopy.ts`) before planning the writes: each person's Notion Titan Team row (the one by that Name,
-  else a new one: Role Subcontractor, Active; `ensurePayee()` in `src/lib/notion/team.ts`), then one Rate Card copy per
+  else a new one: the Role their lines' work fits, Active; `ensurePayee()` in `src/lib/notion/team.ts`), then one Rate Card copy per
   source row and person (`createContractorRow()`: the work, unit, rates, costs, minimum, waste, default material and
   wording copied; Contractor = the name, added as a choice by typecast; Active ticked; Import Status Needs Review; **Copied
   From** the source; a note saying where it came from), unless the card already has that work for that person, then the

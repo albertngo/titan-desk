@@ -20,9 +20,10 @@ export async function listTeam(): Promise<Payee[]> {
 
 /**
  * The Titan Team row for a contractor named on a quote: the one already there by that Name (case and spacing aside),
- * else a new row (Name, Role Subcontractor, Active). Two rows by that name are refused, so a payout can't go astray.
+ * else a new row (Name, the Role their work fits, Active). Two rows by that name are refused, so a payout can't go
+ * astray. A row already there is never changed.
  */
-export async function ensurePayee(name: string): Promise<{ ok: true; payee: Payee; made: boolean } | { ok: false; message: string }> {
+export async function ensurePayee(name: string, roles: string[] = ["Subcontractor"]): Promise<{ ok: true; payee: Payee; made: boolean } | { ok: false; message: string }> {
   if (!payoutNotionOn()) return { ok: false, message: "Notion Titan Team isn't connected on this app, so a new contractor can't be added here." };
   const same = (await listTeam()).filter((p) => nameKey(p.name) === nameKey(name));
   if (same.length === 1) return { ok: true, payee: same[0], made: false };
@@ -31,11 +32,11 @@ export async function ensurePayee(name: string): Promise<{ ok: true; payee: Paye
     parent: { type: "data_source_id", data_source_id: DS.titanTeam },
     properties: {
       [TEAM.name]: { title: [{ type: "text", text: { content: name } }] },
-      [TEAM.role]: { multi_select: [{ name: "Subcontractor" }] },
+      [TEAM.role]: { multi_select: roles.map((r) => ({ name: r })) },
       [TEAM.active]: { checkbox: true },
     },
   });
   const id = normalId(String(page.id ?? ""));
   if (!id) return { ok: false, message: "Notion made the Titan Team row but gave no id. Check Titan Team before saving again." };
-  return { ok: true, payee: { id, name, oldName: null, active: true, roles: ["Subcontractor"] }, made: true };
+  return { ok: true, payee: { id, name, oldName: null, active: true, roles }, made: true };
 }

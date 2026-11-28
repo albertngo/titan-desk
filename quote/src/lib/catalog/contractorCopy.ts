@@ -1,6 +1,6 @@
 import { RATE } from "@/lib/airtable/fields";
 import type { EditorQuote } from "@/lib/editor/model";
-import { nameKey } from "@/lib/payout/team";
+import { nameKey, rolesForWork } from "@/lib/payout/team";
 
 /**
  * A new contractor picked on a quote (Albert, 2026-11-28: "once it saves it creates the Titan Team Row and Selects in
@@ -13,7 +13,7 @@ import { nameKey } from "@/lib/payout/team";
  */
 
 /** One copy to make or find: a source Rate Card row for a person. */
-export type CopyNeed = { sourceId: string; name: string };
+export type CopyNeed = { sourceId: string; name: string; labourType: string | null };
 
 const pairKey = (sourceId: string, name: string) => `${sourceId}|${nameKey(name)}`;
 
@@ -24,13 +24,26 @@ export function copiesNeeded(q: Pick<EditorQuote, "options">): CopyNeed[] {
     for (const l of o.lines)
       if (l.sourceKind === "rate" && l.sourceId && l.newContractor?.trim()) {
         const k = pairKey(l.sourceId, l.newContractor);
-        if (!seen.has(k)) seen.set(k, { sourceId: l.sourceId, name: l.newContractor.trim() });
+        if (!seen.has(k)) seen.set(k, { sourceId: l.sourceId, name: l.newContractor.trim(), labourType: l.labourType });
       }
   return [...seen.values()];
 }
 
-/** The people the quote names who have no row yet, once each. */
-export const newNames = (needs: CopyNeed[]) => [...new Map(needs.map((n) => [nameKey(n.name), n.name])).values()];
+/**
+ * The people the quote names who have no row yet, once each, with the Titan Team roles their work fits (2026-11-28: a
+ * person added on a disposal line is Bin Disposal, on a delivery line Delivery, else Subcontractor), for a new row.
+ */
+export function newNames(needs: CopyNeed[]): { name: string; roles: string[] }[] {
+  const out = new Map<string, { name: string; roles: string[] }>();
+  for (const n of needs) {
+    const k = nameKey(n.name);
+    const role = rolesForWork(n.labourType)[0];
+    const had = out.get(k);
+    if (!had) out.set(k, { name: n.name, roles: [role] });
+    else if (!had.roles.includes(role)) had.roles.push(role);
+  }
+  return [...out.values()];
+}
 
 /** The fields copied from the source row: the work, its unit, rates, costs and material; never its links to quotes. */
 const COPIED = [RATE.laborType, RATE.spec, RATE.uom, RATE.rate, RATE.laborCost, RATE.materialCost, RATE.minCharge, RATE.defaultWaste, RATE.defaultMaterial, RATE.wording] as const;

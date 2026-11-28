@@ -47,7 +47,7 @@ export default async function EditQuotePage({ params, searchParams }: { params: 
   const sending = customer ? null : await sendCardData(quote, customer);
   // Who can take a Rate Card line or a whole option as a new contractor (2026-11-28): Notion Titan Team, staff view only.
   const payees = customer ? null : await loadPayees();
-  const people = payees?.ok ? payees.team.map((p) => ({ name: p.name, active: p.active })) : [];
+  const people = payees?.ok ? payees.team.map((p) => ({ name: p.name, active: p.active, roles: p.roles })) : [];
   const sendCard = sending?.props ? <SendQuote {...sending.props} /> : null;
   // Two measured quotes out (2026-11-07): Preliminary is no longer offered, here or on the next draft.
   const prelimLocked = preliminaryLocked(await measuredOutOf(quote));

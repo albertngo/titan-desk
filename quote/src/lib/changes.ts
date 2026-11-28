@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
+    kind: "changed",
+    title: "Someone else: active people who do that work",
+    details: [
+      "In the editor, Someone else under a line's Contractor (and the option's Crew) now lists only people ticked Active in Notion Titan Team, and only those whose role fits the line: Bin Disposal for disposal, Delivery for delivery, Subcontractor or GC for other labour.",
+      "Someone added with + New contractor gets the role of the line they were added on.",
+    ],
+  },
+  {
+    date: "2026-11-28",
     kind: "new",
     title: "New contractor, picked on the quote",
     details: [

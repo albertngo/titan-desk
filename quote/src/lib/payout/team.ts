@@ -26,6 +26,21 @@ const STAFF_ROLES: ReadonlySet<string> = new Set(["Sales", "Project Manager", "V
 /** The Rate Card's choice for a rate any contractor is paid: not a person, so never a payee. */
 export const ANY_CONTRACTOR = "All";
 
+/**
+ * Which Titan Team roles can take a Rate Card line's work (Albert, 2026-11-28: "it should consider if they're a
+ * subcontractor, disposal... etc."): Disposal work goes to Bin Disposal, Delivery work to Delivery, any other labour to
+ * Subcontractor or GC. A crew (no one labour type) is labour.
+ */
+export function rolesForWork(labourType: string | null | undefined): string[] {
+  const t = (labourType ?? "").trim().toLowerCase();
+  if (t === "disposal") return ["Bin Disposal"];
+  if (t === "delivery") return ["Delivery"];
+  return ["Subcontractor", "GC"];
+}
+
+/** Someone the editor's "Someone else" offers for this work: Active in Titan Team, with a role that fits it. */
+export const fitsWork = (p: { active: boolean; roles: string[] }, labourType: string | null | undefined) => p.active && p.roles.some((r) => rolesForWork(labourType).includes(r));
+
 export const nameKey = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The people a card can go to: active first, then the rest, each by name. Staff-only rows and blank names are left out. */

@@ -60,6 +60,7 @@ import { levelOf } from "../src/lib/pricing/service";
 import { cleanEditorQuote, optionFields } from "../src/lib/quotes/savePlan";
 import { applyCopies, copiesNeeded, copyFields, existingCopy, newNames, pairKey } from "../src/lib/catalog/contractorCopy";
 import { RATE } from "../src/lib/airtable/fields";
+import { fitsWork, rolesForWork } from "../src/lib/payout/team";
 
 // INVENTED rates and contractors only: this repo is public.
 const R = (o: Partial<RateRow>): RateRow => ({
@@ -929,12 +930,22 @@ describe("a new contractor from the quote (2026-11-28): the save copies the line
       [x.options[0].lines[0].sourceId, "New Crew"],
       [x.options[0].lines[1].sourceId, "New Crew"],
     ]);
-    expect(newNames(needs)).toEqual(["New Crew"]);
+    expect(newNames(needs)).toEqual([{ name: "New Crew", roles: ["Subcontractor"] }]);
     const rows = new Map(needs.map((n, i) => [pairKey(n.sourceId, n.name), `recCopy00000000${i}0`.slice(0, 17)]));
     const done = applyCopies(x, rows);
     expect(done.options[0].lines.every((l) => !l.newContractor)).toBe(true);
     expect(done.options[0].lines.map((l) => l.sourceId?.startsWith("recCopy") ?? false)).toEqual([true, true, false, true]);
     expect(copiesNeeded(done)).toEqual([]);
+  });
+
+  it("offers only active people whose role fits the work, and gives a new person the role of their lines", () => {
+    expect([rolesForWork("Disposal"), rolesForWork("delivery"), rolesForWork("Install"), rolesForWork(null)]).toEqual([["Bin Disposal"], ["Delivery"], ["Subcontractor", "GC"], ["Subcontractor", "GC"]]);
+    const bins = { active: true, roles: ["Bin Disposal"] };
+    expect([fitsWork(bins, "Disposal"), fitsWork(bins, "Install"), fitsWork({ ...bins, active: false }, "Disposal"), fitsWork({ active: true, roles: ["GC"] }, "Remove")]).toEqual([true, false, false, true]);
+    expect(newNames([
+      { sourceId: "recRateD000000001", name: "Bin Co", labourType: "Disposal" },
+      { sourceId: "recRateA000000001", name: "bin co", labourType: "Install" },
+    ])).toEqual([{ name: "Bin Co", roles: ["Bin Disposal", "Subcontractor"] }]);
   });
 
   it("keeps the mark through a save's cleaning, on Rate Card lines only", () => {

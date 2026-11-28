@@ -10,6 +10,7 @@ import type { AutosaveResult } from "@/lib/quotes/save";
 import { PastQuotes } from "@/components/PastQuotes";
 import { copyPastOptions, pastNote } from "@/lib/editor/past";
 import { NewContractorForm } from "./NewContractor";
+import { fitsWork } from "@/lib/payout/team";
 import { autosaveVersionAction, quickFormAction, productBoxesAction, quickOptionAction, saveAsNewVersionAction, saveVersionAction, setDraftBasisAction } from "@/app/q/[id]/edit/actions";
 import { estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "@/components/QuickWork";
 import type { QuickChoice, QuickProfile } from "@/lib/quick/plan";
@@ -231,10 +232,11 @@ export default function Editor({
   /** The stairs margin floor from Settings (2026-11-26): a stairs option under it warns on its price card. */
   stairsFloor?: number | null;
   /**
-   * Notion Titan Team (2026-11-28), active first: anyone here can take a Rate Card line or a whole option even without a
-   * row for the work; the save makes their row as a copy. Empty in Customer view or when Notion can't be read.
+   * Notion Titan Team (2026-11-28): "Someone else" offers the active people whose role fits the work (`fitsWork()`) for a
+   * Rate Card line or a whole option without a row for it; the save makes their row as a copy. Empty in Customer view or
+   * when Notion can't be read.
    */
-  people?: { name: string; active: boolean }[];
+  people?: { name: string; active: boolean; roles: string[] }[];
 }) {
   const router = useRouter();
   const key = draftKey(initial);
@@ -600,8 +602,12 @@ export default function Editor({
 
   /** A Rate Card line someone without a row for the work can take, by a copy of its row (2026-11-28). */
   const canCopy = (l: EditorLine) => l.sourceKind === "rate" && Boolean(l.sourceId) && entryFor(l, catalogue)?.kind === "rate";
-  /** Titan Team people not already among `names`, active first. */
-  const othersFor = (names: (string | null | undefined)[]) => people.filter((p) => !names.some((n) => sameCrew(n, p.name)));
+  /**
+   * Titan Team people for "Someone else" (Albert, 2026-11-28: "only ACTIVE people… consider if they're a subcontractor,
+   * disposal"): active, a role that fits the work (a crew is labour), and not already among `names`.
+   */
+  const othersFor = (names: (string | null | undefined)[], labourType: string | null = null) =>
+    people.filter((p) => fitsWork(p, labourType) && !names.some((n) => sameCrew(n, p.name)));
 
   const row = (l: EditorLine) => {
     if (!option) return null;
@@ -697,9 +703,9 @@ export default function Editor({
                 {l.contractor && !contractors.some((c) => c.name === l.contractor) && (
                   <option value={l.contractor}>{l.newContractor ? `${l.contractor} · new, made on save` : l.contractor}</option>
                 )}
-                {canCopy(l) && othersFor(contractors.map((c) => c.name).concat(l.contractor ?? [])).length > 0 && (
+                {canCopy(l) && othersFor(contractors.map((c) => c.name).concat(l.contractor ?? []), l.labourType).length > 0 && (
                   <optgroup label="Someone else (copies this rate)">
-                    {othersFor(contractors.map((c) => c.name).concat(l.contractor ?? [])).map((p) => (
+                    {othersFor(contractors.map((c) => c.name).concat(l.contractor ?? []), l.labourType).map((p) => (
                       <option key={p.name} value={`${PERSON}${p.name}`}>{p.name}</option>
                     ))}
                   </optgroup>
