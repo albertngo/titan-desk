@@ -50,7 +50,7 @@ export function methodWords(a: Acceptance): string {
  * with the HST number, the payments received and the balance owing in place of the payment schedule.
  */
 export type BillStamp = {
-  title: "INVOICE" | "RECEIPT";
+  title: "INVOICE" | "STATEMENT" | "RECEIPT";
   number: string;
   issuedOn: string;
   asOf: string;
@@ -120,7 +120,7 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
   let ry = y - (!bill && copy.basis === "Preliminary" ? 36 : 32);
   const meta = bill
     ? [
-        [bill.title === "INVOICE" ? "Invoice" : "Receipt", bill.number],
+        [bill.title.charAt(0) + bill.title.slice(1).toLowerCase(), bill.number],
         ["Date", longDate(bill.issuedOn)],
         ["Quote", copy.quoteNumber],
         ...(bill.project ? [["Project", bill.project]] : []),

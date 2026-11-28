@@ -69,7 +69,18 @@ export function billingKind(copy: Pick<CustomerCopy, "showHst" | "options">): Bi
 export const kindReason = (k: BillingKind, copy: Pick<CustomerCopy, "showHst" | "options">) =>
   k === "invoice" ? "HST is charged on every line." : copy.options.some((o) => hstOf(copy, o.totals)) ? "Some lines carry no HST." : "HST is charged on the materials only, or not at all.";
 
+/** The kind's word in its file name (Invoice-INV-…, Receipt-R-…), kept as it was so a link the customer has never breaks. */
 export const kindTitle = (k: BillingKind) => (k === "invoice" ? "Invoice" : "Receipt");
+
+export type DocTitle = "Invoice" | "Statement" | "Receipt";
+
+/**
+ * What the document is called (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-statement-until-paid-then-receipt:
+ * "call it a statement until paid in full, then receipt."). The R- document is a **Statement** while anything is owing
+ * and a **Receipt** once the balance is nothing; a balance not known (the payments couldn't be read) is a Statement, since
+ * a receipt says it was paid. The invoice is always an Invoice. The number and the file name don't change with it.
+ */
+export const docTitle = (k: BillingKind, balance: number | null): DocTitle => (k === "invoice" ? "Invoice" : balance !== null && balance <= 0 ? "Receipt" : "Statement");
 
 /** The number as Airtable's formula makes it: INV-82571, R-10245. Anything else is refused. */
 export const isBillingNumber = (k: BillingKind, n: unknown): n is string => typeof n === "string" && (k === "invoice" ? /^INV-\d{3,9}$/ : /^R-\d{3,9}$/).test(n);
