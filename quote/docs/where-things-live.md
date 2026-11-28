@@ -1527,8 +1527,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Editor, and a row called None, left out), read through `src/lib/notion/team.ts` (one query, nothing written). The same
   list is in a line's Move…, the Stairs contractor pick and **+ Card for…** at the foot; there is no typed name any more
   (the 2026-11-17 typed payout receivers are gone) and no create on the payout card. A card keeps the person's Titan Team
-  row as `memberId`, so Mark final links by id (`findPayee()`: id, else exactly one Name, else exactly one Rate Card Name,
-  which Titan Team keeps only as the old name on cards saved before, e.g. ROY, HIEN, TITAN). Cards built from the Rate Card
+  row as `memberId`, so Mark final links by id (`findPayee()`: id, else exactly one Name, else exactly one Old Card Name,
+  which Titan Team keeps only as the old name on cards saved before, e.g. HIEN, TITAN, Tony; the column was Rate Card Name
+  until 2026-11-28, when Albert asked for the Rate Card to match Notion and it was renamed and emptied of names Name
+  already covers; the app reads either column name). Cards built from the Rate Card
   or saved before are linked as the tab opens (`linkCards()`): a card never marked final takes the Titan Team Name, one
   already final keeps the name it went out with; the tab then reads as unsaved and Mark final saves first. A card whose
   name matches nobody says so and can't be marked final until someone is picked. The tab names any Rate Card contractor
@@ -1566,7 +1568,7 @@ the behaviour it describes.** New bullets go here, with a line in the index.
 - **Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).** The
   payout card's **Mark final** (it was Push to CompanyCam) keeps the picture on Quotes → Payout Cards, then
   `syncCardToProjectCosts()` (`src/lib/notion/projectCosts.ts`) writes the card to Notion **Project Costs**: one Labor line
-  per card, found by `quote-card:<quote>/<card>` in Notes, Assigned To the Titan Team person whose **Rate Card Name** is the
+  per card, found by `quote-card:<quote>/<card>` in Notes, Assigned To the Titan Team person whose **Name** (else **Old Card Name**, 2026-11-28) is the
   card's contractor (exactly one, or nothing is written), Calculated (1/3) ticked, the picture on the page. Marked final
   again, the line's Cost updates and a dated entry (old to new, new picture) is appended; refused once Paid Out Date or
   Paid Reference is set; a hand-typed line is never touched. Nothing goes to CompanyCam any more (a share link showed every

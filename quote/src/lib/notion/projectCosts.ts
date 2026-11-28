@@ -13,7 +13,7 @@ import { appendBlocks, DS, normalId, notionPayout, NotionPayoutError, payoutNoti
  * - One line per card, found by the card's mark in Notes (`quote-card:<quote>/<card>`). A line without the mark (typed
  *   by hand) is never read for writing, changed or removed.
  * - First time: a Labor line, Assigned To the card's Titan Team person (its row id since 2026-11-28; a card saved before
- *   is matched by Name, then the old Rate Card Name, exactly one, or nothing is written), Calculated (1/3) ticked, the
+ *   is matched by Name, then the Old Card Name, exactly one, or nothing is written), Calculated (1/3) ticked, the
  *   card's picture on the page.
  * - Again: the line's Cost, Assigned To and Name are updated, and a dated entry (old to new amount, the new picture) is
  *   added under the earlier ones, which are never edited.

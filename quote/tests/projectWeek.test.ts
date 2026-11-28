@@ -453,3 +453,11 @@ describe("the snapshot column's rename (2026-11-28: Last Sent to Snapshot)", () 
     expect(snapshotKey(undefined)).toBe("Project Week Snapshot");
   });
 });
+
+describe("Titan Team's Old Card Name (Rate Card Name until 2026-11-28)", () => {
+  const row = (col: string) => ({ id: "d".repeat(32), properties: { Name: { title: [{ plain_text: "Crew A" }] }, [col]: { rich_text: [{ plain_text: "CREW" }] } } });
+  it("reads the old name under either column name", () => {
+    expect(payeeOf(row("Old Card Name")).oldName).toBe("CREW");
+    expect(payeeOf(row("Rate Card Name")).oldName).toBe("CREW");
+  });
+});

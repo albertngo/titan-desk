@@ -5,7 +5,7 @@
  * The payout card's contractor is a Notion Titan Team person, picked from a list, never typed. Their Titan Team **Name**
  * is the one name: the Rate Card's Contractor choices in Airtable are spelled the same. The card keeps the person's
  * Titan Team row id (`memberId`), so Mark final links by id, not by spelling. A card saved before has a name only: it is
- * matched by Name, then by Rate Card Name, which Titan Team keeps as the old name on those cards (ROY, HIEN, TITAN…).
+ * matched by Name, then by Old Card Name (Rate Card Name until 2026-11-28), which Titan Team keeps as the old name on those cards (HIEN, TITAN, Tony).
  *
  * Pure: the rows come from src/lib/notion/team.ts.
  */
@@ -15,7 +15,7 @@ export type Payee = {
   id: string;
   /** Titan Team → Name: the one name, shown everywhere. */
   name: string;
-  /** Titan Team → Rate Card Name: the name on cards saved before 2026-11-28, matched only when Name isn't. */
+  /** Titan Team → Old Card Name (Rate Card Name before 2026-11-28): the name on cards saved before 2026-11-28, matched only when Name isn't. */
   oldName: string | null;
   active: boolean;
   roles: string[];
@@ -53,7 +53,7 @@ export type PayeeMatch = { ok: true; payee: Payee } | { ok: false; reason: "none
 
 /**
  * Who a card is for: its Titan Team id when it has one (a row since removed is `gone`), else exactly one Titan Team Name
- * equal to its name (case and spacing aside), else exactly one Rate Card Name (the old name).
+ * equal to its name (case and spacing aside), else exactly one Old Card Name (the old name).
  */
 export function findPayee(team: Payee[], card: { memberId?: string | null; contractor: string }): PayeeMatch {
   if (card.memberId) {
