@@ -198,6 +198,20 @@ describe("invoice or receipt", () => {
     expect(paid).not.toContain("STATEMENT");
   });
 
+  it("e-transfer references show on an invoice only (2026-11-28)", () => {
+    const pdf = (p: Partial<BillingSnapshot>) => new TextDecoder("latin1").decode(billingPdf(snap(p)));
+    const inv = pdf({});
+    expect(inv).toContain("REF1");
+    expect(inv).toContain("Reference");
+    const stmt = pdf({ kind: "receipt", number: "R-10245", hstNumber: null });
+    expect(stmt).not.toContain("REF1");
+    expect(stmt).not.toContain("Reference");
+    // The statement still lists each payment, taken off the contract total.
+    expect(stmt).toContain("Contract total");
+    expect(stmt).toContain("e-Transfer");
+    expect(stmt).toContain("- $100.00");
+  });
+
   it("a statement until paid in full, then a receipt; the invoice is always an invoice, and the file name never changes", () => {
     expect(docTitle("receipt", 250)).toBe("Statement");
     expect(docTitle("receipt", 0)).toBe("Receipt");
@@ -226,6 +240,10 @@ describe("invoice or receipt", () => {
     if (st.type !== "Email") return;
     expect(st.subject).toBe("Your statement R-10245 from Titan Flooring (Q-9001)");
     expect(st.html).toContain("Download your statement");
+    // A statement or receipt goes as a link only (2026-11-28).
+    const link = billingEmailMessage(s.copy, { title: "Receipt", number: "R-10245", ...t }, { contactId: "c1", firstName: "Pat", pdfUrl: "https://q.example/c/x/Receipt-R-10245.pdf" }, null, { attach: false });
+    expect(link.type === "Email" && link.attachments).toBeFalsy();
+    expect(link.type === "Email" && link.html).toContain("Download it with the button below");
   });
   /* 2026-10-31 (Albert): the HST flips after a number was issued; an overpayment may read as Paid in full. */
 

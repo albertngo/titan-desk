@@ -90,7 +90,8 @@ export function BillingCard({ versionId, s, sendAs = null }: { versionId: string
         {msg && <p className={`sq-msg ${msg.bad ? "bad" : "ok"}`} role="status">{msg.text}</p>}
         {asking ? (
           <div className="bill-ask">
-            <p>Email the {word} to <b>{s.email}</b>, the PDF attached?</p>
+            <p>Email the {word} to <b>{s.email}</b>, {s.kind === "invoice" ? "the PDF attached" : "as a link (the PDF isn't attached)"}?</p>
+            {s.kind === "receipt" && <p className="faint">A statement or receipt goes only when the customer asks for it.</p>}
             {sendAs && <SendAsPicker list={sendAs} value={asEmail} onChange={setAsEmail} disabled={busy} />}
             <div className="sq-again-acts">
               <button type="button" className="btn primary small" disabled={busy} onClick={() => go(true)}>{busy ? "Sending…" : "Email it"}</button>

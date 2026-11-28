@@ -57,6 +57,8 @@ export type BillStamp = {
   project: string | null;
   hstNumber: string | null;
   payments: Payment[];
+  /** The contract total the payments are taken off (2026-11-28). */
+  total: number;
   paid: number;
   balance: number;
   credit: number;
@@ -452,29 +454,43 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
     y -= 12;
   }
 
-  /** The payments received, as read from the payments log on the day it was exported, and what is left to pay. */
+  /**
+   * The payments received, as read from the payments log on the day it was exported, and what is left to pay. Since
+   * 2026-11-28 (Albert: "show the payments and their methods and amounts being subtracted from the total to show the
+   * balance amounts") it reads as a sum: the contract total, each payment taken off it, then the balance.
+   */
   function payments(b: BillStamp) {
     if (b.itemised === false) return paidInFull(b);
-    room(60 + b.payments.length * 14);
+    // E-transfer references on an invoice only (Albert, 2026-11-28: "Only show the e-transfer references when it is an
+    // Invoiced all HST bill").
+    const refs = b.title === "INVOICE";
+    room(84 + b.payments.length * 21);
     y -= 6;
     doc.text(M, y, `PAYMENTS RECEIVED, AS OF ${longDate(b.asOf).toUpperCase()}`, { font: "B", size: 7.5, color: FAINT });
     y -= 16;
     doc.rect(M, y - 6, RIGHT - M, 18, HEAD);
     doc.text(M + 6, y, "Date", { font: "B", size: 8, color: DIM });
     doc.text(M + 130, y, "Method", { font: "B", size: 8, color: DIM });
-    doc.text(M + 250, y, "Reference", { font: "B", size: 8, color: DIM });
+    if (refs) doc.text(M + 250, y, "Reference", { font: "B", size: 8, color: DIM });
     doc.text(COL.amount - 4, y, "Amount", { font: "B", size: 8, color: DIM, align: "right" });
     y -= 20;
+    doc.text(M + 6, y, "Contract total", { font: "B", size: 9, color: INK });
+    doc.text(COL.amount - 4, y, money(b.total), { font: "B", size: 9, color: INK, align: "right" });
+    y -= 9;
+    doc.line(M, y, RIGHT, y, RULE, 0.5);
+    y -= 12;
     if (b.payments.length === 0) {
       doc.text(M + 6, y, "No payments received yet.", { size: 9, color: DIM });
-      y -= 16;
+      y -= 9;
+      doc.line(M, y, RIGHT, y, RULE, 0.5);
+      y -= 12;
     }
     for (const p of b.payments) {
       if (room(16)) y -= 4;
       doc.text(M + 6, y, p.date ? longDate(p.date) : "", { size: 9, color: INK });
       doc.text(M + 130, y, p.method ?? "", { size: 9, color: INK });
-      doc.text(M + 250, y, wrap(p.reference ?? "", "R", 9, 170)[0] ?? "", { size: 9, color: DIM });
-      doc.text(COL.amount - 4, y, money(p.amount), { size: 9, color: INK, align: "right" });
+      if (refs) doc.text(M + 250, y, wrap(p.reference ?? "", "R", 9, 170)[0] ?? "", { size: 9, color: DIM });
+      doc.text(COL.amount - 4, y, `- ${money(p.amount)}`, { size: 9, color: INK, align: "right" });
       y -= 9;
       doc.line(M, y, RIGHT, y, RULE, 0.5);
       y -= 12;
@@ -483,7 +499,7 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
     const x0 = 340;
     y -= 4;
     doc.text(x0, y, "Total paid", { size: 9, color: DIM });
-    doc.text(COL.amount - 4, y, money(b.paid), { size: 9, color: INK, align: "right" });
+    doc.text(COL.amount - 4, y, money(b.paid), { size: 9, color: DIM, align: "right" });
     y -= 22;
     doc.rect(x0 - 8, y - 7, RIGHT - x0 + 8, 22, b.credit > 0 || b.balance > 0 ? BLUE : GREEN);
     doc.text(x0, y, b.credit > 0 ? "Credit" : b.balance > 0 ? "Balance owing" : "Paid in full", { font: "B", size: 11, color: [1, 1, 1] });

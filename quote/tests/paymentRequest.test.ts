@@ -62,12 +62,19 @@ describe("the email and the text", () => {
   const copy = { quoteNumber: "Q-1000", company: { name: "Example Floors", email: "office@example.com", address: null, phone: null, website: null } } as unknown as CustomerCopy;
   const ask = (over: Partial<PaymentAsk> = {}): PaymentAsk => ({ kind: "second", due: 350, total: 1000, paid: 350, pay: "etransfer", doc: null, testFor: null, ...over });
   const to = { contactId: "c1", firstName: "Jane" };
-  it("the second-payment text says the amount and how to pay it, in plain characters", () => {
-    const m = paymentRequestSmsMessage(copy, ask(), to, { etransfer: "pay@example.com" }, { email: "sam@example.com", firstName: "Sam" });
+  it("the second-payment text gives the bill, what's paid and what's owing now, with how to pay, in plain characters (2026-11-28)", () => {
+    const m = paymentRequestSmsMessage(copy, ask({ count: 1 }), to, { etransfer: "pay@example.com" }, { email: "sam@example.com", firstName: "Sam" });
     expect(m.type).toBe("SMS");
     const text = m.type === "SMS" ? m.message : "";
-    expect(text).toContain("second payment of $350.00 is due now");
-    expect(text).toContain("e-transfer to pay@example.com");
+    expect(text.split("\n").slice(2)).toEqual([
+      "Total bill: $1,000.00",
+      "Total paid so far: $350.00 (1 payment)",
+      "Total owing now: $350.00 (e-transfer to pay@example.com, with Q-1000 in the message)",
+    ]);
+    expect(text).toContain("your second payment is due now");
+    const two = paymentRequestSmsMessage(copy, ask({ count: 2, pay: "onsite" }), to, { etransfer: "pay@example.com" });
+    expect(two.type === "SMS" && two.message).toContain("(2 payments)");
+    expect(two.type === "SMS" && two.message).toContain("(hand it to your project manager on site)");
     expect(text).toMatch(/^Hi Jane, it's Sam from Example Floors\./);
     expect(text).not.toMatch(/[^\x20-\x7e\n]/);
   });
@@ -156,8 +163,9 @@ describe("the automatic reminder (Albert, 2026-11-27, step 2b)", () => {
     const ask: PaymentAsk = { kind: "ready", due: 500, total: 1000, paid: 500, pay: "etransfer", doc: null, endsOn: "2026-11-28", testFor: null };
     const s = paymentRequestSmsMessage(copy, ask, { contactId: "c1", firstName: "Jane" }, { etransfer: "pay@example.com" });
     const text = s.type === "SMS" ? s.message : "";
-    expect(text).toContain("final payment of $500.00 will be due when we finish");
+    expect(text).toContain("final payment will be due when we finish, which we expect on");
     expect(text).toContain("Nothing is due today");
+    expect(text).toContain("Owing when we finish: $500.00");
     const e = paymentRequestEmailMessage(copy, ask, { contactId: "c1", firstName: "Jane" }, { etransfer: "pay@example.com" });
     expect(e.type === "Email" && e.subject).toBe("Your final payment for Q-1000, Example Floors: due when we finish");
     expect(e.type === "Email" && e.html).toContain("Due when we finish");

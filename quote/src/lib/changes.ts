@@ -23,6 +23,24 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-28",
     kind: "changed",
+    title: "Payment texts show the totals; statements go as a link, on request",
+    details: [
+      "A payment request text now reads: Total bill, Total paid so far (with the number of payments), and Total owing now with how to pay it.",
+      "On a project without HST on every line, Request payment starts with the text only, with no link. Tick Email to send the statement as a link; it's never attached. Automatic reminders on those projects go by text only.",
+      "Statements and receipts list each payment without its e-transfer reference. Invoices still show references and go by text and email with the PDF.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
+    title: "Statements show the payments taken off the total",
+    details: [
+      "The PDF of a statement, receipt or invoice now starts from the contract total, takes off each payment with its date and method, and ends on the balance owing.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    kind: "changed",
     title: "A receipt is a statement until it's paid in full",
     details: [
       "The R- document (when HST isn't on every line) is now called a Statement while there's a balance owing, and a Receipt once the project is paid in full.",

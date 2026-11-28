@@ -298,7 +298,7 @@ export async function emailBilling(versionId: string, choice: BillingChoice): Pr
   let last: unknown = attempts.length ? null : new Error(noSenderWords(from.email));
   for (const emailFrom of attempts) {
     try {
-      await sendMessage(billingEmailMessage(r.snap.copy, doc, to, from, { emailFrom }));
+      await sendMessage(billingEmailMessage(r.snap.copy, doc, to, from, { emailFrom, attach: r.snap.kind === "invoice" }));
       last = null;
       break;
     } catch (e) {

@@ -1390,6 +1390,25 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   eyebrow, button), the final payment request that attaches it and the quote page's card. The R- number and the file
   name (`Receipt-R-….pdf`, `kindTitle()`) don't change, so a link the customer already has keeps working. The invoice
   (INV-) is always an Invoice.
+- **How the documents go out, and the payment text (Albert, 2026-11-28; vault
+  `05_decisions/2026-11-28-quote-billing-documents-how-they-go-out` and
+  `05_decisions/2026-11-28-quote-payment-text-totals-and-references`).**
+  - **Statement and receipt (R-) projects.**
+    - A payment request goes as a text first, with no link. Request payment opens with Text ticked and Email unticked,
+      and the automatic reminder sends a text only.
+    - An email is manual and carries the document as a link only, never attached (`attach: false` on
+      `paymentRequestEmailMessage()` / `billingEmailMessage()`). A final request exports the statement only when the
+      email is ticked.
+    - The quote page's card emails a statement or receipt as a link, "only when the customer asks".
+  - **Invoice (INV-) projects:** text and email, the invoice linked in both and attached to the email, as before.
+  - **Which kind a project is:** `billingKind()` on the contract's copy (`requestDocKind()` for the card's defaults).
+  - **The text** (second, final and the final-when-we-finish reminder; `paymentRequestSmsMessage()`) is the greeting
+    and one line on where the project is, then:
+    - "Total bill";
+    - "Total paid so far" with the number of payments;
+    - "Total owing now" with how to pay it (`payShort()`), or "Owing when we finish" on the reminder.
+  - **The PDF** reads as a sum: the contract total, each payment taken off with its date and method, total paid, then
+    the balance. E-transfer references show on an invoice only.
 - **The HST flips after a number was issued (Albert, 2026-10-31,** replacing "ask Albert before a second number":
   "the old invoice is considered void… continue creating a receipt", then the same day: "a fluid switch, back and
   forth. Whatever we email through, we'll include. Whatever we don't, stay in the background"). Each kind keeps one

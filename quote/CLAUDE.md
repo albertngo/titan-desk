@@ -7,7 +7,7 @@ CLAUDE.md; where they differ, this file governs `quote/` and nothing outside it.
 
 ## Where things live — index
 
-The full text (99 bullets: data model, GHL, Notion, Make scenarios, pricing, sending, customer
+The full text (100 bullets: data model, GHL, Notion, Make scenarios, pricing, sending, customer
 page, booking and more, each with its date and Albert's decision) is in
 **`quote/docs/where-things-live.md`**, moved there verbatim on 2026-11-08. Search it
 (`grep -n "<topic>" quote/docs/where-things-live.md`) and read the bullet before you change the
@@ -94,6 +94,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - After the first acceptance, everything is for the record (Albert, 2026-10-31; vault `05_decisions/2026-10-31-quote-changes-for-record`).
 - Invoices and receipts (Albert, 2026-10-30).
 - Statement until paid in full, then Receipt (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-statement-until-paid-then-receipt`): the R- document's title follows its balance; number and file name unchanged.
+- How the documents go out, and the payment text (Albert, 2026-11-28): statement projects text first, no link, email manual and link only; invoices text and email with the link; the text shows Total bill / paid so far / owing now; references on invoices only.
 - The HST flips after a number was issued (Albert, 2026-10-31,
 - An overpayment can read as Paid in full (Albert, 2026-10-31: "in case it backfires on us, I would rather it be paid in full").
 - Photos (Albert, 2026-10-30: "display all those photos with their proper timestamps and descriptions, mirroring company cam itself").
