@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "On a phone, Combined lives in the money sheet",
+    details: [
+      "On a phone the strip under the options always shows the option you're on. Tap it for two tabs: This option, and Combined, where you tick the options to add up and see their total, margin and profit at the top. The list of options just switches options again.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "new",
     title: "Tick options to add them up in Financials",
     details: [

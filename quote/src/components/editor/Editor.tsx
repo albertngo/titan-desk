@@ -78,7 +78,7 @@ import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
 import { MoneyStrip } from "../MoneyStrip";
-import { BlendFinancials, BlendMoneyStrip, BlendTick, type BlendFigures } from "../Blend";
+import { BlendFinancials, BlendSheet, BlendTick, type BlendFigures } from "../Blend";
 import { Ph } from "../Ph";
 import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
@@ -1208,7 +1208,7 @@ export default function Editor({
                 };
               });
               const current = option ? (heads.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
-              return <OptionPicker items={items} currentId={inJob ? null : current} onPick={pickOption} blendKey={blendKey} />;
+              return <OptionPicker items={items} currentId={inJob ? null : current} onPick={pickOption} />;
             })()}
             {scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.map((g, i, all) => (
               // Each scope is its own row, its label in a fixed column so wrapped tabs still line up (2026-11-01);
@@ -1307,15 +1307,16 @@ export default function Editor({
               financials… lets adopt that"): the quote view's strip; the full Financials open from it. */}
           {option && t && (
             <Ph tab="options" only>
-              {blendKey ? (
-                <BlendMoneyStrip blendKey={blendKey} options={blendFigures} customer={customer} single={{ name: option.name || "Untitled", total: money(t.total), margin: t.marginPct === null ? null : pct(t.marginPct, 1), profit: money(t.profit) }}>
+              {/* The strip is always the option on screen; its sheet's Combined tab adds options up (2026-11-29). */}
+              <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
+                {blendKey ? (
+                  <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer}>
+                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                  </BlendSheet>
+                ) : (
                   <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
-                </BlendMoneyStrip>
-              ) : (
-                <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
-                </MoneyStrip>
-              )}
+                )}
+              </MoneyStrip>
             </Ph>
           )}
 

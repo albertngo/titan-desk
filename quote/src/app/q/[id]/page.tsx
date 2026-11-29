@@ -57,7 +57,8 @@ import { QuoteTabs } from "@/components/QuoteTabs";
 import { SEND_ORDER, startTab, tabsFor } from "@/lib/phone/tabs";
 import { Ph } from "@/components/Ph";
 import { OptionPicker } from "@/components/OptionPicker";
-import { BlendFinancials, BlendMoneyStrip, BlendTick } from "@/components/Blend";
+import { BlendFinancials, BlendSheet, BlendTick } from "@/components/Blend";
+import { MoneyStrip } from "@/components/MoneyStrip";
 
 
 export const dynamic = "force-dynamic";
@@ -512,7 +513,7 @@ export default async function QuotePage({
               // quote's other tabs (Rooms, Site sheet, Photos, Analysis) in their own column on the right.
               <nav className="ed-tabs" aria-label="Options" data-ph="options">
                 <div className="ed-opts">
-                  <OptionPicker items={picker} currentId={pickedId} blendKey={blendKey} />
+                  <OptionPicker items={picker} currentId={pickedId} />
                   {tabGroups.groups.map((g) => (
                     <div className="tab-grp" key={g.scope}>
                       {tabGroups.split && <span className="tab-scope">{g.scope}</span>}
@@ -583,12 +584,13 @@ export default async function QuotePage({
             {/* The option's money on a phone (2026-11-29): pinned under the switch, the full Financials one tap away. */}
             {option && totals && !jobView && (
               <Ph tab="options" only>
-                <BlendMoneyStrip
-                  blendKey={blendKey ?? quote.id}
-                  options={blendKey ? blendFigures : []}
-                  customer={customer}
-                  single={{ name: option.name || "Untitled", total: money(totals.total), margin: customer ? null : pct(totals.marginPct, 1) || null, profit: customer ? null : money(totals.profit) }}
+                <MoneyStrip
+                  name={option.name || "Untitled"}
+                  total={money(totals.total)}
+                  margin={customer ? null : pct(totals.marginPct, 1) || null}
+                  profit={customer ? null : money(totals.profit)}
                 >
+                  <BlendSheet blendKey={blendKey ?? quote.id} options={blendKey ? blendFigures : []} customer={customer}>
                   <Financials
                     schedule={optionSchedule(quote, option)}
                     lines={scheduleLines(option)}
@@ -598,7 +600,8 @@ export default async function QuotePage({
                     agrees={parityDiffs(totals, option.airtable).length === 0}
                     customer={customer}
                   />
-                </BlendMoneyStrip>
+                  </BlendSheet>
+                </MoneyStrip>
               </Ph>
             )}
 
