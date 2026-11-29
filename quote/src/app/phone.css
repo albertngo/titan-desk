@@ -126,7 +126,10 @@
 
 .ph-sum, .ph-head, .ph-foot, .ph-add, .ph-sheet-h, .ph-fold, .ph-shade { display: none; }
 /* Said again where a desktop rule would outrank the line above (the option tabs, the line table, the header's buttons). */
-.ed-tabs .ph-add, .ed-tabs-add > .ph-sheet-h, table.items td:is(.ph-sum, .ph-head, .ph-foot) { display: none; }
+.ed-tabs .ph-add, .ed-tabs-add > .ph-sheet-h, table.items td:is(.ph-sum, .ph-head, .ph-foot, .ph-grp, .ph-mrow, .ph-tail) { display: none; }
+/* The editor's line sheet pieces that only a phone shows (2026-11-29, settings list); a computer lays the row out as before. */
+.ph-grp, .ph-mrow, .ph-tail, .ph-lbl, .phs-x { display: none; }
+.ph-pair { display: contents; }
 
 @media (max-width: 640px) {
   /* ---------- Header: no longer sticky (the phone bar is); its buttons become the bar at the bottom. ---------- */
@@ -438,4 +441,118 @@
   .page.is-editor .pc-acc .pc-boxes > label:first-child { grid-column: 1 / -1; }
   .page.is-editor .pc-acc .pc-boxes label { font-size: var(--p-fs-s); }
   .page.is-editor .pc-acc .pc-boxes > label:first-child .cell-in { font-size: var(--p-fs-l); }
+}
+
+/* ==========================================================================================================
+   A line opened in the editor on a phone reads as a settings list (Albert, 2026-11-29: "Wordings placement and size
+   of fill bar need work"; he chose option A, "but switch the price and cost order"; vault
+   `05_decisions/2026-11-29-quote-phone-line-sheet-settings-list`). Grouped white rows on the sheet's grey, the label on
+   the left and a small grey box on the right; price above cost. Editor only: the quote page's read-only sheet keeps the
+   rules above. The phone-only cells (ph-grp, ph-mrow, ph-tail) are hidden on a computer.
+   ========================================================================================================== */
+@media (max-width: 640px) {
+  .page.is-editor table.items tr.ph-open { grid-template-columns: minmax(0, 1fr); gap: 1px 0; padding: 0 var(--p-4); background: var(--bg); }
+  .page.is-editor table.items tr.ph-open > td.ph-head, .page.is-editor table.items tr.ph-open > td.ph-foot { background: var(--card); }
+  .page.is-editor table.items tr.ph-open td.item > :first-child, .page.is-editor table.items tr.ph-open .subins > .rowbtns, .page.is-editor table.items tr.ph-open > td.phs-none, .page.is-editor table.items tr.ph-open .phs-no { display: none; }
+  .page.is-editor table.items tr.ph-open .phs-x { display: inline; }
+
+  /* The head: the section above the name; a typed line's name is edited here. */
+  .page.is-editor table.items tr.ph-open > td.ph-head { min-height: 64px; padding-top: 16px; padding-bottom: 8px; }
+  .ph-head-t { display: grid; min-width: 0; flex: 1; }
+  .ph-head-t small { font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+  .ph-head-t b { font-size: var(--p-fs-l); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ph-name .ph-name-in { flex: 1; min-width: 0; min-height: 34px; padding: 0 4px; margin-left: -4px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: var(--p-fs-l); font-weight: 650; color: var(--fg); }
+  .ph-name .ph-name-in:focus { background: var(--head); outline: none; }
+  .ph-name > span { color: var(--fg-faint); font-size: 14px; }
+
+  /* Group titles, then the rows in one order: Work, Amount, Price (price before cost), For the customer. */
+  .page.is-editor table.items tr.ph-open > td.ph-grp { display: block; padding: 16px 4px 6px; font-size: 12.5px; font-weight: 650; color: var(--fg-dim); background: none; }
+  .page.is-editor table.items tr.ph-open > td.g-work { order: 1; }
+  .page.is-editor table.items tr.ph-open td.item > label.mat-m { order: 2; }
+  .page.is-editor table.items tr.ph-open td.item > label.mat-g { order: 3; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] { order: 4; }
+  .page.is-editor table.items tr.ph-open > td.g-amt { order: 5; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Quantity"] { order: 6; }
+  .page.is-editor table.items tr.ph-open > td.g-price { order: 7; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Unit price"] { order: 8; grid-column: 1 / -1; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Unit cost"] { order: 9; grid-column: 1 / -1; }
+  .page.is-editor table.items tr.ph-open > td.ph-mrow { order: 10; }
+  .page.is-editor table.items tr.ph-open > td.g-cust { order: 11; }
+  .page.is-editor table.items tr.ph-open .subins > .ph-pair { order: 12; }
+  .page.is-editor table.items tr.ph-open > td.amt { order: 13; }
+  .page.is-editor table.items tr.ph-open td.item > :is(.flags, .sand-note, .sand-flag) { order: 14; }
+  .page.is-editor table.items tr.ph-open > td.ph-tail { order: 18; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot { order: 20; }
+
+  /* A row: white, the label on the left at full strength, its value on the right. */
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Contractor"], [data-label="Quantity"], [data-label="Unit price"], [data-label="Unit cost"], .ph-mrow),
+  .page.is-editor table.items tr.ph-open td.item > label.mat, .page.is-editor table.items tr.ph-open .subins > .ph-pair, .page.is-editor table.items tr.ph-open td.amt > .inc {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--p-3);
+    min-height: 50px; margin: 0; padding: 5px 12px; background: var(--card); color: var(--fg); font-size: var(--p-fs); font-weight: 400;
+  }
+  .page.is-editor table.items tr.ph-open > td[data-label]::before { margin: 0; font-size: var(--p-fs); font-weight: 400; color: var(--fg); }
+  .page.is-editor table.items tr.ph-open > td[data-ph-label]::before { content: attr(data-ph-label); }
+
+  /* The value boxes: small, grey, no border; numbers to the right. */
+  .page.is-editor table.items tr.ph-open .cell-in:not(.ph-name-in) {
+    width: 112px; height: 40px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--head);
+    color: var(--fg); font-size: var(--p-fs-in); font-weight: 600;
+  }
+  .page.is-editor table.items tr.ph-open .cell-in.num { text-align: right; }
+  .page.is-editor table.items tr.ph-open .cell-in:not(.ph-name-in):focus { outline: 2px solid var(--accent); outline-offset: 0; background: var(--card); }
+  .page.is-editor table.items tr.ph-open select.cell-in { font-weight: 500; }
+
+  /* Method, glue and contractor: a wider box for the choice. */
+  .page.is-editor table.items tr.ph-open td.item > label.mat { grid-template-columns: minmax(0, 1fr) minmax(0, 62%); }
+  .page.is-editor table.items tr.ph-open td.item > label.mat select.cell-in, .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] select.cell-in { width: 100%; max-width: none; text-align: left; }
+  .page.is-editor table.items tr.ph-open td.item > label.mat .sand-flag { grid-column: 1 / -1; margin: 6px 0 2px; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] { grid-template-columns: minmax(0, 1fr) minmax(0, 62%); }
+  .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] > .muted { text-align: right; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] > .crew-mark { grid-column: 1 / -1; margin: 0 0 4px; font-size: 12.5px; }
+
+  /* Quantity and its unit; Waste and "%" as a row of their own; what is ordered under them, small. */
+  .page.is-editor table.items tr.ph-open .qty { width: auto; gap: 6px; justify-content: flex-end; }
+  .page.is-editor table.items tr.ph-open .qty .cell-in.num { width: 112px; }
+  .page.is-editor table.items tr.ph-open .qty select.cell-in.uom { width: 76px; text-align: left; }
+  .page.is-editor table.items tr.ph-open .qty .uomtxt { min-width: 0; font-size: var(--p-fs-s); color: var(--fg-dim); }
+  .page.is-editor table.items tr.ph-open .wastein {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 112px 22px; align-items: center; column-gap: 6px;
+    margin: 5px -12px 0; padding: 5px 12px 0; border-top: 1px solid var(--line); font-size: var(--p-fs);
+  }
+  .page.is-editor table.items tr.ph-open .wastein .wst-l { color: var(--fg); }
+  .page.is-editor table.items tr.ph-open .wastein .cell-in { width: 112px; font-size: var(--p-fs-in); padding: 0 10px; }
+  .page.is-editor table.items tr.ph-open .wastein > :last-child { font-size: var(--p-fs-s); color: var(--fg-dim); }
+  .page.is-editor table.items tr.ph-open .wastemath { grid-column: 1 / -1; padding: 4px 0 6px; font-size: 13px; color: var(--fg-dim); text-align: left; }
+  .page.is-editor table.items tr.ph-open .wastemath .boxmath { margin-top: 2px; }
+  .page.is-editor table.items tr.ph-open .wastemath .linkbtn { font-size: 13px; font-weight: 600; color: var(--accent); min-height: 32px; }
+
+  /* Price and Cost: the box on the right; "card $x" under the label. Margin last, as a chip. */
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Unit price"], [data-label="Unit cost"]) > .cell-in { grid-column: 2; grid-row: 1; }
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Unit price"], [data-label="Unit cost"]):has(> .sub) > .cell-in { grid-row: 1 / span 2; }
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Unit price"], [data-label="Unit cost"]) > .sub { grid-column: 1; grid-row: 2; margin: 0; font-size: 12.5px; color: var(--fg-faint); }
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Unit price"], [data-label="Unit cost"]) > .matsum { grid-column: 1 / -1; margin: 6px 0 4px; }
+  .page.is-editor table.items tr.ph-open > td.ph-mrow .chip { font-size: 13px; font-weight: 650; padding: 4px 10px; }
+
+  /* For the customer: Area and Note, then the two switches. */
+  .page.is-editor table.items tr.ph-open .subins > .ph-pair .ph-lbl { display: block; }
+  .page.is-editor table.items tr.ph-open .subins > .ph-pair .cell-in { width: min(220px, 52vw); font-weight: 400; }
+  .page.is-editor table.items tr.ph-open .subins > .ph-pair .cell-in::placeholder { color: transparent; }
+  .page.is-editor table.items tr.ph-open > td.amt { display: grid; gap: 1px; padding: 0; border: 0; background: none; font-size: 0; line-height: 0; }
+  .page.is-editor table.items tr.ph-open td.amt > .inc { min-height: 50px; margin: 0; line-height: 1.3; cursor: pointer; }
+  .page.is-editor table.items tr.ph-open td.amt > .inc > input {
+    order: 2; -webkit-appearance: none; appearance: none; width: 46px; height: 28px; margin: 0; border-radius: 14px; cursor: pointer;
+    background: radial-gradient(circle at 14px 50%, #fff 10px, transparent 11px), var(--line-strong); transition: background .15s;
+  }
+  .page.is-editor table.items tr.ph-open td.amt > .inc > input:checked { background: radial-gradient(circle at calc(100% - 14px) 50%, #fff 10px, transparent 11px), var(--good); }
+  .page.is-editor table.items tr.ph-open td.amt > .inc > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Notes and flags in words; the links; the foot: total and profit, Done beside them. */
+  .page.is-editor table.items tr.ph-open td.item > :is(.flags, .sand-note, .sand-flag) { margin: 8px 4px 0; }
+  .page.is-editor table.items tr.ph-open .flags .flag { font-size: 12.5px; padding: 3px 8px; }
+  .page.is-editor table.items tr.ph-open > td.ph-tail { display: block; padding: 16px 0 10px; background: none; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot { grid-template-columns: minmax(0, 1fr) auto; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .btn { grid-column: auto; min-height: 42px; padding: 0 28px; border-radius: 999px; }
+  .page.is-editor table.items tr.ph-open > td.phs-none[data-label] { display: none; }
+  .ph-foot-p { font-size: 12.5px; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }
 }

@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "A line opened on a phone reads like a settings list",
+    details: [
+      "In the editor on a phone, a line opens as grouped rows: Work, Amount, Price and For the customer. Each label sits on the left with a small box on the right. Price comes before cost, and the margin shows under them.",
+      "The name shows once, at the top, where a typed line's name is edited. \"Counts in the total\" and \"Charge HST\" are switches, flags are spelled out, and Done sits beside the line total.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Discounts on a phone: more room",
     details: [
       "In the editor on a phone, each discount shows its name across the screen, then the amount with a small Remove beside it. \"+ Add a discount\" opens the boxes to add one, and folds them away again once it's added.",

@@ -95,7 +95,7 @@ import { syncStairWording } from "@/lib/quick/stairs";
 import { EditorSend } from "@/components/editor/EditorSend";
 import { optionSchedule } from "@/lib/send/copy";
 import { levelApplies, levelOf, PREMIUM_MARKUP, SERVICE_LEVELS } from "@/lib/pricing/service";
-import { CONTRACTOR_DISCOUNT, DISCOUNTS_SECTION, priceSummary } from "@/lib/pricing/discounts";
+import { CONTRACTOR_DISCOUNT, DISCOUNTS_SECTION, MIN_MARGIN_PCT, priceSummary } from "@/lib/pricing/discounts";
 import { PriceCard } from "./PriceCard";
 import { HistoryPanel } from "@/components/QuoteHistory";
 
@@ -672,6 +672,12 @@ export default function Editor({
     const overridden = l.unitPrice !== null || l.costOverride !== null;
     const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
     const upd = (patch: Partial<EditorLine>) => apply(updateLine(quote, option.id, l.id, patch));
+    const methods = methodChoices(l, families ?? [], pricing, l.section ?? "Install");
+    // The line sheet on a phone reads as a settings list (Albert, 2026-11-29, option A; vault
+    // `05_decisions/2026-11-29-quote-phone-line-sheet-settings-list`): grouped rows, label left, a small box right.
+    // The phone-only cells below (ph-grp, ph-mrow, ph-tail) are hidden on a computer, like ph-head and ph-foot.
+    const hasCrew = contractors.length > 0 || canCopy(l) || Boolean(l.contractor);
+    const hasWork = methods.length > 1 || mat.choices.length > 0 || (!customer && hasCrew);
     return (
       <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
         <td className="idx">{numberOf.get(l.id) ?? ""}</td>
@@ -687,13 +693,24 @@ export default function Editor({
           </button>
         </td>
         <td className="ph-head">
-          <b>{l.description || "Line"}</b>
+          <span className="ph-head-t">
+            <small>{sectionOf(l)}</small>
+            {l.sourceKind === "manual" ? (
+              <span className="ph-name">
+                <TextCell value={l.description} label="Description" placeholder="Describe the work" className="cell-in ph-name-in" onCommit={(v) => upd({ description: v })} />
+                <span aria-hidden>✎</span>
+              </span>
+            ) : (
+              <b>{l.description || "Line"}</b>
+            )}
+          </span>
           <button type="button" className="psheet-x" aria-label="Close" onClick={() => setLineOpen(null)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
         </td>
+        {hasWork && <td className="ph-grp g-work">Work</td>}
         <td className="item">
           {l.sourceKind === "manual" ? (
             <TextCell value={l.description} label="Description" placeholder="Describe the work" onCommit={(v) => upd({ description: v })} />
@@ -701,22 +718,18 @@ export default function Editor({
             <div className="desc" title={l.sourceKind === "rate" && l.labourType ? `${l.labourType} | ${l.spec ?? ""}` : undefined}>{l.description}</div>
           )}
           {/* The method, in place (2026-11-06): same quantity and crew; the glue stays when it fits. */}
-          {(() => {
-            const methods = methodChoices(l, families ?? [], pricing, l.section ?? "Install");
-            if (methods.length < 2) return null;
-            return (
-              <label className="mat">
-                Method
-                <select className="cell-in" value={methods.find((m) => m.on)?.choiceId ?? ""} onChange={(e) => apply(updateLine(quote, option.id, l.id, switchMethod(l, e.target.value, families ?? [], pricing, l.section ?? "Install", levelOf(option))))}>
-                  {methods.map((m) => (
-                    <option key={m.choiceId} value={m.choiceId}>{m.label}</option>
-                  ))}
-                </select>
-              </label>
-            );
-          })()}
+          {methods.length > 1 && (
+            <label className="mat mat-m">
+              Method
+              <select className="cell-in" value={methods.find((m) => m.on)?.choiceId ?? ""} onChange={(e) => apply(updateLine(quote, option.id, l.id, switchMethod(l, e.target.value, families ?? [], pricing, l.section ?? "Install", levelOf(option))))}>
+                {methods.map((m) => (
+                  <option key={m.choiceId} value={m.choiceId}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {mat.choices.length > 0 && (
-            <label className="mat">
+            <label className="mat mat-g">
               {glueWord(mat.base?.group)}
               <select className={`cell-in${mat.missing ? " missing" : ""}`} value={mat.current?.id ?? ""} onChange={(e) => e.target.value && apply(setMaterial(quote, option.id, l.id, e.target.value, pricing))}>
                 {mat.missing && <option value="">Pick the {glueWord(mat.base?.group).toLowerCase()}…</option>}
@@ -732,8 +745,14 @@ export default function Editor({
             </label>
           )}
           <div className="subins">
-            <TextCell value={l.area} label="Area or room" placeholder="Area / room" className="cell-in mini" onCommit={(v) => upd({ area: v })} />
-            <TextCell value={l.clientNote} label="Note to client" placeholder="Note to client" className="cell-in mini" onCommit={(v) => upd({ clientNote: v })} />
+            <span className="ph-pair">
+              <span className="ph-lbl" aria-hidden>Area / room</span>
+              <TextCell value={l.area} label="Area or room" placeholder="Area / room" className="cell-in mini" onCommit={(v) => upd({ area: v })} />
+            </span>
+            <span className="ph-pair">
+              <span className="ph-lbl" aria-hidden>Note to client</span>
+              <TextCell value={l.clientNote} label="Note to client" placeholder="Note to client" className="cell-in mini" onCommit={(v) => upd({ clientNote: v })} />
+            </span>
             <span className="rowbtns">
               {overridden && l.hasSource && (
                 <button className="iconbtn" title="Back to the card rate and cost" aria-label="Back to the card rate and cost" onClick={() => apply(revertLine(quote, option.id, l.id))}>↺</button>
@@ -741,7 +760,16 @@ export default function Editor({
               <button className="iconbtn danger" title="Remove line" aria-label="Remove line" onClick={() => apply(removeLine(quote, option.id, l.id))}>✕</button>
             </span>
           </div>
-          {!customer && flags.length > 0 && <div>{flags.map((f) => <span key={f} className={`flag ${f}`}>{f}</span>)}</div>}
+          {!customer && flags.length > 0 && (
+            <div className="flags">
+              {flags.map((f) => (
+                <span key={f} className={`flag ${f}`}>
+                  <span className="phs-no">{f}</span>
+                  <span className="phs-x">{FLAG_WORDS[f]}</span>
+                </span>
+              ))}
+            </div>
+          )}
           {/* Sand steps → painted risers and stringers only (2026-11-06): the disclaimer, and a flag on a clash. */}
           {sectionOf(l) === "Stairs" && sandRole({ id: l.sourceId, name: l.description, category: l.stairCategory }) === "sand" && <div className="sand-note">{SAND_DISCLAIMER}</div>}
           {sectionOf(l) === "Stairs" && sandFlagOf(l) && (
@@ -751,7 +779,7 @@ export default function Editor({
           )}
         </td>
         {!customer && (
-          <td data-label="Contractor">
+          <td data-label="Contractor" className={hasCrew ? undefined : "phs-none"}>
             {contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
@@ -787,6 +815,7 @@ export default function Editor({
             {crewMark(l)}
           </td>
         )}
+        <td className="ph-grp g-amt">Amount</td>
         <td className="r" data-label="Quantity">
           <div className="qty">
             <NumCell value={l.qty} label="Quantity" placeholder="0" onCommit={(v) => upd({ qty: v })} />
@@ -801,9 +830,10 @@ export default function Editor({
           </div>
           {showsWaste(l) && (
             <div className="wastein">
-              <span className="faint">+</span>
+              <span className="faint phs-no">+</span>
+              <span className="phs-x wst-l">Waste</span>
               <NumCell value={l.waste === null ? null : Math.round(l.waste * 1000) / 10} label="Waste percent" placeholder="0" onCommit={(v) => upd({ waste: v === null ? null : v / 100 })} />
-              <span className="faint">% waste</span>
+              <span className="faint">%<span className="phs-no"> waste</span></span>
             </div>
           )}
           {/* The material's math, worked out, never typed (2026-11-06): what is typed + the waste = what is ordered. */}
@@ -847,9 +877,10 @@ export default function Editor({
               ) : null;
             })()}
         </td>
+        <td className="ph-grp g-price">Price per {l.uom || "unit"}</td>
         {/* Unit cost in its own column again (Albert, 2026-11-01: "Can unit cost and price be on different row"). Staff only. */}
         {!customer && (
-          <td className="r" data-label="Unit cost">
+          <td className="r" data-label="Unit cost" data-ph-label="Cost">
             {split ? (
               // Method and glue each adjustable, the unit worked out (Albert, 2026-11-06: "have the method and glue be
               // 'adjustable' and the total is calculated"). The unit is the line's own figure, so the sum always agrees.
@@ -865,7 +896,7 @@ export default function Editor({
             )}
           </td>
         )}
-        <td className="r" data-label="Unit price">
+        <td className="r" data-label="Unit price" data-ph-label="Price">
           {split ? (
             <MatSum word={glueWord(mat.current?.group)} unit={split.unitPrice} uom={l.uom}
               method={<NumCell value={split.methodPrice} label="Method unit price" placeholder={rate(split.labourPrice)} onCommit={(v) => setMat({ methodPrice: v })} />}
@@ -883,32 +914,30 @@ export default function Editor({
             </>
           )}
         </td>
+        {!customer && margin !== null && (
+          <td className="ph-mrow" data-label="Margin">
+            <span className={`chip ${margin < MIN_MARGIN_PCT ? "warn" : "good"}`}>{pct(margin, 1)}</span>
+          </td>
+        )}
+        <td className="ph-grp g-cust">For the customer</td>
         <td className="r amt" data-label="Line total">
           {l.include ? money(total) : <span className="note">optional</span>}
           {!customer && margin !== null && <span className="sub mg">{pct(margin, 0)} margin</span>}
           <label className="inc" title="Untick to show this line as an optional extra, outside the total.">
-            <input type="checkbox" checked={l.include} onChange={(e) => upd({ include: e.target.checked })} /> in total
+            <input type="checkbox" checked={l.include} onChange={(e) => upd({ include: e.target.checked })} />
+            <span className="phs-no"> in total</span>
+            <span className="phs-x">Counts in the total</span>
           </label>
           {sectionOf(l) === "Materials" && (
             <label className="inc" title="A material's own HST: the quote's Charge HST switch never changes it.">
-              <input type="checkbox" checked={!l.noHst} onChange={(e) => upd({ noHst: !e.target.checked })} /> HST
+              <input type="checkbox" checked={!l.noHst} onChange={(e) => upd({ noHst: !e.target.checked })} />
+              <span className="phs-no"> HST</span>
+              <span className="phs-x">Charge HST</span>
             </label>
           )}
         </td>
-        {/* The sheet's foot on a phone: the line's total, its profit and margin (staff only), and Done. */}
-        <td className="ph-foot">
-          <span className="ph-foot-t">
-            <span className="k">Line total</span>
-            <b>{l.include ? money(total) : "optional"}</b>
-          </span>
-          {!customer && margin !== null && total !== null && cost !== null && (
-            <span className="ph-foot-m">
-              {money(total - cost)} profit
-              <br />
-              {pct(margin, 1)} margin
-            </span>
-          )}
-          <button type="button" className="btn primary" onClick={() => setLineOpen(null)}>Done</button>
+        {/* The sheet's last rows on a phone: "Back to card rate" and "Remove line", which asks first. */}
+        <td className="ph-tail">
           <span className="ph-foot-x">
             {overridden && l.hasSource && (
               <button type="button" className="linkbtn" onClick={() => apply(revertLine(quote, option.id, l.id))}>
@@ -939,6 +968,15 @@ export default function Editor({
               </button>
             )}
           </span>
+        </td>
+        {/* The sheet's foot on a phone: the line's total and profit (staff only), Done beside them. */}
+        <td className="ph-foot">
+          <span className="ph-foot-t">
+            <span className="k">Line total</span>
+            <b>{l.include ? money(total) : "optional"}</b>
+            {!customer && total !== null && cost !== null && <span className="ph-foot-p">{money(total - cost)} profit</span>}
+          </span>
+          <button type="button" className="btn primary" onClick={() => setLineOpen(null)}>Done</button>
         </td>
       </tr>
     );
@@ -1934,6 +1972,13 @@ const findPbSlot = () => document.getElementById("pb-slot");
 const noPbSlot = () => null;
 
 /** A line's one row on a phone (2026-11-29): quantity, waste, the unit price the total uses, and the contractor for staff. */
+/** A line's flags in words, for the sheet on a phone (Albert, 2026-11-29); a computer keeps the short codes. */
+const FLAG_WORDS: Record<string, string> = {
+  OVR: "Price or cost changed from the card",
+  UNIT: "Costs more than it charges",
+  NOSRC: "Typed line, not from the card",
+};
+
 function lineMeta(l: EditorLine, total: number | null, customer: boolean): string {
   if (total === null) return "";
   const qty = l.qty !== null ? `${rate(l.qty)}${l.uom ? ` ${l.uom}` : ""}${l.waste ? ` +${rate(l.waste * 100)}%` : ""}` : null;
