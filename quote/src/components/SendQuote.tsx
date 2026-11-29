@@ -61,8 +61,7 @@ function UnsavedNote({ versionId, at, sent }: { versionId: string; at: string; s
       <p>
         {sent
           ? "Send again is off until they are saved as the next draft or discarded, so nobody resends this version thinking it has them."
-          : "Sending is off until they are saved or discarded, so the customer never gets this version without them."}{" "}
-        <a href={`/q/${versionId}/edit`}>Open the editor</a>
+          : "Sending is off until they are saved or discarded, so the customer never gets this version without them."}
       </p>
     </div>
   );

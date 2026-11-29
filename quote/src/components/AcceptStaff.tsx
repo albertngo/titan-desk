@@ -273,7 +273,7 @@ export function AcceptedCard({
                 onClick={() =>
                   start(async () => {
                     const r = await makeChangeAction(versionId);
-                    if (r.ok) router.push(`/q/${r.versionId}/edit`);
+                    if (r.ok) router.push(`/q/${r.versionId}`);
                     else setMsg({ text: r.message, bad: true });
                   })
                 }
@@ -328,7 +328,7 @@ export function ChangeCard({ versionId, changeNo, status, sentAt, current }: { v
               onClick={() =>
                 start(async () => {
                   const r = await makeChangeAction(versionId);
-                  if (r.ok) router.push(`/q/${r.versionId}/edit`);
+                  if (r.ok) router.push(`/q/${r.versionId}`);
                   else setMsg(r.message);
                 })
               }
@@ -362,7 +362,7 @@ export function PutOnContract({ contractVersionId, optionId, part }: { contractV
         onClick={() =>
           start(async () => {
             const r = await makeChangeAction(contractVersionId);
-            if (r.ok) router.push(`/q/${r.versionId}/edit?swap=${optionId}`);
+            if (r.ok) router.push(`/q/${r.versionId}?swap=${optionId}`);
             else setMsg(r.message);
           })
         }

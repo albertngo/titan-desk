@@ -23,6 +23,23 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "One screen for a quote: open it and edit",
+    details: [
+      "Opening a quote that can still be changed takes you straight into the editor: no Edit button, no second page. A sent quote opens ready to change, and your first Save starts the next draft, as before. Saving keeps you on the same screen and the same option.",
+      "Everything the quote page had is here too: the customer card with Confirm and Fix address, Link job, the Quote Description, Duplicate quote, Rooms, Site sheet, Photos, Payouts, Analysis, Accept for the customer and the version's history. Accepted quotes and sent changes still open read-only, with Make a change.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Financials stay in view on a computer",
+    details: [
+      "In the editor and on a quote, the right-hand column follows you down the page with Financials at the top, so the figures are always in sight as you change lines. If the column is taller than the window, it scrolls on its own.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Phone editor: tidier sizes and easier taps",
     details: [
       "A line opened on a phone and the discounts area use fewer text sizes, even spacing, and buttons and boxes big enough to tap easily. The figures you type sit in matching grey boxes, and the two switches are blue like the rest of the app.",

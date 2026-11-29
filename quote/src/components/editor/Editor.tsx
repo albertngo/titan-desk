@@ -71,7 +71,8 @@ import { ghlContactUrl } from "@/lib/ghl/ids";
 import { fixAddressLink } from "@/lib/link/linkJob";
 import { money, pct, rate } from "@/lib/format";
 import type { RateCard } from "@/lib/quotes/types";
-import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
+import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partKey, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
+import { PutOnContract } from "@/components/AcceptStaff";
 import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
@@ -218,6 +219,10 @@ export default function Editor({
   stairsFloor = null,
   people = [],
   openOption = null,
+  job = null,
+  jobTabs = [],
+  putOn = null,
+  slots = {},
 }: {
   initial: EditorQuote;
   card: RateCard;
@@ -247,6 +252,17 @@ export default function Editor({
   people?: { name: string; active: boolean; roles: string[] }[];
   /** Edit opens on the option being viewed on the quote page (Albert, 2026-11-29); null or unknown = the first open one. */
   openOption?: string | null;
+  /**
+   * One screen for a quote (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen`): the quote page's job
+   * pages (Rooms, Site sheet, Photos, Payouts, Analysis) open here, drawn on the server; an option tab goes back to editing.
+   */
+  job?: { key: string; panel: ReactNode } | null;
+  /** The job pages' tabs beside the options, as on the quote page; links to `?opt=<key>`. */
+  jobTabs?: { key: string; label: string; note: string | null; href: string }[];
+  /** Put on contract (2026-10-30): the contract version and the Parts it covers; an option of one of them can replace it. */
+  putOn?: { versionId: string; parts: string[] } | null;
+  /** The quote page's cards, drawn on the server (2026-11-29, one screen). Each is null where the page would not show it. */
+  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
 }) {
   const router = useRouter();
   const key = draftKey(initial);
@@ -265,6 +281,20 @@ export default function Editor({
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
   const [activeId, setActiveId] = useState<string | null>(() => (openOption && quote.options.some((o) => o.id === openOption) ? openOption : (firstOpenOption(quote.options)?.id ?? null)));
   const [picking, setPicking] = useState<AddChoice | null>(null);
+  // A job page opened from its tab (2026-11-29): shown until an option tab is picked; a new job tab shows it again.
+  const [jobSeen, setJobSeen] = useState<string | null>(job?.key ?? null);
+  const [jobShown, setJobShown] = useState<boolean>(Boolean(job));
+  if ((job?.key ?? null) !== jobSeen) {
+    setJobSeen(job?.key ?? null);
+    setJobShown(Boolean(job));
+  }
+  const inJob = Boolean(job) && jobShown;
+  /** An option tab: back to editing that option, the address following it so a reload opens the same one. */
+  const pickOption = (id: string) => {
+    setActiveId(id);
+    if (inJob) setJobShown(false);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?opt=${encodeURIComponent(id)}`);
+  };
   // On a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): the line open in its sheet,
   // the add-an-option sheet, and the option's name, description and settings unfolded. Phone CSS only reads them.
   const [lineOpen, setLineOpen] = useState<string | null>(null);
@@ -396,7 +426,8 @@ export default function Editor({
       } catch {
         // Storage unavailable: nothing was kept.
       }
-      window.location.assign(`/q/${version.id}/edit`);
+      // The address keeps the open option (`pickOption`), so the reload opens on it.
+      window.location.reload();
       return;
     }
     const nextIds = { ...sentIds, ...r.ids };
@@ -477,7 +508,8 @@ export default function Editor({
     } catch {
       // Storage unavailable: nothing was kept.
     }
-    window.location.assign(`/q/${versionId}`);
+    // One screen (2026-11-29): the saved version opens in this same editor, on the option that was open.
+    window.location.assign(`/q/${versionId}${activeId ? `?opt=${encodeURIComponent(activeId)}` : ""}`);
   };
 
   /** A dropped connection throws rather than answering (2026-11-05): said plainly, never as "Airtable did not answer". */
@@ -1021,6 +1053,7 @@ export default function Editor({
             ← {[version.label ?? (version.version !== null ? `v${version.version}` : null), basisNow].filter(Boolean).join(" · ") || "Back"}
           </Link>
           <h1>{quote.quoteRecordId ? quote.customerName || "No customer" : "New quote"}</h1>
+          {slots.description}
           {/* Pick it before it goes out (Albert, 2026-11-07): a Draft switches in place; a sent version picks the next draft's beside Save. */}
           {isDraft && !version.change && version.prelimLocked && measured && (
             <div className="ed-basis">
@@ -1045,7 +1078,7 @@ export default function Editor({
           {!isDraft && (
             <p className="ed-hint">
               {version.agreed || version.change
-                ? `This version is ${(version.status ?? "locked").toLowerCase()}. To change what was agreed, use Make a change on the quote page.`
+                ? `This version is ${(version.status ?? "locked").toLowerCase()}. To change what was agreed, use Make a change on the accepted version.`
                 : `Sent (${(version.status ?? "locked").toLowerCase()}): saving starts the next draft, with every option carried over.`}
             </p>
           )}
@@ -1060,6 +1093,7 @@ export default function Editor({
           {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
         </span>
         <div className={isDraft ? "actions is-draft" : "actions"}>
+          {slots.actions}
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
           <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>
           {/* One working quote (2026-10-30): no Save as new version. A sent version saves as the next draft;
@@ -1108,7 +1142,11 @@ export default function Editor({
       {/* On a phone the Conversation button sits here, in the page, instead of on the screen's edge (2026-11-03). */}
       <div id="conv-slot" className="conv-slot" />
       {/* The send history at the top of the left column (Albert, 2026-11-20): small, scrollable, not sticky, a Pop out. */}
-      {quote.quoteRecordId && <HistoryPanel quoteRecordId={quote.quoteRecordId} versionId={version.id} status={version.status} />}
+      {quote.quoteRecordId && (
+        <div className="ph-wrap ph-hist" data-ph="send">
+          <HistoryPanel quoteRecordId={quote.quoteRecordId} versionId={version.id} status={version.status} />
+        </div>
+      )}
       {saveError && (
         <p className="card banner bad save-error" role="alert">
           {saveError.message}
@@ -1131,8 +1169,9 @@ export default function Editor({
         </p>
       )}
 
-      <div className="layout ed-layout">
+      <div className={inJob ? "layout ed-layout full" : "layout ed-layout"}>
         <div className="stack">
+          {slots.top}
           {/* Swap option (2026-10-30): the customer changed their mind on which option; sent for record like any change. */}
           {isDraft && version.change && swap && option && (
             <Ph tab="options">
@@ -1161,7 +1200,7 @@ export default function Editor({
                 };
               });
               const current = option ? (heads.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
-              return <OptionPicker items={items} currentId={current} onPick={(id) => setActiveId(id)} />;
+              return <OptionPicker items={items} currentId={inJob ? null : current} onPick={pickOption} />;
             })()}
             {scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.map((g, i, all) => (
               // Each scope is its own row, its label in a fixed column so wrapped tabs still line up (2026-11-01);
@@ -1170,7 +1209,7 @@ export default function Editor({
                 {all.length > 1 && <span className="tab-scope">{g.scope}</span>}
                 <div className="tab-grp-t">
                 {g.options.map((o) => (
-                  <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => setActiveId(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
+                  <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={!inJob && option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => pickOption(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
                     {o.notOffered && <span className="t-off">Not offered</span>}
                     {o.part && <span className="t-part">{o.part}</span>}
                     <span className="t-name">
@@ -1190,6 +1229,16 @@ export default function Editor({
             <button type="button" className="tab ph-add" aria-label="Add an option" aria-expanded={adding} onClick={() => setAdding(true)}>+</button>
             </div>
             <div className={adding ? "ed-tabs-add ph-adding" : "ed-tabs-add"} onClickCapture={(e) => (e.target as HTMLElement).closest(".tab") && setAdding(false)}>
+            {jobTabs.length > 0 && (
+              <div className="ed-jobtabs ed-tools" data-ph="none">
+                {jobTabs.map((j) => (
+                  <Link key={j.key} className="tab" href={j.href} aria-current={inJob && job?.key === j.key ? "page" : undefined}>
+                    <span className="t-name">{j.label}</span>
+                    {j.note && <span className="t-amt">{j.note}</span>}
+                  </Link>
+                ))}
+              </div>
+            )}
             <div className="ph-sheet-h">
               <b>Add an option</b>
               <button type="button" className="psheet-x" aria-label="Close" onClick={() => setAdding(false)}>
@@ -1329,8 +1378,12 @@ export default function Editor({
             );
           })()}
 
-          {option && t ? (
+          {inJob ? (
+            <Ph tab="customer">{job?.panel}</Ph>
+          ) : option && t ? (
             <Ph tab="options">
+              {/* Put on contract (2026-10-30): an option of a Part the contract covers can replace the one there. */}
+              {putOn && putOn.parts.includes(partKey(option)) && <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />}
               {option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered below to send it.</p>}
               {/* The material against the install (2026-11-06): outside 10-15% over, it stops a send until OK'd for these figures. */}
               {!customer &&
@@ -1805,8 +1858,8 @@ export default function Editor({
             </section>
           )}
 
-          {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). */}
-          <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer">
+          {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). Not on a job page. */}
+          <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer" hidden={inJob}>
             <summary className="card-h">
               Customer and terms <span className="right">{termsLine}</span>
             </summary>
@@ -1867,7 +1920,7 @@ export default function Editor({
 
           {/* The combined schedule (Albert, 2026-11-26: "lets put the combined below the main area"): under the option's
               terms, a dropdown closed until opened, in a dashed card so it never reads as the option's own. */}
-          {!customer && quote.options.filter((o) => !o.notOffered).length > 1 && (
+          {!customer && !inJob && quote.options.filter((o) => !o.notOffered).length > 1 && (
             <Ph tab="customer">
             <CombinedPlan
               options={quote.options.filter((o) => !o.notOffered).map((o) => ({ id: o.id, name: staffName(quote.options, o), recommended: o.recommended, part: o.part, scope: o.scope, lines: o.lines, showHst: o.showHst ?? quote.showHst }))}
@@ -1882,8 +1935,11 @@ export default function Editor({
 
         </div>
 
-        <aside className="ed-side">
+        <aside className="ed-side" hidden={inJob}>
           {option && t && <Ph tab="none"><Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule /></Ph>}
+          {slots.customer ? (
+            <Ph tab="customer">{slots.customer}</Ph>
+          ) : (
           <section className="card ed-cust" data-ph="none">
             <div className="card-h">Customer and terms</div>
             <div className="card-b">
@@ -1914,12 +1970,15 @@ export default function Editor({
               </button>
             </div>
           </section>
+          )}
           {/* The Send card (2026-11-06), as on the quote page; off while this screen holds unsaved changes. */}
           {hasSendCard && (
             <div className="ed-send" data-ph="send">
               <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null }}>{sendCard}</EditorSend.Provider>
             </div>
           )}
+          {slots.acceptance}
+          {slots.history}
         </aside>
       </div>
 
@@ -1949,7 +2008,7 @@ export default function Editor({
         />
       )}
       {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
-      <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start="options" />
+      <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start={inJob ? "customer" : "options"} />
       {holdAsk && (
         <HoldConfirm
           changes={holdAsk.changes}

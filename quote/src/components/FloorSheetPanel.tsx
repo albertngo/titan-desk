@@ -172,7 +172,7 @@ export function FloorSheetPanel({
         } catch {
           return setMessage({ text: "This device won't keep a draft (private browsing?), so the options can't be handed to the editor.", bad: true });
         }
-        router.push(`/q/${versionId}/edit`);
+        router.push(`/q/${versionId}`);
       });
     if (dirty) save(stored?.checked === true, go);
     else go();

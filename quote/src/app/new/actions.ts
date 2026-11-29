@@ -21,8 +21,8 @@ export async function startQuoteAction(input: unknown, copyFrom: string | null =
   if (!r.ok) return r;
   const copy = typeof copyFrom === "string" && /^rec[A-Za-z0-9]{14}$/.test(copyFrom) ? copyFrom : null;
   // Duplicate quote (2026-11-16): every option comes over as the editor opens, no ticking.
-  if (copy) redirect(`/q/${r.versionId}/edit?copy=${copy}${copyAll === true ? "&all=1" : ""}`);
-  redirect(r.filled ? `/q/${r.versionId}` : `/q/${r.versionId}/edit`);
+  if (copy) redirect(`/q/${r.versionId}?copy=${copy}${copyAll === true ? "&all=1" : ""}`);
+  redirect(`/q/${r.versionId}`);
 }
 
 /** The quick form's "choose a specific product" search. Prices shown are retail; costs never reach the browser. */

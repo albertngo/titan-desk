@@ -346,7 +346,7 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
               {msg.text}{" "}
               {msg.versionId && (
                 <>
-                  <a href={`/q/${msg.versionId}`}>Review and send</a> · <a href={`/q/${msg.versionId}/edit`}>Full editor</a>
+                  <a href={`/q/${msg.versionId}`}>Review and send</a>
                 </>
               )}
             </p>
