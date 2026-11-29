@@ -43,17 +43,6 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
-    title: "A quote on a phone: four tabs along the bottom, and its money one tap away",
-    details: [
-      "On a phone a quote has tabs along the bottom: Options, Customer, Send and Chat. It opens on Options.",
-      "Options: pick an option at the top; its total, margin and profit stay pinned under the switch, and a tap shows the full Financials and payment schedule. Each line is one short row; tap it for the contractor, cost, margin and note. Analysis is under the switch.",
-      "Customer has the customer's details and the job's Rooms, Site sheet, Photos and Payouts. Send has what to do first (Send, acceptance, billing, a change), then what already happened (accepted, the send history). Chat opens the conversation.",
-      "Edit is the small blue button at the top and opens the editor on the option you were looking at, on a computer too. Duplicate quote is in the ⋯ menu. In Customer view only Options and Customer show.",
-    ],
-  },
-  {
-    date: "2026-11-29",
-    kind: "changed",
     title: "The quote editor on a phone: one option at a time, tap a line to edit it",
     details: [
       "On a phone the options are a switch along the top, with the option's total and margin under it. The + at the end of the switch adds an option: blank, from the quick form, or from old quotes.",
