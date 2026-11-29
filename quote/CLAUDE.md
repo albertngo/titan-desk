@@ -137,6 +137,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Send-as permissions and Mark as sent in Settings (Albert, 2026-11-17): who nobody else can send as, and who can mark a quote sent without sending.
 - On a phone: installable, its own header, `phone.css` (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-app-installable-phone-shell`).
 - The editor on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): one option at a time, a line opens as a sheet, Save and Send pinned.
+- The quote page on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-page-phone-tabs`): Options, Customer, Send and Chat tabs, a money strip, Edit in the phone bar.
 
 ## Hard rules
 

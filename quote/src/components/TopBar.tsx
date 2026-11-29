@@ -9,17 +9,18 @@ import { AccountMenu } from "./AccountMenu";
 import { BuildLine } from "./BuildLine";
 import { CompanyFiles } from "./CompanyFiles";
 import { FollowUpBadge } from "./FollowUpBadge";
-import { PhoneBar } from "./PhoneBar";
+import { PhoneBar, type PhoneQuoteActions } from "./PhoneBar";
 import { ReportBug } from "./ReportBug";
 import { ViewSwitch } from "./ViewSwitch";
 
-export async function TopBar({ email }: { email: string }) {
+/** `quote`: the quote page's Edit and Duplicate for the phone header (2026-11-29); absent on every other page. */
+export async function TopBar({ email, quote = null }: { email: string; quote?: PhoneQuoteActions | null }) {
   const [customer, admin] = await Promise.all([customerView(), isAdminEmail(email)]);
   const files = customer ? [] : [...companySheets(), ...(await companyDocs())];
   return (
     <>
     {/* On a phone (2026-11-29) this bar is hidden and PhoneBar takes its place: Back, the page's name, and ⋯. */}
-    <PhoneBar email={email} admin={admin} customer={customer} files={files} bugs={bugReportsOn()} />
+    <PhoneBar email={email} admin={admin} customer={customer} files={files} bugs={bugReportsOn()} quote={quote} />
     <header className="topbar">
       {/* Which build is running (2026-11-03): internal, so not while a customer is looking. */}
       {!customer && <BuildLine />}

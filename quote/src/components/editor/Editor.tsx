@@ -211,6 +211,7 @@ export default function Editor({
   copyAll = false,
   stairsFloor = null,
   people = [],
+  openOption = null,
 }: {
   initial: EditorQuote;
   card: RateCard;
@@ -238,6 +239,8 @@ export default function Editor({
    * when Notion can't be read.
    */
   people?: { name: string; active: boolean; roles: string[] }[];
+  /** Edit opens on the option being viewed on the quote page (Albert, 2026-11-29); null or unknown = the first open one. */
+  openOption?: string | null;
 }) {
   const router = useRouter();
   const key = draftKey(initial);
@@ -254,7 +257,7 @@ export default function Editor({
   const [quote, setQuote] = useState<EditorQuote>(boot ? withCustomerFrom(boot.quote, initial) : initial);
   const [restoredAt, setRestoredAt] = useState<string | null>(boot?.savedAt ?? null);
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
-  const [activeId, setActiveId] = useState<string | null>(firstOpenOption(quote.options)?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() => (openOption && quote.options.some((o) => o.id === openOption) ? openOption : (firstOpenOption(quote.options)?.id ?? null)));
   const [picking, setPicking] = useState<AddChoice | null>(null);
   // On a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): the line open in its sheet,
   // the add-an-option sheet, and the option's name, description and settings unfolded. Phone CSS only reads them.
@@ -896,7 +899,7 @@ export default function Editor({
   };
 
   return (
-    <div className={`page${version.change ? " is-change" : ""}`}>
+    <div className={`page is-editor${version.change ? " is-change" : ""}`}>
       {sheetUp && (
         <div
           className="ph-shade"
