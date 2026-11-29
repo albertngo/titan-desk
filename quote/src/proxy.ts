@@ -7,9 +7,10 @@ import { isCustomerDeployment } from "@/lib/mode";
  * Pages a staff member reaches before signing in, the booking step Make calls, open tracking
  * (2026-10-27), which the customer deployment and the daily run call, and the accept step the customer
  * deployment calls (2026-10-27), the app's automatic follow-ups (2026-11-09, /api/followups) and Installer Project Week
- * (2026-11-24, /api/project-week: the Notion buttons and the nightly rebuild). Each checks its own key.
+ * (2026-11-24, /api/project-week: the Notion buttons and the nightly rebuild). Each checks its own key. The
+ * web app manifest (2026-11-29) too, so a phone can add the app to its home screen from the sign-in page.
  */
-const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week)/;
+const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|manifest\.webmanifest$)/;
 /** The only pages the customer deployment serves: customer links, and job photo galleries for installers (2026-11-25). */
 const CUSTOMER_PAGES = /^\/(c\/[A-Za-z0-9]+(\/[^/]+)?|g\/\d{1,15}-[0-9a-f]{32})$/;
 
@@ -64,5 +65,6 @@ export const config = {
   // because it depends on which deployment this is. /brand/ holds the logo the quote email and
   // the link preview card load (2026-10-23): public by nature, served by both deployments. The
   // Project Expectations are served by the customer's own link, not as a public file (2026-10-27).
-  matcher: ["/((?!_next/|brand/|favicon\\.ico|robots\\.txt).*)"],
+  // /icons/ holds the home-screen icons (2026-11-29): public by nature, like /brand/.
+  matcher: ["/((?!_next/|brand/|icons/|favicon\\.ico|robots\\.txt).*)"],
 };

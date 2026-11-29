@@ -21,6 +21,27 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "The quote editor on a phone: one option at a time, tap a line to edit it",
+    details: [
+      "On a phone the options are a switch along the top, with the option's total and margin under it. The + at the end of the switch adds an option: blank, from the quick form, or from old quotes.",
+      "Each line is one short row: what it is, how much, and its total. Tap it to open the whole line from the bottom, with every box at full width and the line's total, profit and margin at the foot. Done or a tap outside closes it.",
+      "The option's name, description and settings fold into Option details, and Customer and terms fold to one line until tapped. Discard, Save and Send stay pinned at the bottom; Send takes you to the Send card.",
+      "Computers and tablets look exactly as before. Prices, saving and sending are unchanged.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "new",
+    title: "The quote app installs on a phone, with its own phone header and menu",
+    details: [
+      "On a phone, open the app in Safari (or Chrome), tap Share, then Add to Home Screen. It gets a Titan Quotes icon and opens full-screen like an app, with no browser bars.",
+      "On a phone the top bar is replaced by a slim header: Back on the left, the page's name once you scroll, and \u22ef on the right. \u22ef slides up a menu with Customer view, All quotes, Follow up (with its count), New quote, From Quick Form, What's new, Report a bug, Company files, Settings and Sign out.",
+      "Computers and tablets look exactly as before. The quote editor gets its own phone layout next.",
+    ],
+  },
+  {
     date: "2026-11-28",
     kind: "changed",
     title: "Payment request: when it went, under the button, and the last send in the card",

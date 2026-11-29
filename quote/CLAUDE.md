@@ -135,6 +135,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The Send card starts the way the last version went (Albert, 2026-11-06: "send card should also show and default to the 'breakdown' or 'lu…
 - Catalogue SKUs in the editor's Materials picker (Albert, 2026-11-17).
 - Send-as permissions and Mark as sent in Settings (Albert, 2026-11-17): who nobody else can send as, and who can mark a quote sent without sending.
+- On a phone: installable, its own header, `phone.css` (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-app-installable-phone-shell`).
+- The editor on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): one option at a time, a line opens as a sheet, Save and Send pinned.
 
 ## Hard rules
 
