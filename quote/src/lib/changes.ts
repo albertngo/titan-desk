@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Discounts on a phone: more room",
+    details: [
+      "In the editor on a phone, each discount shows its name across the screen, then the amount with a small Remove beside it. \"+ Add a discount\" opens the boxes to add one, and folds them away again once it's added.",
+      "Accepted price shows what the customer pays across the screen, with the total discount and margin side by side under it.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "The editor on a phone works like the quote view: tabs, sticky money, Save at the top",
     details: [
       "On a phone the editor has the same tabs along the bottom as a quote: Options, Customer, Send and Chat. Save is the blue button at the top (Discard beside it once you've changed something), so the big buttons at the bottom are gone.",

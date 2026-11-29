@@ -398,3 +398,44 @@
   .qtab-i { position: relative; display: grid; place-items: center; }
   .qtab-n { position: absolute; top: -5px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 10px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 }
+
+/* ==========================================================================================================
+   The price card's discounts on a phone (Albert, 2026-11-29: "discounts edit area is looking crammed"; vault
+   `05_decisions/2026-11-29-quote-phone-discounts-area`). Phone only; `.pc` is also the Performance charts' class,
+   so every rule is scoped to the editor's price card columns.
+   ========================================================================================================== */
+.pc-rm-t, .pc-add-open { display: none; }
+
+@media (max-width: 640px) {
+  .page.is-editor :is(.pc-disc, .pc-acc) { gap: var(--p-3); padding: var(--p-4); }
+  .page.is-editor :is(.pc-disc, .pc-acc) h3 { font-size: var(--p-fs); }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-mt { font-size: var(--p-fs-s); line-height: 1.45; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .cell-in { min-height: var(--p-tap); font-size: var(--p-fs-in); border-radius: 10px; }
+
+  /* Each discount: the name across, then the amount with a small Remove beside it. */
+  .page.is-editor .pc-disc .pc-items { gap: var(--p-3); }
+  .page.is-editor .pc-disc .pc-item:not(.fixed) { grid-template-columns: 128px minmax(0, 1fr); gap: var(--p-2); padding-bottom: var(--p-3); border-bottom: 1px solid var(--line); }
+  .page.is-editor .pc-disc .pc-item:not(.fixed) > :first-child { grid-column: 1 / -1; }
+  .page.is-editor .pc-disc .pc-rm { justify-self: end; width: auto; height: auto; min-height: 36px; padding: 0 var(--p-1); border: 0; background: none; color: var(--bad); font-size: var(--p-fs-s); font-weight: 600; }
+  .page.is-editor .pc-disc .pc-rm-x { display: none; }
+  .page.is-editor .pc-disc .pc-rm-t { display: inline; }
+  .page.is-editor .pc-disc .pc-item.fixed { padding: var(--p-2) var(--p-3); font-size: var(--p-fs-s); }
+
+  /* Adding one: a small link until opened; then the name across, the amount and Add under it. */
+  .page.is-editor .pc-disc .pc-add-open { display: inline-flex; justify-self: start; min-height: 36px; padding: 0; font-size: var(--p-fs-s); font-weight: 600; color: var(--accent); }
+  .page.is-editor .pc-disc:not(.pc-adding) .pc-add { display: none; }
+  .page.is-editor .pc-disc.pc-adding .pc-add-open, .page.is-editor .pc-disc.pc-adding .pc-none { display: none; }
+  .page.is-editor .pc-disc .pc-add { grid-template-columns: 128px minmax(0, 1fr); gap: var(--p-2); }
+  .page.is-editor .pc-disc .pc-add > :first-child { grid-column: 1 / -1; }
+  .page.is-editor .pc-disc .pc-add .btn { min-height: var(--p-tap); justify-content: center; font-size: var(--p-fs); }
+
+  /* Accepted price: what the customer pays across, the discount and margin side by side under it. */
+  .page.is-editor .pc-acc .pc-h { row-gap: 4px; }
+  .page.is-editor .pc-acc .pc-h h3 { flex: 1 1 100%; }
+  .page.is-editor .pc-acc .pc-h .spacer { display: none; }
+  .page.is-editor .pc-acc .pc-h .btn { margin-left: auto; min-height: 36px; }
+  .page.is-editor .pc-acc .pc-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-3); }
+  .page.is-editor .pc-acc .pc-boxes > label:first-child { grid-column: 1 / -1; }
+  .page.is-editor .pc-acc .pc-boxes label { font-size: var(--p-fs-s); }
+  .page.is-editor .pc-acc .pc-boxes > label:first-child .cell-in { font-size: var(--p-fs-l); }
+}
