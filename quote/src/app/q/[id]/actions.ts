@@ -7,7 +7,8 @@ import { saveRooms } from "@/lib/quotes/rooms";
 import { savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveDescription } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
-import { clearSheet, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
+import { clearSheet, jobCamPhotos, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
+import type { CompanyCamResult } from "@/lib/quotes/companycam";
 import { floorOptions, type FloorOptionsResult } from "@/lib/quotes/quickOption";
 import { markQuoteSent, resendQuote, sendQuote } from "@/lib/quotes/send";
 import { emailBilling, issueBilling, type BillingChoice, type BillingResult } from "@/lib/quotes/billing";
@@ -78,6 +79,11 @@ export async function saveSiteSheetAction(quoteRecordId: string, seen: string, s
 /** The job's CompanyCam photos for picking the site sheet (2026-11-03). The quote's own link is read in Airtable. */
 export async function camSheetPhotosAction(quoteRecordId: string): Promise<CamSheetPhotosResult> {
   return sheetCamPhotos(String(quoteRecordId ?? ""));
+}
+
+/** The job's CompanyCam photos for the Photos drawer (2026-11-29). The quote's own link is read in Airtable. */
+export async function jobPhotosAction(quoteRecordId: string): Promise<CompanyCamResult> {
+  return jobCamPhotos(String(quoteRecordId ?? ""));
 }
 
 /** Start over on a sheet (2026-11-03): clears what was read, compare-and-swap. The photos stay. */

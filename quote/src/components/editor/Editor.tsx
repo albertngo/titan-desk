@@ -79,6 +79,7 @@ import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
 import { MoneyStrip } from "../MoneyStrip";
 import { BlendFinancials, BlendSheet, BlendTick, type BlendFigures } from "../Blend";
+import { Toast, Toasts } from "../Toast";
 import { Ph } from "../Ph";
 import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
@@ -301,6 +302,8 @@ export default function Editor({
   const leaving = useRef(false);
   const [quote, setQuote] = useState<EditorQuote>(boot ? withCustomerFrom(boot.quote, initial) : initial);
   const [restoredAt, setRestoredAt] = useState<string | null>(boot?.savedAt ?? null);
+  // The restored note is a popup (2026-11-29); closing it keeps the restored work, Discard still takes it off.
+  const [restoredToast, setRestoredToast] = useState(Boolean(boot?.savedAt));
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
   const [activeId, setActiveId] = useState<string | null>(() => (openOption && quote.options.some((o) => o.id === openOption) ? openOption : (firstOpenOption(quote.options)?.id ?? null)));
   const [picking, setPicking] = useState<AddChoice | null>(null);
@@ -1104,7 +1107,6 @@ export default function Editor({
                 ))}
               </span>
               {switchingBasis && <span className="sub">Switching…</span>}
-              {basisNote && !switchingBasis && <span className="sub" role="status">{basisNote}</span>}
             </div>
           )}
           {!isDraft && (
@@ -1200,12 +1202,6 @@ export default function Editor({
         </p>
       )}
 
-      {restoredAt && (
-        <p className="card banner warn restored">
-          Restored your unsaved changes from {new Date(restoredAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}.{" "}
-          <button className="linkbtn" onClick={discard}>Discard them</button>
-        </p>
-      )}
 
       <div className={inJob ? "layout ed-layout full" : "layout ed-layout"}>
         <div className="stack">
@@ -1351,8 +1347,6 @@ export default function Editor({
             </Ph>
           )}
 
-          {quickNote && <div className="banner warn" role="status" data-ph="options">{quickNote}</div>}
-          {pastMsg && <div className="banner" role="status" data-ph="options">{pastMsg}</div>}
           {past && !customer && (
             <section className="card ed-past" aria-label="Copy options from a past quote" data-ph="options">
               <div className="card-h">
@@ -1616,16 +1610,6 @@ export default function Editor({
                       Delete option
                     </button>
                   </div>
-                  {levelNote && !customer && (
-                    <p className="lvl-note" role="status">
-                      {levelNote}
-                    </p>
-                  )}
-                  {crewNote && !customer && (
-                    <p className="lvl-note" role="status">
-                      {crewNote}
-                    </p>
-                  )}
                   {newFor && !customer && (
                     <NewContractorForm
                       forWhat={newFor.kind === "crew" ? `every line of ${option.name || "this option"}` : `"${newFor.label}"`}
@@ -2077,6 +2061,42 @@ export default function Editor({
         />
       )}
       {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
+      {/* "Just letting you know" notes as popups (Albert, 2026-11-29: "All 'just letting you know' should be a popup"). */}
+      <Toasts>
+        {restoredAt && restoredToast && (
+          <Toast key={`restored-${restoredAt}`} tone="warn" ms={15_000} onDone={() => setRestoredToast(false)}>
+            <>
+              Restored your unsaved changes from {new Date(restoredAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}.{" "}
+              <button className="linkbtn" onClick={discard}>Discard them</button>
+            </>
+          </Toast>
+        )}
+        {basisNote && !switchingBasis && (
+          <Toast key={`basis-${basisNote}`} tone={basisNote.startsWith("Now ") ? "info" : "bad"} onDone={() => setBasisNote(null)}>
+            {basisNote}
+          </Toast>
+        )}
+        {quickNote && (
+          <Toast key={`quick-${quickNote}`} tone="warn" onDone={() => setQuickNote(null)}>
+            {quickNote}
+          </Toast>
+        )}
+        {pastMsg && (
+          <Toast key={`past-${pastMsg}`} onDone={() => setPastMsg(null)}>
+            {pastMsg}
+          </Toast>
+        )}
+        {levelNote && !customer && (
+          <Toast key={`level-${levelNote}`} tone="warn" onDone={() => setLevelNote(null)}>
+            {levelNote}
+          </Toast>
+        )}
+        {crewNote && !customer && (
+          <Toast key={`crew-${crewNote}`} tone="warn" onDone={() => setCrewNote(null)}>
+            {crewNote}
+          </Toast>
+        )}
+      </Toasts>
       <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start={inJob ? "customer" : "options"} />
       {holdAsk && (
         <HoldConfirm

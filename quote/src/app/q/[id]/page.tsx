@@ -7,6 +7,7 @@ import { BillingCard } from "@/components/BillingCard";
 import { Analysis } from "@/components/Analysis";
 import { CompanyCamPhotos } from "@/components/CompanyCamPhotos";
 import { ConversationDrawer } from "@/components/Conversation";
+import { JobDrawers } from "@/components/JobDrawers";
 import { CustomerCard } from "@/components/CustomerCard";
 import { LinkJob } from "@/components/LinkJob";
 import { PayoutCards } from "@/components/PayoutCards";
@@ -335,6 +336,14 @@ export default async function QuotePage({
       <>
         <TopBar email={email} quote={{ editHref: null, duplicateHref }} />
         {/* The customer's GHL conversation beside the lines being priced: staff only, never in Customer view. */}
+        {/* Rooms and Photos pull out from the right edge like Conversation (Albert, 2026-11-29), staff only. Before
+            ConversationDrawer, so its tab finds the column to join. */}
+        {!customer && quote.link && (
+          <JobDrawers
+            rooms={{ quoteRecordId: quote.link.quoteRecordId, quoteNumber: quote.link.quoteNumber, raw: roomsRaw, savedLabel: roomsSaved, count: roomsLog.rooms.length }}
+            photos={camUrl ? { quoteRecordId: quote.link.quoteRecordId, linkUrl: camUrl } : null}
+          />
+        )}
         {!customer && quote.link?.ghlContactId && <ConversationDrawer contactId={quote.link.ghlContactId} />}
         <PinOffset />
         <EditorClient
@@ -353,7 +362,8 @@ export default async function QuotePage({
           people={people}
           openOption={openOption}
           job={jobKey ? { key: jobKey, panel: jobPanel } : null}
-          jobTabs={jobTabs}
+          // On a computer Rooms and Photos are tabs on the screen's edge now (2026-11-29); a phone keeps them in its Job card.
+          jobTabs={!customer && quote.link ? jobTabs.filter((j) => j.key !== "rooms" && j.key !== "photos") : jobTabs}
           putOn={putOn ? { versionId: putOn.versionId, parts: [...putOn.parts] } : null}
           readOnly={locked}
           acceptedIds={[...acceptedIds]}

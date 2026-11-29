@@ -23,6 +23,24 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Notes pop up instead of pushing the quote down",
+    details: [
+      "Notes that only let you know something (\"Now measured…\", copied options, the quick form, service level and crew notes, restored unsaved changes) now pop up at the bottom of the screen and go by themselves, instead of sitting above the options and pushing them down. Close one with ×, or rest the pointer on it to keep it.",
+      "Errors that stop a save, and warnings on a line, stay where they are.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Rooms and Photos pull out from the side, like Conversation",
+    details: [
+      "On a computer, Rooms and Photos are tabs on the right edge of a quote, under Conversation. Click one to pull it out beside the quote, so you can price while you look at the rooms or the photos. Only one is open at a time.",
+      "Photos load from CompanyCam the first time you open them. On a phone, Rooms and Photos are still in the Job card.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "The save status sits under Save",
     details: [
       "\"No changes\", \"Saved\" and the rest now sit right under the Duplicate quote, Discard and Save buttons, with a faint divider between the buttons and the customer's details. In the slim header they stay on one line.",
