@@ -164,8 +164,9 @@ describe("booking step (Make, no sign-in)", () => {
 
   it("is one of the three paths the staff app lets through without a sign-in, besides signing in", () => {
     const proxy = all.find((f) => f.rel === "proxy.ts")!.text;
-    expect(proxy).toContain('matcher: ["/((?!_next/|brand/|favicon\\\\.ico|robots\\\\.txt).*)"]');
-    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week)/;");
+    // /icons/ (2026-11-29) is the home-screen icons, static like /brand/; the manifest is the one page added, exact match only.
+    expect(proxy).toContain('matcher: ["/((?!_next/|brand/|icons/|favicon\\\\.ico|robots\\\\.txt).*)"]');
+    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week|manifest\\.webmanifest$)/;");
     // Open tracking and acceptance (2026-10-27) are the other two key-gated routes; see their own blocks below.
     // Report a bug and Upload site sheet (2026-10-28) and Mark a payout card final (2026-11-04) are the API routes that are NOT open: the proxy signs people in first.
     // Project Week (2026-11-24) is key-gated; see its own block below.

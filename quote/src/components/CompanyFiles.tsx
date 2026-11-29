@@ -9,7 +9,7 @@ import { GROUP_NOTE, type FileGroup, type MenuFile } from "@/lib/files/sheets";
  * Customer view. Opens like the account menu: Escape or a click away closes it.
  */
 /** The files under their group headings, in the order they come. */
-function groupsOf(sheets: MenuFile[]): [FileGroup, MenuFile[]][] {
+export function groupsOf(sheets: MenuFile[]): [FileGroup, MenuFile[]][] {
   const out = new Map<FileGroup, MenuFile[]>();
   for (const s of sheets) out.set(s.group, [...(out.get(s.group) ?? []), s]);
   return [...out];

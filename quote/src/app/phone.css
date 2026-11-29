@@ -1,0 +1,115 @@
+/* ==========================================================================================================
+   The quote app on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-app-installable-phone-shell`).
+   The staff app installs to the home screen and gets its own phone shell instead of the desktop squeezed down.
+   Rules here apply at 640px wide or less, on staff pages only (they carry the .phonebar); a computer, a tablet and
+   the customer link `/c/…` look exactly as before. New phone work uses these tokens, never one-off sizes, and
+   goes here rather than as another block at the end of globals.css.
+   ========================================================================================================== */
+
+:root {
+  /* One spacing scale, one type scale, one tap size, one corner. */
+  --p-1: 4px; --p-2: 8px; --p-3: 12px; --p-4: 16px; --p-5: 24px;
+  --p-fs-s: 13px; --p-fs: 15px; --p-fs-l: 17px; --p-fs-xl: 20px; --p-fs-in: 16px;
+  --p-tap: 44px; --p-r: 12px;
+  --p-bar: 52px;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+}
+
+/* The phone header is drawn on every staff page and shown on a phone only. */
+.phonebar { display: none; }
+
+@media (max-width: 640px) {
+  /* ---------- Feels like an app: no grey flash on a tap, no rubber-band past the page, no double-tap zoom on
+     buttons, nothing under the notch or the home bar. ---------- */
+  html:has(.phonebar) { -webkit-tap-highlight-color: transparent; }
+  html:has(.phonebar) body { overscroll-behavior-y: none; min-height: 100dvh; padding-left: var(--safe-l); padding-right: var(--safe-r); }
+  html:has(.phonebar) :is(button, .btn, .tb-btn, .chip-btn, a.pm-item) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  html:has(.phonebar) .page { padding-bottom: calc(48px + var(--safe-b)); }
+
+  /* ---------- The header: ‹ Back, the page's name, ⋯. The desktop top bar steps aside. ---------- */
+  html:has(.phonebar) .topbar { display: none; }
+  .phonebar {
+    position: sticky; top: 0; z-index: 40;
+    display: grid; grid-template-columns: minmax(var(--p-tap), 1fr) auto minmax(var(--p-tap), 1fr); align-items: center;
+    min-height: calc(var(--p-bar) + var(--safe-t)); padding: var(--safe-t) var(--p-1) 0;
+    background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+    border-bottom: 1px solid transparent; transition: border-color .2s;
+  }
+  .phonebar.titled { border-bottom-color: var(--line); }
+  .pb-btn {
+    font: inherit; display: inline-flex; align-items: center; gap: 2px; min-width: var(--p-tap); min-height: var(--p-tap);
+    padding: 0 var(--p-2); border: 0; border-radius: 10px; background: none; color: var(--accent); cursor: pointer;
+  }
+  .pb-btn:active { background: var(--head); }
+  .pb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pb-back { justify-self: start; font-size: var(--p-fs-l); padding-left: 2px; }
+  .pb-more { justify-self: end; position: relative; color: var(--fg); }
+  .pb-more .tb-badge { position: absolute; top: 4px; right: 2px; }
+  .pb-brand { justify-self: start; display: inline-grid; place-items: center; min-width: var(--p-tap); min-height: var(--p-tap); }
+  /* The name shows once the page's own heading has scrolled under the bar (iOS-style), so it never says it twice. */
+  .pb-title { max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--p-fs-l); font-weight: 650; color: var(--fg); opacity: 0; transition: opacity .15s; }
+  .phonebar.titled .pb-title { opacity: 1; }
+  /* A page with no heading of its own shows the name all the time. */
+  html:not(:has(.page h1, .pagehead h1)) .pb-title { opacity: 1; }
+}
+
+/* ---------- The bottom sheet (Sheet.tsx). Drawn on a phone; a computer only ever opens it from the phone header. ---------- */
+.psheet { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; }
+.psheet-shade { position: absolute; inset: 0; background: rgba(20, 30, 45, .38); animation: psheet-fade .2s ease-out; }
+.psheet-panel {
+  position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 40px - var(--safe-t, 0px));
+  background: var(--card); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 40px rgba(20, 30, 45, .2);
+  animation: psheet-up .24s cubic-bezier(.2, .8, .2, 1); transition: translate .2s ease-out; outline: 0;
+}
+.psheet-panel.dragging { transition: none; }
+.psheet-top { position: relative; flex: none; display: grid; grid-template-columns: 1fr; align-items: center; min-height: 52px; padding: 14px 56px 6px var(--p-4, 16px); touch-action: none; cursor: grab; }
+.psheet-grab { position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 999px; background: var(--line-strong); }
+.psheet-h { font-size: var(--p-fs-l, 17px); font-weight: 650; color: var(--fg); }
+.psheet-x { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--fg-dim); cursor: pointer; }
+.psheet-x:active { background: var(--head); }
+.psheet-b { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--p-2, 8px) var(--p-4, 16px) calc(var(--p-5, 24px) + var(--safe-b, 0px)); }
+.psheet-foot { flex: none; display: flex; gap: 10px; padding: 12px 16px calc(12px + var(--safe-b, 0px)); border-top: 1px solid var(--line-strong); background: var(--card); }
+.psheet-foot .btn { flex: 1 1 0; min-height: 44px; justify-content: center; font-size: 15px; }
+.psheet-b:has(+ .psheet-foot) { padding-bottom: var(--p-4, 16px); }
+/* Report a bug opens its form from inside the sheet: it goes over the sheet. */
+.psheet .modal { z-index: 70; }
+@keyframes psheet-up { from { transform: translateY(100%); } }
+@keyframes psheet-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .psheet-panel, .psheet-shade { animation: none; } }
+
+/* ---------- The ⋯ menu inside the sheet. ---------- */
+.pm { display: grid; gap: var(--p-3, 12px); }
+.pm-view { display: grid; gap: 6px; padding: var(--p-3, 12px); border-radius: var(--p-r, 12px); background: var(--card-2); border: 1px solid var(--line); }
+.pm-view .viewsw { justify-self: start; min-height: 40px; font-size: 14px; }
+.pm-view .viewsw .viewsw-eye { display: none; }
+.pm-view .viewsw .viewsw-lbl { display: inline; }
+.pm-note { font-size: var(--p-fs-s, 13px); color: var(--fg-dim); }
+.pm-list, .pm-files, .pm-acct { display: grid; border-radius: var(--p-r, 12px); border: 1px solid var(--line); overflow: hidden; }
+.pm-item {
+  font: inherit; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--p-3, 12px);
+  width: 100%; min-height: 48px; padding: 0 var(--p-4, 16px); border: 0; border-top: 1px solid var(--line); background: var(--card);
+  color: var(--fg); font-size: var(--p-fs, 15px); text-align: left; text-decoration: none; cursor: pointer;
+}
+.pm-list > .pm-item:first-child, .pm-group > .pm-item:nth-child(2), .pm-acct form:first-child .pm-item { border-top: 0; }
+.pm-item:active { background: var(--head); }
+.pm-ic { color: var(--fg-dim); }
+.pm-item .tb-badge { position: static; }
+.pm-out { color: var(--bad); }
+.pm-out .pm-ic { color: var(--bad); }
+/* Report a bug keeps its own button and form; in the list its button reads as one more row. */
+.pm-bug { border-top: 1px solid var(--line); }
+.pm-bug > .tb-btn { width: 100%; min-height: 48px; justify-content: flex-start; gap: var(--p-3, 12px); padding: 0 var(--p-4, 16px); border-radius: 0; color: var(--fg); font-size: var(--p-fs, 15px); font-weight: 400; }
+.pm-bug > .tb-btn svg { width: 20px; height: 20px; color: var(--fg-dim); margin-right: 2px; }
+.pm-bug > .tb-btn .lbl { display: inline; }
+.pm-group + .pm-group { border-top: 8px solid var(--bg); }
+.pm-gh { display: grid; gap: 2px; padding: var(--p-3, 12px) var(--p-4, 16px) var(--p-2, 8px); font-size: var(--p-fs-s, 13px); font-weight: 650; color: var(--fg); background: var(--card-2); }
+.pm-gh span { font-weight: 400; color: var(--fg-faint); }
+.pm-file { min-height: 56px; padding-top: 6px; padding-bottom: 6px; }
+.pm-ft { display: grid; min-width: 0; }
+.pm-ft b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-ft span { font-size: var(--p-fs-s, 13px); color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--head); color: var(--fg-dim); }
+.pm-em { display: grid; gap: 2px; padding: var(--p-3, 12px) var(--p-4, 16px); font-size: var(--p-fs-s, 13px); color: var(--fg-faint); background: var(--card-2); }
+.pm-em b { font-size: var(--p-fs, 15px); font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.pm-acct .pm-item, .pm-acct form .pm-item { border-top: 1px solid var(--line); }

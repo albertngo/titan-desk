@@ -9,13 +9,17 @@ import { AccountMenu } from "./AccountMenu";
 import { BuildLine } from "./BuildLine";
 import { CompanyFiles } from "./CompanyFiles";
 import { FollowUpBadge } from "./FollowUpBadge";
+import { PhoneBar } from "./PhoneBar";
 import { ReportBug } from "./ReportBug";
 import { ViewSwitch } from "./ViewSwitch";
 
 export async function TopBar({ email }: { email: string }) {
   const [customer, admin] = await Promise.all([customerView(), isAdminEmail(email)]);
+  const files = customer ? [] : [...companySheets(), ...(await companyDocs())];
   return (
     <>
+    {/* On a phone (2026-11-29) this bar is hidden and PhoneBar takes its place: Back, the page's name, and ⋯. */}
+    <PhoneBar email={email} admin={admin} customer={customer} files={files} bugs={bugReportsOn()} />
     <header className="topbar">
       {/* Which build is running (2026-11-03): internal, so not while a customer is looking. */}
       {!customer && <BuildLine />}
@@ -53,7 +57,7 @@ export async function TopBar({ email }: { email: string }) {
               </Link>
               {/* Company files (2026-11-07): the newest site sheets, each its own download; since 2026-11-23 also the
                   warranty, insurance and Project Expectations, live from OneDrive. */}
-              <CompanyFiles sheets={[...companySheets(), ...(await companyDocs())]} />
+              <CompanyFiles sheets={files} />
               {/* Report a bug (2026-10-28): staff only, and only once the Notion token is set. */}
               {!customer && bugReportsOn() && <ReportBug />}
             </div>
