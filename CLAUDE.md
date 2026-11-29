@@ -68,6 +68,7 @@ deployment with a write token.
   references). For any screen or component work in `web/` or `quote/`, load
   `design-taste-frontend` (new) or `redesign-existing-projects` (existing) and pick one to
   three references from `design-md-references`. Borrow structure, never another brand.
+  For phone-first screens, also load `mobile-app-ui-design`.
   Index and update notes: `.claude/skills/README.md`.
 - `.github/workflows/` — CI, scheduled syncs, migrations, schema-drift check.
 

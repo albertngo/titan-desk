@@ -71,3 +71,20 @@ Pinned at upstream commit `abeeaf95660ba9e8b7c753eb38f441ca707a8823` (2026-11-23
 
 To update: clone upstream, copy `skills/productivity/grill-me/SKILL.md` and `skills/productivity/grilling/SKILL.md`
 over the matching folders here, and update the commit above.
+
+## From [ceorkm/mobile-app-ui-design](https://github.com/ceorkm/mobile-app-ui-design)
+
+Pinned at upstream commit `0ad61f025fc647417d4b8fb0ca786cb493c5156a` (2026-10-28). The upstream
+README says MIT, but the repo ships no LICENSE file, so none sits beside it here.
+
+| Skill | Use it when |
+|---|---|
+| `mobile-app-ui-design` | Designing a phone-first screen, flow or component: thumb-zone actions, 8-point spacing, 60/30/10 colour, empty/loading/error/success states, and industry conventions (`references/industry-conventions.md`). |
+
+Use it alongside `design-taste-frontend` or `redesign-existing-projects`, not instead of them.
+Where it disagrees with those or with `unslop` (it suggests emojis on options, glows and
+`backdrop-blur`), the stricter rule wins. Left out on purpose: upstream's `README.md` and
+`INDEX.md`, which only describe the repo.
+
+To update: clone upstream, copy `SKILL.md` and `references/industry-conventions.md` over
+`mobile-app-ui-design/`, and update the commit above.
