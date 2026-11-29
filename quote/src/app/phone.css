@@ -630,3 +630,8 @@
   .page.is-editor .pc-acc .pc-sum .strong { margin: 4px 0; padding: 4px 0; }
   .page.is-editor .pc-acc .pc-sum .strong :is(dt, dd) { font-weight: 600; }
 }
+
+/* Blended Financials on a phone (2026-11-29): each row of the option list has its tick on the left. */
+.opick-ticked { display: flex; align-items: center; gap: 4px; }
+.opick-ticked > .opick-i { flex: 1; min-width: 0; }
+.opick-ticked > .btick { position: relative; top: auto; right: auto; flex: none; width: 22px; height: 22px; margin-left: var(--p-3); border-radius: 6px; }

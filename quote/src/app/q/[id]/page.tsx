@@ -53,11 +53,11 @@ import { choicesOf, isFollower, staffName } from "@/lib/editor/choices";
 import { parseRooms } from "@/lib/rooms/log";
 import { defaultOptionIds, parsePayouts, payoutCandidates } from "@/lib/payout/cards";
 import { loadPayees } from "@/lib/quotes/payouts";
-import { MoneyStrip } from "@/components/MoneyStrip";
 import { QuoteTabs } from "@/components/QuoteTabs";
 import { SEND_ORDER, startTab, tabsFor } from "@/lib/phone/tabs";
 import { Ph } from "@/components/Ph";
 import { OptionPicker } from "@/components/OptionPicker";
+import { BlendFinancials, BlendMoneyStrip, BlendTick } from "@/components/Blend";
 
 
 export const dynamic = "force-dynamic";
@@ -144,6 +144,17 @@ export default async function QuotePage({
     };
   });
   const pickedId = option ? (tabOptions.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
+  // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): ticked
+  // options add up in Financials; the accepted ones always. Staff only, kept on this device per version.
+  const blendKey = customer ? null : quote.id;
+  const blendFigures = quote.options.map((o) => ({
+    id: o.id,
+    notOffered: o.notOffered === true,
+    accepted: acceptedIds.has(o.id),
+    name: staffName(quote.options, o),
+    totals: optionTotals(o.lines, quote.discountRate, optionHst(quote, o)),
+    lines: o.lines,
+  }));
 
   // Sending (milestone 4): the Send card, built the same way here and in the editor (2026-11-06).
   const sending = await sendCardData(quote, customer);
@@ -501,7 +512,7 @@ export default async function QuotePage({
               // quote's other tabs (Rooms, Site sheet, Photos, Analysis) in their own column on the right.
               <nav className="ed-tabs" aria-label="Options" data-ph="options">
                 <div className="ed-opts">
-                  <OptionPicker items={picker} currentId={pickedId} />
+                  <OptionPicker items={picker} currentId={pickedId} blendKey={blendKey} />
                   {tabGroups.groups.map((g) => (
                     <div className="tab-grp" key={g.scope}>
                       {tabGroups.split && <span className="tab-scope">{g.scope}</span>}
@@ -517,6 +528,7 @@ export default async function QuotePage({
                               aria-current={option && grp.some((x) => x.id === option.id) ? "page" : undefined}
                               title={o.notOffered ? "Not offered: never sent to the customer" : undefined}
                             >
+                              {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted }} label={o.name || "this option"} />}
                               {accepted && <span className="t-acc">✓ Accepted</span>}
                               {o.notOffered && <span className="t-off">Not offered</span>}
                               {o.part && <span className="t-part">{o.part}</span>}
@@ -571,11 +583,11 @@ export default async function QuotePage({
             {/* The option's money on a phone (2026-11-29): pinned under the switch, the full Financials one tap away. */}
             {option && totals && !jobView && (
               <Ph tab="options" only>
-                <MoneyStrip
-                  name={option.name || "Untitled"}
-                  total={money(totals.total)}
-                  margin={customer ? null : pct(totals.marginPct, 1) || null}
-                  profit={customer ? null : money(totals.profit)}
+                <BlendMoneyStrip
+                  blendKey={blendKey ?? quote.id}
+                  options={blendKey ? blendFigures : []}
+                  customer={customer}
+                  single={{ name: option.name || "Untitled", total: money(totals.total), margin: customer ? null : pct(totals.marginPct, 1) || null, profit: customer ? null : money(totals.profit) }}
                 >
                   <Financials
                     schedule={optionSchedule(quote, option)}
@@ -586,7 +598,7 @@ export default async function QuotePage({
                     agrees={parityDiffs(totals, option.airtable).length === 0}
                     customer={customer}
                   />
-                </MoneyStrip>
+                </BlendMoneyStrip>
               </Ph>
             )}
 
@@ -638,6 +650,7 @@ export default async function QuotePage({
             <div className="stack">
               {/* Financials first, so it stays in view as the column follows the scroll (Albert, 2026-11-29). */}
               <Ph tab="none">
+              <BlendFinancials blendKey={blendKey ?? quote.id} options={blendKey ? blendFigures : []} customer={customer}>
               <Financials
                 schedule={optionSchedule(quote, option)}
                 lines={scheduleLines(option)}
@@ -647,6 +660,7 @@ export default async function QuotePage({
                 agrees={parityDiffs(totals, option.airtable).length === 0}
                 customer={customer}
               />
+              </BlendFinancials>
               </Ph>
               <Ph tab="send" order={SEND_ORDER.change}>{changeCard}</Ph>
               <Ph tab="send" order={SEND_ORDER.accepted}>{acceptedCard}</Ph>

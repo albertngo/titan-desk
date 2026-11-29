@@ -141,6 +141,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Options on a phone are a picker (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-phone-option-picker`): a button and a list of every option, quote page and editor.
 - The editor on a phone like the quote view (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-tabs`): tabs, sticky money strip, Save at the top, a tidier line sheet.
 - One screen for a quote (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen`): `/q/<id>` opens the editor for editable versions; `/edit` forwards; Financials sticky on a computer.
+- Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): tick options to add them up; accepted always in, Not offered never; device only.
 
 ## Hard rules
 

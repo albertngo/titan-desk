@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "new",
+    title: "Tick options to add them up in Financials",
+    details: [
+      "Each option tab now has a tick in its corner (on a phone, beside each option in the list). Tick two or more and Financials shows them added together, \"Blended: N options\": subtotal, discount, profit, cost and margin, and the money strip on a phone shows the blended total. Nothing ticked shows the option you're on, as before.",
+      "On an accepted quote the accepted options are always ticked. Not offered options can't be ticked. Ticks are remembered on your own device only; they never change the quote or what the customer gets.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "changed",
     title: "One screen for a quote: open it and edit",
     details: [

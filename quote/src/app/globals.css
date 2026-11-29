@@ -3077,3 +3077,19 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .new-contractor .nc-f .in { width: 100%; }
 .new-contractor .nc-note { margin: 0; font-size: 12px; line-height: 1.45; }
 .new-contractor .nc-acts { display: flex; gap: 8px; }
+
+/* ---------- Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`):
+   a tick in each option tab's corner adds that option into Financials. Accepted options are ticked for good; Not offered
+   ones can't be. ---------- */
+.tab:has(> .btick) { position: relative; padding-right: 34px; }
+.btick { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--line-strong); border-radius: 5px; background: var(--card); color: transparent; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.btick::after { content: ""; position: absolute; inset: -13px; }
+.btick:hover { border-color: var(--accent); }
+.btick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btick.fixed { cursor: default; }
+.btick.fixed.on { background: var(--good); border-color: var(--good); }
+.btick.fixed:not(.on) { opacity: .35; cursor: not-allowed; }
+.tab[aria-current="page"] .btick { border-color: rgba(255, 255, 255, .75); background: transparent; }
+.tab[aria-current="page"] .btick.on { background: #fff; color: var(--accent); }
+.fin-names { margin: 0; padding: 10px 16px 0; font-size: 12.5px; color: var(--fg-dim); line-height: 1.4; }

@@ -18,6 +18,8 @@ export function Financials({
   customer,
   schedule = null,
   hideSchedule = false,
+  title = null,
+  names = [],
 }: {
   /** The version's payment schedule (2026-10-27); null = 35 / 35 / balance. */
   schedule?: PaymentSchedule | null;
@@ -29,6 +31,9 @@ export function Financials({
   customer: boolean;
   /** The editor (Albert, 2026-11-26: "the payment schedule for the right side card can be omitted"): its terms show it. */
   hideSchedule?: boolean;
+  /** Blended Financials (Albert, 2026-11-29): "Blended: N options" over the sum of the ticked options, and their names. */
+  title?: string | null;
+  names?: string[];
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
   const flags = lines.flatMap(lineFlags);
@@ -39,7 +44,8 @@ export function Financials({
   return (
     <aside className="stack">
       <section className="card">
-        <div className="card-h">{customer ? "Price" : "Financials"}</div>
+        <div className="card-h">{title ?? (customer ? "Price" : "Financials")}</div>
+        {names.length > 0 && <p className="fin-names">{names.join(" + ")}</p>}
         <div className="fin">
           <div className="txt">
             <div className="k">Subtotal</div>

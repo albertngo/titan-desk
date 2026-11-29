@@ -78,6 +78,7 @@ import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
 import { MoneyStrip } from "../MoneyStrip";
+import { BlendFinancials, BlendMoneyStrip, BlendTick, type BlendFigures } from "../Blend";
 import { Ph } from "../Ph";
 import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
@@ -497,6 +498,13 @@ export default function Editor({
   const t = option ? optionTotals(option.lines, quote.discountRate, hstOn) : null;
   // A change is the whole project, every option of it (2026-10-31: options stay apart), so it compares as one sum.
   const changeTotal = version.change ? quote.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, quote.discountRate, (o.showHst ?? quote.showHst)).total, 0) : null;
+  // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
+  // option's figures, so the ticked ones add up as they are edited. Staff only; kept on this device per version.
+  const blendKey = customer ? null : version.id;
+  const blendFigures = useMemo<BlendFigures[]>(
+    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
+    [quote],
+  );
   // What this option would cost with each crew (lines set by hand stay as they are).
   const crews = useMemo(() => (option && !customer ? compareCrews(quote, option.id, pricing) : []), [quote, option, pricing, customer]);
 
@@ -1200,7 +1208,7 @@ export default function Editor({
                 };
               });
               const current = option ? (heads.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
-              return <OptionPicker items={items} currentId={inJob ? null : current} onPick={pickOption} />;
+              return <OptionPicker items={items} currentId={inJob ? null : current} onPick={pickOption} blendKey={blendKey} />;
             })()}
             {scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.map((g, i, all) => (
               // Each scope is its own row, its label in a fixed column so wrapped tabs still line up (2026-11-01);
@@ -1210,6 +1218,7 @@ export default function Editor({
                 <div className="tab-grp-t">
                 {g.options.map((o) => (
                   <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={!inJob && option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => pickOption(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
+                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true }} label={o.name || "this option"} />}
                     {o.notOffered && <span className="t-off">Not offered</span>}
                     {o.part && <span className="t-part">{o.part}</span>}
                     <span className="t-name">
@@ -1298,9 +1307,15 @@ export default function Editor({
               financials… lets adopt that"): the quote view's strip; the full Financials open from it. */}
           {option && t && (
             <Ph tab="options" only>
-              <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
-                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
-              </MoneyStrip>
+              {blendKey ? (
+                <BlendMoneyStrip blendKey={blendKey} options={blendFigures} customer={customer} single={{ name: option.name || "Untitled", total: money(t.total), margin: t.marginPct === null ? null : pct(t.marginPct, 1), profit: money(t.profit) }}>
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                </BlendMoneyStrip>
+              ) : (
+                <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                </MoneyStrip>
+              )}
             </Ph>
           )}
 
@@ -1936,7 +1951,17 @@ export default function Editor({
         </div>
 
         <aside className="ed-side" hidden={inJob}>
-          {option && t && <Ph tab="none"><Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule /></Ph>}
+          {option && t && (
+            <Ph tab="none">
+              {blendKey ? (
+                <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer}>
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                </BlendFinancials>
+              ) : (
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+              )}
+            </Ph>
+          )}
           {slots.customer ? (
             <Ph tab="customer">{slots.customer}</Ph>
           ) : (
