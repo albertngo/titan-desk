@@ -1123,9 +1123,9 @@ export default function Editor({
         </div>
         {/* The customer information in the header on a computer (Albert, 2026-11-29: "Can we move this up to here"). */}
         {slots.headCustomer}
-        <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
-          {readOnly ? (version.status ?? "Locked") : statusWords({ changed, autoOn, auto, keptAt: savedAt })}
-        </span>
+        {/* The status sits right under the buttons (Albert, 2026-11-29: "put right under the duplicate, discard and save
+            button directly"); on a narrow screen this box is display: contents and the grid places both as before. */}
+        <div className="ed-head-r">
         <div className={isDraft ? "actions is-draft" : "actions"}>
           {slots.actions}
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
@@ -1154,6 +1154,10 @@ export default function Editor({
               {saving ? "Saving…" : version.change ? `Save change ${version.change.no}` : "Save"}
             </button>
           )}
+        </div>
+        <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
+          {readOnly ? (version.status ?? "Locked") : statusWords({ changed, autoOn, auto, keptAt: savedAt })}
+        </span>
         </div>
       </div>
       {/* On a phone a draft's Save is the pill at the top, where the quote view has Edit, and Discard a small link beside

@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "The save status sits under Save",
+    details: [
+      "\"No changes\", \"Saved\" and the rest now sit right under the Duplicate quote, Discard and Save buttons, with a faint divider between the buttons and the customer's details. In the slim header they stay on one line.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "fixed",
     title: "The slim header no longer squeezes the customer's details",
     details: [

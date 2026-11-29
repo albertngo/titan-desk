@@ -2488,7 +2488,10 @@ body { line-height: 20px; }
 .page { padding-top: 24px; }
 .pagehead h1, .ed-head h1 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; }
 .pagehead p { font-size: 14px; margin-top: 4px; }
-.ed-head > .actions { align-self: flex-start; margin-top: 8px; }
+.ed-head > .ed-head-r { align-self: flex-start; margin-top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+/* A faint divider between the customer's figures and the buttons (Albert, 2026-11-29), like the one left of the figures. */
+@media (min-width: 761px) { .ed-head:has(> .ed-chead) > .ed-head-r { border-left: 1px solid var(--line); padding-left: 16px; } }
+@media (max-width: 760px) { .ed-head > .ed-head-r { display: contents; } }
 .crumb { font-size: 13px; }
 .btn { font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 16px; gap: 8px; border-radius: 8px; border-color: var(--line-strong); transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
 .btn:hover { border-color: var(--line-strong); background: var(--card-2); color: var(--fg); }
@@ -3120,7 +3123,7 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 @media (min-width: 641px) {
   .page:not(.is-change) .ed-head { transition: padding .16s ease; }
   .page:not(.is-change) .ed-head.slim { flex-wrap: nowrap; padding-top: 6px; padding-bottom: 6px; align-items: center; }
-  .ed-head.slim > .status, .ed-head.slim > .actions { flex: 0 0 auto; white-space: nowrap; }
+  .ed-head.slim .ed-head-r > .status, .ed-head.slim .ed-head-r > .actions { flex: 0 0 auto; white-space: nowrap; }
   .ed-head.slim .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .ed-head.slim .titles > :not(h1, .crumb) { display: none; }
   .ed-head.slim .crumb { margin: 0; white-space: nowrap; }
@@ -3132,7 +3135,7 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
   .ed-head.slim .titles { flex: 0 0 auto; max-width: 40%; }
   .ed-head.slim .ed-chead-f { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
   .ed-head.slim .ed-chead-f > div { flex: 0 0 auto; white-space: nowrap; }
-  .ed-head.slim > .actions { margin-top: 0; align-self: center; }
+  .ed-head.slim > .ed-head-r { margin-top: 0; align-self: center; flex: 0 0 auto; flex-direction: row-reverse; align-items: center; gap: 12px; }
   .ed-head.slim .btn { padding-top: 5px; padding-bottom: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .page:not(.is-change) .ed-head { transition: none; } }
