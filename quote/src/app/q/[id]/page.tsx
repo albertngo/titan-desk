@@ -20,7 +20,7 @@ import { TopBar } from "@/components/TopBar";
 import { airtableRecordUrl, T } from "@/lib/airtable/fields";
 import { requireQuoter } from "@/lib/auth";
 import { optionHst, optionTotals, parityDiffs } from "@/lib/calc";
-import { money } from "@/lib/format";
+import { money, pct } from "@/lib/format";
 import { jobChoices } from "@/lib/quotes/link";
 import { billingState } from "@/lib/quotes/billing";
 import { firstOpenOption, partKey, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
@@ -47,6 +47,11 @@ import { choicesOf, isFollower, staffName } from "@/lib/editor/choices";
 import { parseRooms } from "@/lib/rooms/log";
 import { defaultOptionIds, parsePayouts, payoutCandidates } from "@/lib/payout/cards";
 import { loadPayees } from "@/lib/quotes/payouts";
+import { MoneyStrip } from "@/components/MoneyStrip";
+import { QuoteTabs } from "@/components/QuoteTabs";
+import { SEND_ORDER, startTab, tabsFor } from "@/lib/phone/tabs";
+import { Ph } from "@/components/Ph";
+
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Quote" };
@@ -100,6 +105,10 @@ export default async function QuotePage({
   const putOn = loadedContract && contractId && !quote.changeNo ? { versionId: contractId, parts: new Set(contractParts(loadedContract.contract)) } : null;
   const acceptedIds = new Set(agreed && quote.acceptance ? picksOf(quote.acceptance).flatMap((p) => (p.ref ? [p.ref] : [])) : []);
   const jobs = unlinked ? await jobChoices(unlinked.quoteRecordId) : null;
+  // Edit opens the editor on the option being viewed (Albert, 2026-11-29), on a phone and a computer alike.
+  const editHref = locked ? null : `/q/${quote.id}/edit${option ? `?opt=${option.id}` : ""}`;
+  const duplicateHref = !customer && quote.options.length > 0 ? `/new?from=${quote.id}` : null;
+  const jobView = showRooms || showSheet || showPayouts || showPhotos;
 
   // Sending (milestone 4): the Send card, built the same way here and in the editor (2026-11-06).
   const sending = await sendCardData(quote, customer);
@@ -222,10 +231,10 @@ export default async function QuotePage({
 
   return (
     <>
-      <TopBar email={email} />
+      <TopBar email={email} quote={{ editHref, duplicateHref }} />
       {/* The customer's GHL conversation, docked to the right edge: staff only, so Customer view never has it, and never on a quote with no contact. */}
       {!customer && quote.link?.ghlContactId && <ConversationDrawer contactId={quote.link.ghlContactId} />}
-      <div className="page">
+      <div className="page is-quote">
         {/* Option C everywhere (Albert, 2026-11-01): the same compact header as the editor, the main action on the right. */}
         <div className="pagehead ed-head">
           <div className="titles">
@@ -249,7 +258,7 @@ export default async function QuotePage({
               )}
               {/* Create CompanyCam + folder (2026-11-16): the booked steps for a job never booked. Staff only, until the links exist. */}
               {!customer && quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && <JobFilesButton versionId={quote.id} />}
-              {!locked && <Link className="btn primary" href={`/q/${quote.id}/edit`}>Edit quote</Link>}
+              {editHref && <Link className="btn primary" href={editHref}>Edit quote</Link>}
             </div>
           )}
         </div>
@@ -257,19 +266,55 @@ export default async function QuotePage({
         <div id="conv-slot" className="conv-slot" />
         {/* The send history at the top of the left column (Albert, 2026-11-20): small, scrollable, not sticky, a Pop out
             for the whole of it. Staff only. */}
-        {!customer && quote.link?.quoteRecordId && <HistoryPanel quoteRecordId={quote.link.quoteRecordId} versionId={quote.id} status={quote.status} />}
+        {!customer && quote.link?.quoteRecordId && (
+          <div className="ph-wrap ph-hist" data-ph="send">
+            <HistoryPanel quoteRecordId={quote.link.quoteRecordId} versionId={quote.id} status={quote.status} />
+          </div>
+        )}
 
         <div className={`layout ed-layout${option && totals ? "" : " full"}`}>
           <div className="stack">
-            {unlinked && jobs && <LinkJob quoteRecordId={unlinked.quoteRecordId} quoteNumber={unlinked.quoteNumber} jobs={jobs} />}
+            <Ph tab="customer">{unlinked && jobs && <LinkJob quoteRecordId={unlinked.quoteRecordId} quoteNumber={unlinked.quoteNumber} jobs={jobs} />}</Ph>
 
             {/* Address arrived (2026-10-27): a quote still without an address reads the customer's messages for one. Staff only. */}
-            {!customer && quote.link?.ghlContactId && !quote.link.projectNumber && <AddressScan quoteRecordId={quote.link.quoteRecordId} skip={Boolean(quote.siteAddress)} />}
+            <Ph tab="customer">{!customer && quote.link?.ghlContactId && !quote.link.projectNumber && <AddressScan quoteRecordId={quote.link.quoteRecordId} skip={Boolean(quote.siteAddress)} />}</Ph>
 
-            <CustomerCard quote={quote} />
+            <Ph tab="customer">
+              <CustomerCard quote={quote} />
+            </Ph>
+
+            {/* The job's own pages, on a phone (Albert, 2026-11-29): the computer has them beside the option tabs. */}
+            {!customer && (
+              <Ph tab="customer" only>
+                <section className="card ph-job">
+                  <div className="card-h">Job</div>
+                  <nav className="ph-job-l" aria-label="The job">
+                    <Link href={`/q/${quote.id}?opt=rooms`} aria-current={showRooms ? "page" : undefined}>
+                      Rooms{roomsLog.rooms.length > 0 && <span>{roomsLog.rooms.length}</span>}
+                    </Link>
+                    <Link href={`/q/${quote.id}?opt=sheet`} aria-current={showSheet ? "page" : undefined}>
+                      Site sheet{sheetStored && <span>{sheetStored.checked ? "checked" : "to check"}</span>}
+                    </Link>
+                    {camUrl && (
+                      <Link href={`/q/${quote.id}?opt=photos`} aria-current={showPhotos ? "page" : undefined}>
+                        Photos
+                      </Link>
+                    )}
+                    <Link href={`/q/${quote.id}?opt=payouts`} aria-current={showPayouts ? "page" : undefined}>
+                      Payouts{payoutsStored && payoutsStored.cards.length > 0 && <span>{payoutsStored.cards.length}</span>}
+                    </Link>
+                  </nav>
+                  {quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && (
+                    <div className="ph-job-f">
+                      <JobFilesButton versionId={quote.id} />
+                    </div>
+                  )}
+                </section>
+              </Ph>
+            )}
 
             {quote.legacyLineCount > 0 && (
-              <p className="card banner warn">
+              <p className="card banner warn" data-ph="customer">
                 {quote.legacyLineCount} line{quote.legacyLineCount === 1 ? " is" : "s are"} in the old A/B/C format and
                 belong to no option, so they are not shown. <a href={airtableUrl} target="_blank" rel="noreferrer">Open in Airtable</a> to see them.
               </p>
@@ -278,7 +323,7 @@ export default async function QuotePage({
             {(quote.options.length > 0 || !customer) && (
               // The same options panel as the editor (2026-11-01): one row per scope, its label in a fixed column, and the
               // quote's other tabs (Rooms, Site sheet, Photos, Analysis) in their own column on the right.
-              <nav className="ed-tabs" aria-label="Options">
+              <nav className="ed-tabs" aria-label="Options" data-ph="options">
                 <div className="ed-opts">
                   {tabGroups.groups.map((g) => (
                     <div className="tab-grp" key={g.scope}>
@@ -349,9 +394,19 @@ export default async function QuotePage({
               </nav>
             )}
 
+            {/* Analysis on a phone (2026-11-29): it compares the options, so it sits on the Options tab under the switch. */}
+            {quote.options.length > 0 && (
+              <Ph tab="options" only>
+                <Link className="ph-link" href={`/q/${quote.id}?opt=analysis`} aria-current={showAnalysis ? "page" : undefined}>
+                  <span>Analysis</span>
+                  <span className="faint">Compare the options</span>
+                </Link>
+              </Ph>
+            )}
+
             {/* The floorings of the option open (2026-11-27): one option the customer chooses a flooring in, each priced on its own. */}
             {floorings.length > 1 && option && (
-              <nav className="q-floorings" aria-label="Floorings the customer can choose">
+              <nav className="q-floorings" aria-label="Floorings the customer can choose" data-ph="options">
                 <span className="faint">Floorings to choose from</span>
                 {floorings.map((o, i) => (
                   <Link key={o.id} className="q-flooring" href={`/q/${quote.id}?opt=${o.id}`} aria-current={o.id === option.id ? "page" : undefined}>
@@ -366,6 +421,29 @@ export default async function QuotePage({
               </nav>
             )}
 
+            {/* The option's money on a phone (2026-11-29): pinned under the switch, the full Financials one tap away. */}
+            {option && totals && !jobView && (
+              <Ph tab="options" only>
+                <MoneyStrip
+                  name={option.name || "Untitled"}
+                  total={money(totals.total)}
+                  margin={customer ? null : pct(totals.marginPct, 1) || null}
+                  profit={customer ? null : money(totals.profit)}
+                >
+                  <Financials
+                    schedule={optionSchedule(quote, option)}
+                    lines={scheduleLines(option)}
+                    t={totals}
+                    discountRate={quote.discountRate}
+                    showHst={hstOn}
+                    agrees={parityDiffs(totals, option.airtable).length === 0}
+                    customer={customer}
+                  />
+                </MoneyStrip>
+              </Ph>
+            )}
+
+            <Ph tab={jobView ? "customer" : "options"}>
             {showPayouts ? (
               payoutTab ?? (
                 <section className="card">
@@ -429,26 +507,34 @@ export default async function QuotePage({
                 <p className="empty">This quote has no options yet.</p>
               </section>
             )}
+            </Ph>
             {/* The work tabs (Rooms, Site sheet, Payouts, Photos) show their own content only: the quote's own cards (Send, History…) stay on the option tabs and Analysis (Albert, 2026-11-05). */}
             {!(option && totals) && !(showRooms || showSheet || showPayouts || showPhotos) && (
               <>
-                {changeCard}
-                {acceptedCard}
-                {billingCard}
-                {acceptCard}
-                {send}
-                {historyCard}
+                <Ph tab="send" order={SEND_ORDER.change}>{changeCard}</Ph>
+                <Ph tab="send" order={SEND_ORDER.accepted}>{acceptedCard}</Ph>
+                <Ph tab="send" order={SEND_ORDER.billing}>{billingCard}</Ph>
+                <Ph tab="send" order={SEND_ORDER.accept}>{acceptCard}</Ph>
+                <Ph tab="send" order={SEND_ORDER.send}>{send}</Ph>
+                <Ph tab="send" order={SEND_ORDER.editLog}>{historyCard}</Ph>
               </>
+            )}
+            {/* The Send tab with nothing on it, on a phone: say why rather than show an empty screen. */}
+            {!customer && (jobView || ![changeCard, acceptedCard, billingCard, acceptCard, send].some(Boolean)) && (
+              <Ph tab="send" order={0} only>
+                <p className="card ph-empty">{jobView ? "The Send card is on the quote's options. Open one from the Options tab." : "Nothing to send from this version yet. Send it from the editor's Send card."}</p>
+              </Ph>
             )}
           </div>
 
           {option && totals && (
             <div className="stack">
-              {changeCard}
-              {acceptedCard}
-              {billingCard}
-              {acceptCard}
-              {send}
+              <Ph tab="send" order={SEND_ORDER.change}>{changeCard}</Ph>
+              <Ph tab="send" order={SEND_ORDER.accepted}>{acceptedCard}</Ph>
+              <Ph tab="send" order={SEND_ORDER.billing}>{billingCard}</Ph>
+              <Ph tab="send" order={SEND_ORDER.accept}>{acceptCard}</Ph>
+              <Ph tab="send" order={SEND_ORDER.send}>{send}</Ph>
+              <Ph tab="none">
               <Financials
                 schedule={optionSchedule(quote, option)}
                 lines={scheduleLines(option)}
@@ -458,10 +544,13 @@ export default async function QuotePage({
                 agrees={parityDiffs(totals, option.airtable).length === 0}
                 customer={customer}
               />
-              {historyCard}
+              </Ph>
+              <Ph tab="send" order={SEND_ORDER.editLog}>{historyCard}</Ph>
             </div>
           )}
         </div>
+        {/* The quote page's tabs on a phone (2026-11-29); hidden on a computer. */}
+        <QuoteTabs tabs={tabsFor({ customer, chat: Boolean(!customer && quote.link?.ghlContactId) })} start={startTab(opt)} />
       </div>
     </>
   );

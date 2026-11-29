@@ -21,6 +21,7 @@ import { money, pct, rate } from "@/lib/format";
 import type { QuoteLine, QuoteOption } from "@/lib/quotes/types";
 import { optionScope, stairsOptionLines } from "@/lib/quotes/scope";
 import { wordsOnly } from "@/lib/send/copy";
+import { LineSheets } from "./LineSheets";
 
 const LABEL: Record<keyof OptionTotals, string> = {
   preDiscount: "Pre-discount",
@@ -111,9 +112,32 @@ function Row({ l, n, customer, lump, stairsOpt = false, rateCol = !lump, prelim 
   const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
   // Stairs are one price for the customer (2026-10-28): in Customer view an included stair line keeps its quantity, never a price.
   const stairPrice = customer && (sectionOf(l) === "Stairs" || stairsOpt) && l.include;
+  // On a phone (2026-11-29) the line is one short row; a tap opens it, read only, with every figure below (LineSheets).
+  const showsPrice = !(lump || stairPrice);
+  const qtyWords = l.qty !== null ? `${rate(l.qty)}${l.uom ? ` ${l.uom}` : ""}${l.waste ? ` +${Math.round(l.waste * 100)}%` : ""}` : null;
+  const meta = [qtyWords && rateCol && !stairPrice ? `${qtyWords} × ${money(priceUsed(l))}` : qtyWords, customer ? null : l.contractor].filter(Boolean).join(" · ");
+  const amount = !l.include ? "optional" : showsPrice ? money(total) : "";
   return (
-    <tr className={l.include ? undefined : "off"}>
+    <tr className={l.include ? undefined : "off"} data-line={l.id}>
       <td className="idx">{n ?? ""}</td>
+      <td className="ph-sum">
+        <button type="button" className="ph-row" data-line-open aria-label={`Details of ${l.description ?? "this line"}`}>
+          <span className="ph-row-t">
+            <b>{l.description ?? "No description"}</b>
+            <span>{meta}</span>
+          </span>
+          <span className="ph-row-a">{amount}</span>
+          <span className="ph-row-c" aria-hidden>›</span>
+        </button>
+      </td>
+      <td className="ph-head">
+        <b>{l.description ?? "Line"}</b>
+        <button type="button" className="psheet-x" data-line-close aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </td>
       <td>
         {l.description ?? <span className="note">No description</span>}
         {(l.area || l.clientNote) && <span className="sub">{[l.area, l.clientNote].filter(Boolean).join(" · ")}</span>}
@@ -151,6 +175,20 @@ function Row({ l, n, customer, lump, stairsOpt = false, rateCol = !lump, prelim 
       ) : (
         <td className="r amt" data-label="Line total">{l.include ? money(total) : <span className="note">optional</span>}</td>
       )}
+      <td className="ph-foot">
+        <span className="ph-foot-t">
+          <span className="k">Line total</span>
+          <b>{amount || "In the one price"}</b>
+        </span>
+        {!customer && margin !== null && total !== null && cost !== null && (
+          <span className="ph-foot-m">
+            {money(total - cost)} profit
+            <br />
+            {pct(margin, 1)} margin
+          </span>
+        )}
+        <button type="button" className="btn primary" data-line-close>Done</button>
+      </td>
     </tr>
   );
 }
@@ -218,6 +256,7 @@ export function OptionSheet({
           customer && wordsOnly(given, preliminary === true) ? null : <p className="empty">This option has no lines yet.</p>
         ) : (
           <div className="tbl-wrap">
+            <LineSheets>
             <table className="items">
               <thead>
                 <tr>
@@ -273,6 +312,7 @@ export function OptionSheet({
                 })}
               </tbody>
             </table>
+            </LineSheets>
           </div>
         )}
         {/* Totals at the bottom of the lines, as on an invoice (Albert, 2026-11-01: "the totals should be at the bottom for intuitiveness"). */}

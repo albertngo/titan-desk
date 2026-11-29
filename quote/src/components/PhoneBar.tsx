@@ -51,11 +51,16 @@ const onPhone = (cb: () => void) => {
   return () => m.removeEventListener("change", cb);
 };
 
-export function PhoneBar({ email, admin, customer, files, bugs }: { email: string; admin: boolean; customer: boolean; files: MenuFile[]; bugs: boolean }) {
+/** The quote page's own actions (Albert, 2026-11-29): Edit beside ⋯, Duplicate inside it. Null leaves either out. */
+export type PhoneQuoteActions = { editHref: string | null; duplicateHref: string | null };
+
+export function PhoneBar({ email, admin, customer, files, bugs, quote = null }: { email: string; admin: boolean; customer: boolean; files: MenuFile[]; bugs: boolean; quote?: PhoneQuoteActions | null }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [shrunk, setShrunk] = useState(false);
+  // The page's own heading (the customer's name on a quote), said in the bar once it scrolls away (2026-11-29).
+  const [heading, setHeading] = useState<string | null>(null);
   const bar = useRef<HTMLElement>(null);
   // Only a phone asks the server for the Follow up count here; a computer's top bar already does.
   const phone = useSyncExternalStore(onPhone, () => window.matchMedia(PHONE).matches, () => false);
@@ -66,7 +71,10 @@ export function PhoneBar({ email, admin, customer, files, bugs }: { email: strin
   useEffect(() => {
     const h1 = document.querySelector(".page h1, .pagehead h1");
     if (!h1) return;
-    const io = new IntersectionObserver(([e]) => setShrunk(!e.isIntersecting), { rootMargin: `-${bar.current?.offsetHeight ?? 52}px 0px 0px 0px` });
+    const io = new IntersectionObserver(([e]) => {
+      setShrunk(!e.isIntersecting);
+      setHeading(h1.textContent?.trim() || null);
+    }, { rootMargin: `-${bar.current?.offsetHeight ?? 52}px 0px 0px 0px` });
     io.observe(h1);
     return () => io.disconnect();
   }, [path]);
@@ -95,19 +103,35 @@ export function PhoneBar({ email, admin, customer, files, bugs }: { email: strin
             <span>Back</span>
           </button>
         )}
-        <span className="pb-title">{titleOf(path)}</span>
-        <button type="button" className="pb-btn pb-more" aria-haspopup="dialog" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(true)}>
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="currentColor">
-            <circle cx="5" cy="12" r="1.8" />
-            <circle cx="12" cy="12" r="1.8" />
-            <circle cx="19" cy="12" r="1.8" />
-          </svg>
-          {phone && !customer && <FollowUpBadge />}
-        </button>
+        <span className="pb-title">{heading ?? titleOf(path)}</span>
+        <span className="pb-right">
+          {quote?.editHref && (
+            <Link className="pb-edit" href={quote.editHref}>
+              <span>Edit</span>
+            </Link>
+          )}
+          <button type="button" className="pb-btn pb-more" aria-haspopup="dialog" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="currentColor">
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </svg>
+            {phone && !customer && <FollowUpBadge />}
+          </button>
+        </span>
       </header>
 
       <Sheet open={open} onClose={close} title="Menu">
         <div className="pm" onClick={tapped}>
+        {quote?.duplicateHref && !customer && (
+          <div className="pm-list pm-quote">
+            <div className="pm-gh">This quote</div>
+            <Link className="pm-item" href={quote.duplicateHref}>
+              <Icon d="M8 8h12v12H8zM4 16V4h12" />
+              <span>Duplicate quote</span>
+            </Link>
+          </div>
+        )}
         <div className="pm-view">
           <ViewSwitch on={customer} />
           <span className="pm-note">{customer ? "Cost, margin and profit are hidden." : "Hides cost, margin and profit while a customer can see the screen."}</span>

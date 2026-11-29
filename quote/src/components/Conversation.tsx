@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { conversationAction } from "@/app/actions/conversation";
 import { callLength, emailPeek, photos, summarize, type Attachment, type Message, type ThreadSummary } from "@/lib/conversation/thread";
 import { ghlContactUrl } from "@/lib/ghl/ids";
+import { CONV_SET, CONV_STATE, type ConvState } from "@/lib/phone/conversationEvents";
 import type { ConversationResult } from "@/lib/quotes/types";
 
 /** How many of the latest messages open at once; "Show earlier" adds the rest. */
@@ -148,6 +149,20 @@ export function ConversationDrawer({ contactId, title, openSignal }: { contactId
     setClickedOpen(next);
     DRAWER.write(next);
   }
+
+  // The Chat tab opens and closes the drawer, and hears whether it is open and how many messages there are.
+  useEffect(() => {
+    const onSet = (e: Event) => {
+      const next = (e as CustomEvent<boolean>).detail === true;
+      setClickedOpen(next);
+      DRAWER.write(next);
+    };
+    window.addEventListener(CONV_SET, onSet);
+    return () => window.removeEventListener(CONV_SET, onSet);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent<ConvState>(CONV_STATE, { detail: { open, total: summary.total } }));
+  }, [open, summary.total]);
 
   // The page makes room while the panel is open (globals.css reads this), and Escape closes it.
   useEffect(() => {

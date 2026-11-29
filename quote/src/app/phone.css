@@ -134,21 +134,21 @@
   .ed-head { grid-template-columns: minmax(0, 1fr); }
   .ed-head .crumb { display: none; }
   .ed-head .status { grid-row: 2; }
-  .page:has(.ed-head) { padding-bottom: calc(104px + var(--safe-b)); }
-  .ed-head .actions, .ed-head .actions:has(.saveas) {
+  .page.is-editor { padding-bottom: calc(104px + var(--safe-b)); }
+  .is-editor .ed-head .actions, .is-editor .ed-head .actions:has(.saveas) {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
     display: flex; flex-wrap: wrap; gap: var(--p-2); justify-content: stretch;
     padding: var(--p-3) calc(var(--p-4) + var(--safe-r)) calc(var(--p-3) + var(--safe-b)) calc(var(--p-4) + var(--safe-l));
     background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
     border-top: 1px solid var(--line-strong); box-shadow: 0 -8px 24px rgba(20, 30, 45, .06);
   }
-  .ed-head .actions > .btn, .ed-head .actions > a.btn { flex: 1 1 0; min-height: 46px; border-radius: var(--p-r); font-size: var(--p-fs); padding: 0 var(--p-3); }
-  .ed-head .actions .ed-discard { flex: 0 0 auto; color: var(--fg-dim); }
-  .ed-head .actions .ed-discard.idle { display: none; }
-  .ed-head .actions .saveas { flex: 1 1 100%; display: flex; gap: var(--p-2); }
+  .is-editor .ed-head .actions > .btn, .is-editor .ed-head .actions > a.btn { flex: 1 1 0; min-height: 46px; border-radius: var(--p-r); font-size: var(--p-fs); padding: 0 var(--p-3); }
+  .is-editor .ed-head .actions .ed-discard { flex: 0 0 auto; color: var(--fg-dim); }
+  .is-editor .ed-head .actions .ed-discard.idle { display: none; }
+  .is-editor .ed-head .actions .saveas { flex: 1 1 100%; display: flex; gap: var(--p-2); }
   /* With Send in the bar, Save steps down to the second button: Send is the one blue one. */
-  .ed-head .actions:has(.ph-send) > .btn.primary:not(.ph-send) { background: var(--card); border-color: var(--line-strong); color: var(--fg); }
-  .ed-head .actions .btn.ph-send { display: inline-flex; }
+  .is-editor .ed-head .actions:has(.ph-send) > .btn.primary:not(.ph-send) { background: var(--card); border-color: var(--line-strong); color: var(--fg); }
+  .is-editor .ed-head .actions .btn.ph-send { display: inline-flex; }
 
   /* ---------- The option switch: one row of segments, the + last. ---------- */
   .ed-tabs { display: block; padding: var(--p-1); margin-bottom: var(--p-3); border: 0; border-radius: var(--p-r); background: var(--head); box-shadow: none; }
@@ -263,4 +263,101 @@
   .ed-tabs-add.ph-adding > .ph-sheet-h::before { content: ""; position: absolute; top: -2px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 999px; background: var(--line-strong); }
   .ed-tabs-add.ph-adding > .ph-sheet-h b { font-size: var(--p-fs-l); font-weight: 650; }
   .ed-tabs-add.ph-adding > .ph-sheet-h .psheet-x { top: 4px; right: -10px; }
+}
+
+/* ==========================================================================================================
+   The quote page on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-page-phone-tabs`). A tab bar of
+   its own along the bottom (QuoteTabs: Options, Customer, Send, Chat), Edit beside ⋯ in the phone bar and Duplicate
+   inside ⋯, the option's money pinned under the switch (MoneyStrip), and lines as short rows (LineSheets). The page's
+   blocks carry data-ph: a computer lays them out exactly as before (.ph-wrap is display: contents, .ph-only hidden).
+   ========================================================================================================== */
+
+.ph-wrap { display: contents; }
+.ph-only, .qtabs { display: none; }
+
+@media (max-width: 640px) {
+  /* ---------- The phone bar: Edit beside ⋯, and the count clear of the dots. ---------- */
+  .pb-right { justify-self: end; display: flex; align-items: center; }
+  .pb-edit { display: inline-flex; align-items: center; min-height: var(--p-tap); padding: 0 var(--p-1); text-decoration: none; }
+  .pb-edit span { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: var(--p-fs); font-weight: 600; }
+  .pb-edit:active span { background: #1a62e6; }
+  .pb-more .tb-badge { top: 2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+  .pm-quote .pm-gh { border-bottom: 1px solid var(--line); }
+
+  /* ---------- The page: blocks of the tab picked, in their phone order. ---------- */
+  .page.is-quote { display: flex; flex-direction: column; padding-bottom: calc(88px + var(--safe-b)); }
+  .page.is-quote > .ed-head { order: 0; }
+  .page.is-quote > .layout { order: 1; }
+  .page.is-quote > .ph-hist { order: 2; margin-top: var(--p-3); }
+  .page.is-quote .ph-wrap, .page.is-quote .ph-only { display: block; }
+  .page.is-quote .layout > .stack { gap: var(--p-3); }
+  .page.is-quote [data-ph="none"] { display: none; }
+  html:not([data-qtab]) .page.is-quote [data-ph]:not([data-ph="options"]),
+  html[data-qtab="options"] .page.is-quote [data-ph]:not([data-ph="options"]),
+  html[data-qtab="customer"] .page.is-quote [data-ph]:not([data-ph="customer"]),
+  html[data-qtab="send"] .page.is-quote [data-ph]:not([data-ph="send"]),
+  html[data-qtab="chat"] .page.is-quote [data-ph] { display: none; }
+  .page.is-quote [data-ph-o="0"] { order: 0; } .page.is-quote [data-ph-o="1"] { order: 1; } .page.is-quote [data-ph-o="2"] { order: 2; }
+  .page.is-quote [data-ph-o="3"] { order: 3; } .page.is-quote [data-ph-o="4"] { order: 4; } .page.is-quote [data-ph-o="5"] { order: 5; }
+  .page.is-quote [data-ph-o="6"] { order: 6; } .page.is-quote [data-ph-o="7"] { order: 7; }
+
+  /* The header: the name, the number and the status, compact. Edit and Duplicate live in the phone bar. */
+  .page.is-quote .ed-head .actions { display: none; }
+  .page.is-quote .ed-head h1 { font-size: 22px; }
+  .page.is-quote .ed-head .titles > p { font-size: var(--p-fs-s); color: var(--fg-dim); }
+  .page.is-quote .conv-slot { display: none; }
+
+  /* ---------- Options: the switch, Analysis, the money strip, the lines. ---------- */
+  .page.is-quote .ed-tabs { margin-bottom: 0; }
+  .page.is-quote .ed-tabs .tab .t-acc { font-size: 10px; color: var(--good); }
+  .ph-link { display: flex; align-items: center; gap: var(--p-2); min-height: var(--p-tap); padding: 0 var(--p-4); border: 1px solid var(--line); border-radius: var(--p-r); background: var(--card); color: var(--fg); font-size: var(--p-fs); font-weight: 600; text-decoration: none; }
+  .ph-link .faint { font-size: var(--p-fs-s); font-weight: 400; }
+  .ph-link::after { content: "›"; margin-left: auto; color: var(--fg-faint); font-size: 18px; }
+  .ph-link[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); }
+  .page.is-quote .ph-wrap:has(> .mstrip) { position: sticky; top: calc(var(--p-bar) + var(--safe-t)); z-index: 30; }
+  .mstrip {
+    font: inherit; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 12px; align-items: center; gap: var(--p-4);
+    width: 100%; min-height: 60px; padding: var(--p-2) var(--p-4); border: 1px solid var(--line); border-radius: var(--p-r);
+    background: rgba(255, 255, 255, .97); box-shadow: 0 6px 18px rgba(20, 30, 45, .08); color: var(--fg); text-align: left; cursor: pointer;
+  }
+  .mstrip:active { background: var(--head); }
+  .mstrip-t { display: grid; min-width: 0; }
+  .mstrip-k { font-size: var(--p-fs-s); color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mstrip-t b { font-size: var(--p-fs-xl); font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .mstrip-m { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+  .mstrip-m b { font-size: var(--p-fs); font-weight: 650; color: var(--good); }
+  .mstrip-m span { font-size: 11.5px; color: var(--fg-dim); }
+  .mstrip-c { color: var(--fg-faint); font-size: 18px; }
+  .mstrip-sheet > .card { border: 0; box-shadow: none; }
+  .mstrip-sheet .card-h:first-child { display: none; }
+
+  /* ---------- Customer: the Job card. ---------- */
+  .ph-job-l { display: grid; }
+  .ph-job-l a { display: flex; align-items: center; gap: var(--p-2); min-height: 48px; padding: 0 var(--p-4); border-top: 1px solid var(--line); color: var(--fg); font-size: var(--p-fs); text-decoration: none; }
+  .ph-job-l a:first-child { border-top: 0; }
+  .ph-job-l a span { padding: 1px 8px; border-radius: 999px; background: var(--head); color: var(--fg-dim); font-size: 12px; font-weight: 600; }
+  .ph-job-l a::after { content: "›"; margin-left: auto; color: var(--fg-faint); font-size: 18px; }
+  .ph-job-l a[aria-current="page"] { background: var(--accent-soft); }
+  .ph-job-f { padding: var(--p-3) var(--p-4) var(--p-4); border-top: 1px solid var(--line); }
+  .ph-job-f .btn { width: 100%; min-height: var(--p-tap); justify-content: center; }
+
+  /* ---------- Send: a word when there is nothing on it. ---------- */
+  .ph-empty { padding: var(--p-4); font-size: var(--p-fs); color: var(--fg-dim); }
+
+  /* ---------- Chat: the conversation fills the space between the bars. ---------- */
+  html[data-qtab="chat"] .conv-panel { top: calc(var(--p-bar) + var(--safe-t)); bottom: calc(60px + var(--safe-b)); left: 0; right: 0; width: auto; height: auto; max-height: none; border-radius: 0; z-index: 39; }
+  html[data-qtab="chat"] body { overflow: hidden; }
+
+  /* ---------- The tab bar. ---------- */
+  .qtabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 44; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    padding: 4px var(--safe-r) calc(4px + var(--safe-b)) var(--safe-l);
+    background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+    border-top: 1px solid var(--line-strong);
+  }
+  .qtab { font: inherit; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; border: 0; background: none; color: var(--fg-dim); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .qtab.on { color: var(--accent); }
+  .qtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+  .qtab-i { position: relative; display: grid; place-items: center; }
+  .qtab-n { position: absolute; top: -5px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 10px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 }
