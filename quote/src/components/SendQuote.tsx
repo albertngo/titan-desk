@@ -474,6 +474,8 @@ export function SendQuote({
             <p className="faint">No link and no open tracking yet. Sending here gives them the written copy; nothing goes unless you press Send.</p>
           </div>
         )}
+        {/* Goes out as, the editor's switch (2026-11-29): checked here, the last look before it goes. */}
+        {editor?.basis}
         {allProblems.length > 0 && (
           <div className="sq-msg warn">
             <b>Not ready to send</b>

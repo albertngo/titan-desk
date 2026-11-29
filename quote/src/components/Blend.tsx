@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { LineInput, OptionTotals } from "@/lib/calc";
 import { money, pct } from "@/lib/format";
-import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick, type BlendOption } from "@/lib/quotes/blend";
+import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick, heldBy, rivalsOf, type BlendOption } from "@/lib/quotes/blend";
 import { useBlendTicks } from "@/lib/quotes/blendTicks";
 import { Financials } from "./Financials";
 
@@ -13,13 +13,26 @@ import { Financials } from "./Financials";
  * Financials and money strip that add the ticked options up. Nothing ticked: the open option's own figures, as before.
  */
 
-/** The tick. It sits inside a tab (a link or a button), so it stops the press from also opening the option. */
-export function BlendTick({ blendKey, option, label }: { blendKey: string; option: BlendOption; label: string }) {
+/**
+ * The tick. It sits inside a tab (a link or a button), so it stops the press from also opening the option. `among` is
+ * every option, so a tick switches within its space (2026-11-29): ticking one alternative takes the tick off the others.
+ */
+export function BlendTick({ blendKey, option, label, among = [] }: { blendKey: string; option: BlendOption; label: string; among?: BlendOption[] }) {
   const [ticked, tick] = useBlendTicks(blendKey);
-  const on = Boolean(option.accepted) || (!option.notOffered && ticked.includes(option.id));
-  const free = canTick(option);
-  const title = option.notOffered ? "Not offered: can't be added to Financials" : option.accepted ? "Accepted: always in Financials" : on ? `Take ${label} out of Financials` : `Add ${label} to Financials`;
-  const flip = () => free && tick(option.id, !on);
+  const all = among.some((o) => o.id === option.id) ? among : [...among, option];
+  const on = Boolean(option.accepted) || blendedIds(all, ticked).includes(option.id);
+  const holder = heldBy(all, option);
+  const free = canTick(option) && !holder;
+  const title = option.notOffered
+    ? "Not offered: can't be added to Financials"
+    : option.accepted
+      ? "Accepted: always in Financials"
+      : holder
+        ? `${option.space ?? "This space"} has an accepted option, so this one can't be added`
+        : on
+          ? `Take ${label} out of Financials`
+          : `Add ${label} to Financials${rivalsOf(all, option).length ? ` (instead of the other ${option.space ?? "option"} options)` : ""}`;
+  const flip = () => free && tick(option.id, !on, rivalsOf(all, option));
   return (
     <span
       role="checkbox"
@@ -65,7 +78,7 @@ export function useBlend(blendKey: string, options: BlendFigures[]) {
 export function BlendFinancials({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
   const b = useBlend(blendKey, options);
   if (!b) return <>{children}</>;
-  return <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
+  return <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
 }
 
 /**
@@ -116,12 +129,13 @@ export function BlendSheet({ blendKey, options, customer, children }: { blendKey
           )}
           <ul className="bsheet-l">
             {options.map((o) => {
-              const on = Boolean(o.accepted) || (!o.notOffered && ticked.includes(o.id));
-              const free = canTick(o);
+              // One per space (2026-11-29): a tick switches between the alternatives for the same room or stairs.
+              const on = Boolean(o.accepted) || blendedIds(options, ticked).includes(o.id);
+              const free = canTick(o) && !heldBy(options, o);
               const notes = [o.accepted ? "Accepted" : null, o.notOffered ? "Not offered" : null].filter(Boolean).join(" · ");
               return (
                 <li key={o.id}>
-                  <button type="button" role="checkbox" aria-checked={on} disabled={!free} className="bsheet-r" onClick={() => tick(o.id, !on)}>
+                  <button type="button" role="checkbox" aria-checked={on} disabled={!free} className="bsheet-r" onClick={() => tick(o.id, !on, rivalsOf(options, o))}>
                     <span className={["btick", on ? "on" : "", free ? "" : "fixed"].filter(Boolean).join(" ")} aria-hidden>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="m5 12 5 5 9-10" />
@@ -140,7 +154,7 @@ export function BlendSheet({ blendKey, options, customer, children }: { blendKey
               );
             })}
           </ul>
-          {b && <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
+          {b && <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
         </div>
       )}
     </>

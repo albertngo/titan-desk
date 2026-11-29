@@ -23,6 +23,110 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Won and Complete: sorted by what to do",
+    details: [
+      "The Won and Complete views now put jobs in Act now, Coming up and Nothing to do (folded). Each job is one line: the next step in words (Collect the 2nd payment, Confirm the site address, Starts in 3 days, Collect the final payment), when it starts or ended, a paid-so-far bar, what is due in red when it is due now, and the one button for the step. The project's details and the versions are behind the row's arrow.",
+      "The cards at the top follow the view: on Won, Due now, Starting in the next 7 days, Needs fixing and Collected; on Complete, Left to collect, Ready to collect, Requested and Not ready. Click a card to show only those jobs; click it again to show all. The sales cards stay on the other views.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Cost is a small line in Financials",
+    details: ["Cost now sits as one small red line under Gross profit, with its share of the price, so the bigger figures stand out."],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Financials ticks switch between options for the same space",
+    details: [
+      "Options for the same space (the same Part, like Main floor or Main stairs) are alternatives, so ticking one into Financials now takes the tick off the others in that space. Options for different spaces still add up. An accepted option holds its space.",
+      "In the option tabs, each space's options now sit together in a light box with the space's name, when a row has more than one space.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "new",
+    title: "Preliminary or Measured, checked in the Send card",
+    details: [
+      "The Send card in the editor now starts with Goes out as: Preliminary | Measured, with a line on what each sends. It is the same switch as the one under the customer's name, so changing either changes both.",
+      "Switching to Measured still adds a Delivery line to each flooring option, and the popup now says how many and how much it added.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Notes pop up instead of pushing the quote down",
+    details: [
+      "Notes that only let you know something (\"Now measured…\", copied options, the quick form, service level and crew notes, restored unsaved changes) now pop up at the bottom of the screen and go by themselves, instead of sitting above the options and pushing them down. Close one with ×, or rest the pointer on it to keep it.",
+      "Errors that stop a save, and warnings on a line, stay where they are.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Rooms and Photos pull out from the side, like Conversation",
+    details: [
+      "On a computer, Rooms and Photos are tabs on the right edge of a quote, under Conversation. Click one to pull it out beside the quote, so you can price while you look at the rooms or the photos. Only one is open at a time.",
+      "Photos load from CompanyCam the first time you open them. On a phone, Rooms and Photos are still in the Job card.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "The save status sits under Save",
+    details: [
+      "\"No changes\", \"Saved\" and the rest now sit right under the Duplicate quote, Discard and Save buttons, with a faint divider between the buttons and the customer's details. In the slim header they stay on one line.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "fixed",
+    title: "The slim header no longer squeezes the customer's details",
+    details: [
+      "When the header slims on scroll, the customer's details stay on one line that scrolls left and right, instead of running into each other. The buttons stay on the same line.",
+      "Faint dividers now separate the customer's details in the header, slim or full.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Financials read as a sequence, discounts that count, cost in red, a slimmer header",
+    details: [
+      "Financials now reads top to bottom: Calculated total (before discounts and HST), Discount offered, Gross profit, Cost. The discount comes off the calculated total, and what is left splits into profit and cost. Subtotal is gone. Added-up options keep their breakdown and \"Together, with HST\" at the top.",
+      "Discount offered now counts each option's own discounts (typed discounts, the accepted price discount, Contractor pricing), for the open option or the ticked options together. It used to read 0% on options that were discounted. The Discount chip in the header follows the same discounts.",
+      "Cost is shown in red.",
+      "On a computer, the header at the top gets slimmer once you scroll down: the name, the customer's details on one line and Save. Scroll back to the top for the rest.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Accepted quotes open on the same screen, read-only",
+    details: [
+      "An accepted or Won quote, and a change that has gone out, now open on the same screen as every other quote, read-only: the lines are rows, nothing can be typed, and there is no Save. Make a change, the Accepted and Billing cards, Rooms, Site sheet, Photos and Payouts are all there. The accepted options are marked and already added up in Financials.",
+      "The old separate quote page is gone: every link to a quote opens this one screen.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Customer information in the editor's header",
+    details: [
+      "On a computer the customer's address, phone, email, timing and dates, with the link and terms chips, sit at the top of the editor beside the name, instead of a card in the right-hand column. On a phone the full card stays in the Customer tab.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Blended Financials list each option",
+    details: [
+      "When options are ticked, Financials lists each one with its total and margin, then what they come to together with HST.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "On a phone, Combined lives in the money sheet",
     details: [
       "On a phone the strip under the options always shows the option you're on. Tap it for two tabs: This option, and Combined, where you tick the options to add up and see their total, margin and profit at the top. The list of options just switches options again.",
