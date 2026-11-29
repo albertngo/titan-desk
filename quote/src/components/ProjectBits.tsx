@@ -233,35 +233,60 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
   const [lines, setLines] = useState<CoLine[]>([]);
   const [credit, setCredit] = useState(false);
   const [section, setSection] = useState<string>("Install");
+  // Like adding a line in the editor (Albert, 2026-11-29: "almost like the normal material adding options with 'type
+  // yourself' manual for a quickie"): search the Rate Card and pick, or type it in yourself. A pick asks only how many;
+  // its price and unit come from the card. A typed line is what it is, a price and how many. A credit is always typed.
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<CoPick | null>(null);
+  const [typing, setTyping] = useState(false);
   const [item, setItem] = useState("");
   const [qty, setQty] = useState("1");
-  const [uom, setUom] = useState("");
   const [rate, setRate] = useState("");
+  const [ownPrice, setOwnPrice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; versionId?: string } | null>(null);
   const load = () => {
     if (!picks) coPicksAction().then(setPicks).catch(() => setPicks([]));
   };
-  const pick = (picks ?? []).find((p) => p.label === item) ?? null;
-  const choose = (v: string) => {
-    setItem(v);
-    const p = (picks ?? []).find((x) => x.label === v);
-    if (p) {
-      if (p.uom) setUom(p.uom);
-      if (p.rate !== null) setRate(String(p.rate));
-      if (p.stairs) setSection("Stairs");
-    }
+  const reset = () => {
+    setQ("");
+    setPick(null);
+    setTyping(false);
+    setItem("");
+    setQty("1");
+    setRate("");
+    setOwnPrice(false);
   };
+  const kind = (c: boolean) => {
+    setCredit(c);
+    reset();
+  };
+  const choose = (p: CoPick) => {
+    setPick(p);
+    setTyping(false);
+    setItem(p.label);
+    setQty("1");
+    setRate(p.rate !== null ? String(p.rate) : "");
+    setOwnPrice(p.rate === null);
+    if (p.stairs) setSection("Stairs");
+  };
+  const typeIt = () => {
+    setPick(null);
+    setTyping(true);
+    setItem(q.trim());
+    setQty("1");
+    setRate("");
+  };
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length === 0 ? [] : (picks ?? []).filter((p) => words.every((w) => p.label.toLowerCase().includes(w))).slice(0, 30);
   const n = (s: string) => Number(s.replace(/[$,\s]/g, ""));
-  const draft: CoLine = { section, entryKey: !credit && pick ? pick.key : null, description: item.trim(), qty: n(qty), uom: uom.trim() || null, rate: n(rate), credit };
-  const draftOk = draft.description && draft.qty > 0 && draft.rate > 0;
+  const open = credit || typing || pick !== null;
+  const draft: CoLine = { section, entryKey: !credit && pick ? pick.key : null, description: item.trim(), qty: n(qty), uom: pick?.uom ?? null, rate: n(rate), credit };
+  const draftOk = open && !!draft.description && draft.qty > 0 && draft.rate > 0;
   const add = () => {
     if (!draftOk) return;
     setLines((ls) => [...ls, draft]);
-    setItem("");
-    setQty("1");
-    setUom("");
-    setRate("");
+    reset();
     setMsg(null);
   };
   const total = lines.reduce((a, l) => a + coLineAmount(l), 0);
@@ -292,35 +317,93 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
         <div className="pj-req-body">
           <p className="pj-test pj-info-note">Changes after the yes are taken as accepted and sent for the record. Talk it through with the customer first.</p>
           <div className="pj-co-form">
-            <div role="group" aria-label="Kind of line" className="pj-co-kind">
-              <button type="button" className="ql-f" aria-pressed={!credit} onClick={() => setCredit(false)}>Add work</button>
-              <button type="button" className="ql-f" aria-pressed={credit} onClick={() => setCredit(true)}>Credit</button>
-            </div>
-            <label className="pj-req-as">
-              <span className="k">Section</span>
-              <select value={section} onChange={(e) => setSection(e.target.value)}>
+            <div className="pj-co-top">
+              <div role="group" aria-label="Kind of line" className="pj-co-kind">
+                <button type="button" className="ql-f" aria-pressed={!credit} onClick={() => kind(false)}>Add work</button>
+                <button type="button" className="ql-f" aria-pressed={credit} onClick={() => kind(true)}>Credit</button>
+              </div>
+              <select className="pj-co-sec" aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}>
                 {CO_SECTIONS.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
-            </label>
-            <label className="pj-req-as">
-              <span className="k">{credit ? "What is credited" : "Item, from the Rate Card or typed"}</span>
-              <input list={`${id}-picks`} value={item} onChange={(e) => choose(e.target.value)} placeholder={picks === null ? "Loading the Rate Card…" : "Start typing"} />
-              <datalist id={`${id}-picks`}>
-                {(credit ? [] : picks ?? []).map((p) => (
-                  <option key={p.key} value={p.label} />
-                ))}
-              </datalist>
-            </label>
-            <div className="pj-co-nums">
-              <label className="pj-req-as"><span className="k">Qty</span><input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-              <label className="pj-req-as"><span className="k">Unit</span><input value={uom} onChange={(e) => setUom(e.target.value)} /></label>
-              <label className="pj-req-as"><span className="k">Rate</span><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
-              <button type="button" className="btn" onClick={add} disabled={!draftOk}>
-                Add {draftOk ? cad(coLineAmount(draft)) : ""}
-              </button>
             </div>
+            {!open && (
+              <div className="pj-co-search">
+                <input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the Rate Card, e.g. baseboard, stairs" aria-label="Search the Rate Card" />
+                <ul className="pick-list">
+                  {picks === null && <li className="empty">Loading the Rate Card…</li>}
+                  {found.map((p) => (
+                    <li key={p.key}>
+                      <button type="button" className="pick" onClick={() => choose(p)}>
+                        <span className="nm">{p.label}</span>
+                        <span className="mt">{p.rate !== null ? `${cad(p.rate)} / ${p.uom ?? "unit"}` : "no price on the card"}{p.stairs ? " · stairs" : ""}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {picks !== null && words.length > 0 && found.length === 0 && <li className="empty">Nothing on the Rate Card matches “{q.trim()}”.</li>}
+                  <li>
+                    <button type="button" className="pick manual" onClick={typeIt}>
+                      <span className="nm">Type it in yourself{q.trim() ? `: “${q.trim()}”` : ""}</span>
+                      <span className="mt">A line with your own price</span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            )}
+            {open && pick && (
+              <div className="pj-co-chosen">
+                <div className="pj-co-what">
+                  <span className="nm">{pick.label}</span>
+                  <span className="mt">Rate Card{pick.rate !== null ? ` · ${cad(pick.rate)} / ${pick.uom ?? "unit"}` : ""}</span>
+                </div>
+                <button type="button" className="linkbtn" onClick={reset}>Change</button>
+              </div>
+            )}
+            {open && !pick && (
+              <label className="pj-req-as">
+                <span className="k">{credit ? "What is credited" : "What it is"}</span>
+                <input autoFocus value={item} onChange={(e) => setItem(e.target.value)} placeholder={credit ? "e.g. Baseboard not installed in the den" : "e.g. Remove and haul old carpet"} />
+              </label>
+            )}
+            {open && (
+              <div className="pj-co-nums">
+                <label className="pj-req-as">
+                  <span className="k">How many</span>
+                  <span className="qw-amt">
+                    <input inputMode="decimal" autoFocus={!!pick} value={qty} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setQty(e.target.value)} />
+                    <span>{pick?.uom ?? "each"}</span>
+                  </span>
+                </label>
+                {pick && !ownPrice ? (
+                  <div className="pj-req-as">
+                    <span className="k">Price</span>
+                    <span className="pj-co-rate">
+                      {cad(n(rate))} / {pick.uom ?? "unit"}{" "}
+                      <button type="button" className="linkbtn" onClick={() => setOwnPrice(true)}>Different price</button>
+                    </span>
+                  </div>
+                ) : (
+                  <label className="pj-req-as">
+                    <span className="k">{credit ? "Credit each, before HST" : `Price${pick ? ` per ${pick.uom ?? "unit"}` : " each"}, before HST`}</span>
+                    <span className="qw-amt pre">
+                      <span>$</span>
+                      <input inputMode="decimal" autoFocus={!!pick} value={rate} placeholder="0.00" onChange={(e) => setRate(e.target.value)} />
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+            {open && (
+              <div className="pj-co-act">
+                {!credit && (
+                  <button type="button" className="linkbtn" onClick={reset}>Back to the Rate Card</button>
+                )}
+                <button type="button" className="btn" onClick={add} disabled={!draftOk}>
+                  {credit ? "Add credit" : "Add"} {draftOk ? cad(coLineAmount(draft)) : ""}
+                </button>
+              </div>
+            )}
           </div>
           {lines.length > 0 && (
             <ul className="pj-co-lines">

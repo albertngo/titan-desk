@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "+C/O adds a line the way the editor does",
+    details: [
+      "On Won and Complete, +C/O now starts with a search of the Rate Card. Pick an item and you only type how many: its unit and price come from the card, with Different price if you need one.",
+      "Type it in yourself, at the bottom of the list, is the quick way: what it is, a price and how many. A credit goes straight to that form. The separate Unit and Rate boxes are gone.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "On a phone, Combined lives in the money sheet",
     details: [
       "On a phone the strip under the options always shows the option you're on. Tap it for two tabs: This option, and Combined, where you tick the options to add up and see their total, margin and profit at the top. The list of options just switches options again.",
