@@ -58,6 +58,27 @@ export function customerRefresh(copy: CustomerCopy, contact: LiveContact | null,
 }
 
 /**
+ * A won job's site follows its Notion project (Albert, 2026-11-29: "do both", after a quote kept an old address marked
+ * Unconfirmed once won, with no way to put it right). Notion owns a won job's address, so its Street Address and City
+ * are copied onto the quote, and the quote says Confirmed: it is the project's own site. Pure, no I/O; the quote page
+ * reads the Notion project when it opens. A blank Street Address in Notion changes nothing (nothing is ever blanked),
+ * and a quote that isn't won is left to `customerRefresh()`.
+ */
+export function wonSiteRefresh(copy: Pick<CustomerCopy, "siteAddress" | "siteCity" | "addressStatus" | "projectNumber">, site: LiveSite | null): CustomerPatch {
+  if (!t(copy.projectNumber)) return {};
+  const address = t(site?.address);
+  if (!address) return {};
+  const city = t(site?.city);
+  const patch: CustomerPatch = {};
+  if (differs(address, t(copy.siteAddress)) || (city && differs(city, t(copy.siteCity)))) {
+    patch.siteAddress = address;
+    if (city) patch.siteCity = city;
+  }
+  if (copy.addressStatus !== "Confirmed") patch.addressStatus = "Confirmed";
+  return patch;
+}
+
+/**
  * The PP number and Notion page of an accepted quote's project (2026-10-27). Make 3710214 makes the
  * Notion project when the opportunity goes to Project Won and writes both back onto the opportunity;
  * the quote copies them the next time it opens. Blanks are filled, never overwritten: a PP number is

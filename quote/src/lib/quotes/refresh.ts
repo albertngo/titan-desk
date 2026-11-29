@@ -3,13 +3,15 @@ import { requireQuoter } from "@/lib/auth";
 import { listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunityProject, opportunitySite } from "@/lib/ghl/client";
-import { customerRefresh, projectPickup, wonOutside, type CustomerPatch } from "@/lib/link/refresh";
+import { customerRefresh, projectPickup, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
+import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
 import type { Quote } from "./types";
 
 /**
  * GHL owns the customer, so a quote's name, phone, email and address are copies. Each time a
- * quote is opened this reads GHL and brings the copy up to date (rules: src/lib/link/refresh.ts).
+ * quote is opened this reads GHL and brings the copy up to date (rules: src/lib/link/refresh.ts). A won job's
+ * address is read from its Notion project instead (2026-11-29, `wonSiteRefresh()`).
  * GHL being slow or down never stops the quote opening: the copy is shown as it was.
  */
 
@@ -44,22 +46,23 @@ export async function refreshFromGhl(quote: Quote): Promise<Quote> {
   const accepted = Boolean(link.contractVersionId || (quote.acceptance && !quote.acceptance.cancelled));
   // A quote won outside the app (2026-11-26) waits for its project too: it has an opportunity and no PP number yet.
   const awaitingProject = Boolean(link.ghlOpportunityId) && (!link.projectNumber || !link.notionProjectUrl || !link.companyCamUrl);
+  // A won job's site is its Notion project's (2026-11-29): read with GHL, in the same three seconds. Notion failing
+  // only skips this part.
+  const won = Boolean(link.projectNumber?.trim() && link.notionProjectUrl && projectStatusOn());
   let patch: CustomerPatch;
   let project: Record<string, string> = {};
   try {
-    const [contact, site, live] = await Promise.race([
+    const [contact, site, live, notionSite] = await Promise.race([
       Promise.all([
         getContact(link.ghlContactId),
         confirmed && link.ghlOpportunityId ? opportunitySite(link.ghlOpportunityId) : Promise.resolve(null),
         awaitingProject ? opportunityProject(link.ghlOpportunityId!) : Promise.resolve(null),
+        won ? projectSite(link.notionProjectUrl).catch(() => null) : Promise.resolve(null),
       ]),
       slow(),
     ]);
-    patch = customerRefresh(
-      { ...link, siteAddress: quote.siteAddress, siteCity: quote.siteCity },
-      contact,
-      site,
-    );
+    const copy = { ...link, siteAddress: quote.siteAddress, siteCity: quote.siteCity };
+    patch = { ...customerRefresh(copy, contact, site), ...wonSiteRefresh(copy, notionSite) };
     // The PP number and Notion page belong to an accepted quote, or one won outside the app (wonOutside()); the CompanyCam
     // link to any linked one.
     const sharing = live && !accepted && live.status === "won" && live.projectNumber ? await quotesOnOpportunity(link.ghlOpportunityId!) : 0;

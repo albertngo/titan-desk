@@ -1,5 +1,5 @@
 import "server-only";
-import { memberOf } from "@/lib/projectWeek/rows";
+import { memberOf, PROJECT, text } from "@/lib/projectWeek/rows";
 import { pmFor, projectRow, type ProjectStatus } from "@/lib/projects/status";
 import { DS, normalId, notionPayout, payoutNotionOn, queryAll, type NotionPage } from "./payoutApi";
 
@@ -7,8 +7,9 @@ import { DS, normalId, notionPayout, payoutNotionOn, queryAll, type NotionPage }
  * Won and finished projects on All quotes (Albert, 2026-11-27): the Titan Projects rows the list shows, read through
  * the Project Week integration (2f'), which is already shared with Titan Projects, Titan Team and QA Work Orders. Reads
  * only: queries of Titan Projects (made on or after `since`, so the read stays small) and Titan Team (for each project's
- * PM, cc'd on a payment request), and one project page read by id for a payment request. Reached only from
- * src/lib/quotes/projects.ts and src/lib/quotes/paymentRequest.ts.
+ * PM, cc'd on a payment request), and one project page read by id, for a payment request's PM and (2026-11-29) a won
+ * quote's site when it opens. Reached only from src/lib/quotes/projects.ts, src/lib/quotes/paymentRequest.ts and
+ * src/lib/quotes/refresh.ts.
  */
 
 export const projectStatusOn = payoutNotionOn;
@@ -25,8 +26,23 @@ export async function projectRowsSince(since: string): Promise<Map<string, Omit<
 
 /** One project's PM (a payment request's cc), read the moment it is sent. Null when the project has none on the team. */
 export async function projectPm(projectUrl: string | null | undefined): Promise<{ name: string; email: string } | null> {
+  const page = await projectPage(projectUrl);
+  return page ? pmFor(projectRow(page).pmIds, await team()) : null;
+}
+
+/**
+ * A won job's site on its Notion project (Albert, 2026-11-29): Street Address and City, read when its quote opens
+ * (rule: `wonSiteRefresh()` in src/lib/link/refresh.ts). Null when the page can't be found or is in the trash.
+ */
+export async function projectSite(projectUrl: string | null | undefined): Promise<{ address: string | null; city: string | null } | null> {
+  const page = await projectPage(projectUrl);
+  if (!page || page.archived || page.in_trash) return null;
+  const p = page.properties ?? {};
+  return { address: text(p[PROJECT.street]), city: text(p[PROJECT.city]) };
+}
+
+/** One Titan Projects page, read by the id in its link. */
+async function projectPage(projectUrl: string | null | undefined): Promise<NotionPage | null> {
   const id = normalId(projectUrl);
-  if (!id) return null;
-  const page = (await notionPayout("GET", `/pages/${id}`)) as NotionPage;
-  return pmFor(projectRow(page).pmIds, await team());
+  return id ? ((await notionPayout("GET", `/pages/${id}`)) as NotionPage) : null;
 }
