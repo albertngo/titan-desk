@@ -1750,6 +1750,12 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   what has been paid, and links **Review and send** (the quote page, where the change's Send card sends it for the
   record, Changes after acceptance) and **Full editor**. Nothing is sent from the card. Tested in
   `tests/quickChange.test.ts`; pinned in `tests/boundary.test.ts`.
+  **Like adding a line in the editor (Albert, 2026-11-29: "CO Qty unit and rate is confusing… almost like the normal
+  material adding options with 'type yourself' manual for a quickie").** Add work starts with a search of the Rate Card and
+  Stair Items listed like the editor's picker (name, then price per unit), with **Type it in yourself** last. A pick asks
+  only **How many**, its unit beside the box and the card's price shown (**Different price** opens a price box, kept as the
+  override). A typed line asks what it is, a price each before HST and how many (no unit). A credit goes straight to the
+  typed form. The unit box is gone.
 - **Follow up (Albert, 2026-11-07; vault `05_decisions/2026-11-07-quote-follow-up-worklist`: "a place where we can
   'followup'… a brief or a suggested next step and somewhere to take action… lost / postponed [date]").** Step 1 of
   three (the page and its buttons; the Claude brief and sending from the app come later). `/follow-up`, in the top bar,

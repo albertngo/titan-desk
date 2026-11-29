@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "+C/O adds a line the way the editor does",
+    details: [
+      "On Won and Complete, +C/O now starts with a search of the Rate Card. Pick an item and you only type how many: its unit and price come from the card, with Different price if you need one.",
+      "Type it in yourself, at the bottom of the list, is the quick way: what it is, a price and how many. A credit goes straight to that form. The separate Unit and Rate boxes are gone.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Won and Complete: sorted by what to do",
     details: [
       "The Won and Complete views now put jobs in Act now, Coming up and Nothing to do (folded). Each job is one line: the next step in words (Collect the 2nd payment, Confirm the site address, Starts in 3 days, Collect the final payment), when it starts or ended, a paid-so-far bar, what is due in red when it is due now, and the one button for the step. The project's details and the versions are behind the row's arrow.",
