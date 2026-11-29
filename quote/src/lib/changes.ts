@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "fixed",
+    title: "A won job's address comes from its Notion project",
+    details: [
+      "Once a job is won, its address lives on the Notion project. Opening the quote now copies the project's Street Address and City onto it and marks it Address confirmed, so a won job no longer stays stuck on Address unconfirmed with no Confirm button. To change a won job's address, change it in Notion (Fix address opens it) and open the quote again.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "changed",
     title: "On a phone, Combined lives in the money sheet",
     details: [
