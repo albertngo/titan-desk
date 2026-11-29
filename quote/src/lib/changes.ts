@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "removed",
+    title: "No Analysis button on a phone",
+    details: [
+      "On a phone the quote's Options tab no longer has the Analysis button under the option picker. On a computer, Analysis stays beside the option tabs.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "fixed",
     title: "On a phone, every option shows: pick it from a list",
     details: [

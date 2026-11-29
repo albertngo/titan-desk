@@ -415,15 +415,7 @@ export default async function QuotePage({
               </nav>
             )}
 
-            {/* Analysis on a phone (2026-11-29): it compares the options, so it sits on the Options tab under the switch. */}
-            {quote.options.length > 0 && (
-              <Ph tab="options" only>
-                <Link className="ph-link" href={`/q/${quote.id}?opt=analysis`} aria-current={showAnalysis ? "page" : undefined}>
-                  <span>Analysis</span>
-                  <span className="faint">Compare the options</span>
-                </Link>
-              </Ph>
-            )}
+            {/* No Analysis on a phone (Albert, 2026-11-29: "We do not need a mobile analysis option"): computers keep it beside the tabs. */}
 
             {/* The floorings of the option open (2026-11-27): one option the customer chooses a flooring in, each priced on its own. */}
             {floorings.length > 1 && option && (

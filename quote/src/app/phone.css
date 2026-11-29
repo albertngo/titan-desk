@@ -327,10 +327,6 @@
 
   /* ---------- Options: the switch, Analysis, the money strip, the lines. ---------- */
   .page.is-quote .ed-tabs { margin-bottom: 0; }
-  .ph-link { display: flex; align-items: center; gap: var(--p-2); min-height: var(--p-tap); padding: 0 var(--p-4); border: 1px solid var(--line); border-radius: var(--p-r); background: var(--card); color: var(--fg); font-size: var(--p-fs); font-weight: 600; text-decoration: none; }
-  .ph-link .faint { font-size: var(--p-fs-s); font-weight: 400; }
-  .ph-link::after { content: "›"; margin-left: auto; color: var(--fg-faint); font-size: 18px; }
-  .ph-link[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); }
   .page.is-quote .ph-wrap:has(> .mstrip) { position: sticky; top: calc(var(--p-bar) + var(--safe-t)); z-index: 30; }
   .mstrip {
     font: inherit; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 12px; align-items: center; gap: var(--p-4);
