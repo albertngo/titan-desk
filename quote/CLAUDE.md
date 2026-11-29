@@ -138,6 +138,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - On a phone: installable, its own header, `phone.css` (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-app-installable-phone-shell`).
 - The editor on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): one option at a time, a line opens as a sheet, Save and Send pinned.
 - The quote page on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-page-phone-tabs`): Options, Customer, Send and Chat tabs, a money strip, Edit in the phone bar.
+- Options on a phone are a picker (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-phone-option-picker`): a button and a list of every option, quote page and editor.
 
 ## Hard rules
 

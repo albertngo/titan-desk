@@ -51,6 +51,7 @@ import { MoneyStrip } from "@/components/MoneyStrip";
 import { QuoteTabs } from "@/components/QuoteTabs";
 import { SEND_ORDER, startTab, tabsFor } from "@/lib/phone/tabs";
 import { Ph } from "@/components/Ph";
+import { OptionPicker } from "@/components/OptionPicker";
 
 
 export const dynamic = "force-dynamic";
@@ -109,6 +110,25 @@ export default async function QuotePage({
   const editHref = locked ? null : `/q/${quote.id}/edit${option ? `?opt=${option.id}` : ""}`;
   const duplicateHref = !customer && quote.options.length > 0 ? `/new?from=${quote.id}` : null;
   const jobView = showRooms || showSheet || showPayouts || showPhotos;
+  // The phone's option picker (Albert, 2026-11-29: "For sharif, I only see one option"): the same options as the tabs,
+  // an option offered in several floorings once (its floorings stay under the switch), its total "from" the cheapest.
+  const tabOptions = tabGroups.groups.flatMap((g) => g.options);
+  const picker = tabOptions.map((o) => {
+    const grp = choicesOf(quote, o);
+    const cheapest = grp.reduce((a, x) => (optTotal(x) < optTotal(a) ? x : a), grp[0]);
+    const margin = optionTotals(cheapest.lines, quote.discountRate, optionHst(quote, cheapest)).marginPct;
+    return {
+      id: o.id,
+      name: `${o.name || "Untitled"}${grp.length > 1 ? ` (${grp.length} floorings)` : ""}`,
+      total: `${grp.length > 1 ? "from " : ""}${money(optTotal(cheapest))}`,
+      margin: customer || margin === null ? null : pct(margin, 1),
+      part: o.part ?? null,
+      accepted: grp.some((x) => acceptedIds.has(x.id)),
+      notOffered: o.notOffered === true,
+      href: `/q/${quote.id}?opt=${o.id}`,
+    };
+  });
+  const pickedId = option ? (tabOptions.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
 
   // Sending (milestone 4): the Send card, built the same way here and in the editor (2026-11-06).
   const sending = await sendCardData(quote, customer);
@@ -325,6 +345,7 @@ export default async function QuotePage({
               // quote's other tabs (Rooms, Site sheet, Photos, Analysis) in their own column on the right.
               <nav className="ed-tabs" aria-label="Options" data-ph="options">
                 <div className="ed-opts">
+                  <OptionPicker items={picker} currentId={pickedId} />
                   {tabGroups.groups.map((g) => (
                     <div className="tab-grp" key={g.scope}>
                       {tabGroups.split && <span className="tab-scope">{g.scope}</span>}

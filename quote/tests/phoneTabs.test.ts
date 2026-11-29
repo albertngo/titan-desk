@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SEND_ORDER, startTab, tabsFor } from "../src/lib/phone/tabs";
+import { SEND_ORDER, pickerCount, startTab, tabsFor } from "../src/lib/phone/tabs";
 
 /* The quote page's tabs on a phone (Albert, 2026-11-29; vault 05_decisions/2026-11-29-quote-page-phone-tabs). */
 
@@ -20,5 +20,12 @@ describe("quote page tabs on a phone", () => {
   it("puts the Send tab to-do first, then the records", () => {
     const order = Object.entries(SEND_ORDER).sort((a, b) => a[1] - b[1]).map(([k]) => k);
     expect(order).toEqual(["send", "accept", "billing", "change", "accepted", "sendHistory", "editLog"]);
+  });
+
+  it("says which option is on screen and how many there are (Albert: \"For sharif, I only see one option\")", () => {
+    expect(pickerCount(1, 5)).toBe("Option 2 of 5");
+    expect(pickerCount(0, 1)).toBe("Option 1 of 1");
+    expect(pickerCount(-1, 5)).toBe("5 options");
+    expect(pickerCount(-1, 1)).toBe("1 option");
   });
 });
