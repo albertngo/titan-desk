@@ -1,16 +1,14 @@
 import { JobFilesButton } from "@/components/JobFilesButton";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AcceptedCard, AcceptForCustomer, ChangeCard, PutOnContract } from "@/components/AcceptStaff";
+import { AcceptedCard, AcceptForCustomer, ChangeCard } from "@/components/AcceptStaff";
 import { AddressScan } from "@/components/AddressScan";
 import { BillingCard } from "@/components/BillingCard";
 import { Analysis } from "@/components/Analysis";
 import { CompanyCamPhotos } from "@/components/CompanyCamPhotos";
 import { ConversationDrawer } from "@/components/Conversation";
 import { CustomerCard } from "@/components/CustomerCard";
-import { Financials } from "@/components/Financials";
 import { LinkJob } from "@/components/LinkJob";
-import { OptionSheet } from "@/components/OptionSheet";
 import { PayoutCards } from "@/components/PayoutCards";
 import { Rooms } from "@/components/Rooms";
 import { SiteSheetTab } from "@/components/SiteSheet";
@@ -19,14 +17,10 @@ import { sendCardData } from "@/lib/quotes/sendCard";
 import { TopBar } from "@/components/TopBar";
 import { airtableRecordUrl, T } from "@/lib/airtable/fields";
 import { requireQuoter } from "@/lib/auth";
-import { optionHst, optionTotals, parityDiffs } from "@/lib/calc";
-import { money, pct } from "@/lib/format";
 import { jobChoices } from "@/lib/quotes/link";
 import { billingState } from "@/lib/quotes/billing";
-import { firstOpenOption, partKey, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
 import { loadContract } from "@/lib/quotes/contract";
 import { contractParts } from "@/lib/contract/model";
-import { fromWords } from "@/lib/quotes/group";
 import { getQuote, getRateCard, measuredOutOf, otherVersionsOf, acceptedVersionOf, workingDraftOf } from "@/lib/quotes/load";
 import { EditorClient } from "@/components/editor/EditorClient";
 import { settings } from "@/lib/settings/settings";
@@ -47,18 +41,12 @@ import { acceptReadiness } from "@/lib/accept/staff";
 import { termsLabel } from "@/lib/accept/terms";
 import { ghlOpportunityUrl } from "@/lib/ghl/ids";
 import { logEntries } from "@/lib/quotes/history";
-import { HistoryPanel } from "@/components/QuoteHistory";
-import { optionSchedule, optionTitle, partOf } from "@/lib/send/copy";
-import { choicesOf, isFollower, staffName } from "@/lib/editor/choices";
+import { optionTitle, partOf } from "@/lib/send/copy";
+import { staffName } from "@/lib/editor/choices";
 import { parseRooms } from "@/lib/rooms/log";
 import { defaultOptionIds, parsePayouts, payoutCandidates } from "@/lib/payout/cards";
 import { loadPayees } from "@/lib/quotes/payouts";
-import { QuoteTabs } from "@/components/QuoteTabs";
-import { SEND_ORDER, startTab, tabsFor } from "@/lib/phone/tabs";
 import { Ph } from "@/components/Ph";
-import { OptionPicker } from "@/components/OptionPicker";
-import { BlendFinancials, BlendSheet, BlendTick } from "@/components/Blend";
-import { MoneyStrip } from "@/components/MoneyStrip";
 
 
 export const dynamic = "force-dynamic";
@@ -95,16 +83,6 @@ export default async function QuotePage({
   const showPhotos = opt === "photos" && !customer && Boolean(camUrl);
   // The Payouts tab (2026-11-04): contractor payout cards, staff only (it shows what we pay).
   const showPayouts = opt === "payouts" && !customer;
-  const option = showAnalysis || showRooms || showSheet || showPhotos || showPayouts ? null : (quote.options.find((o) => o.id === opt) ?? firstOpenOption(quote.options));
-  // An option offered in several floorings (2026-11-27) is one tab, as in the editor; its floorings are picked under the tabs.
-  const tabGroups = scopeGroups(quote.options.filter((o) => !isFollower(quote, o)));
-  const floorings = option ? choicesOf(quote, option) : [];
-  const choiceName = (o: (typeof quote.options)[number]) => o.lines.find((l) => l.choiceLine)?.description?.trim() || o.name;
-  const optTotal = (o: (typeof quote.options)[number]) => optionTotals(o.lines, quote.discountRate, optionHst(quote, o)).total;
-  // The option's own HST (2026-11-04), else the version's.
-  const hstOn = optionHst(quote, option);
-  const totals = option ? optionTotals(option.lines, quote.discountRate, hstOn) : null;
-  const madeFrom = fromWords(quote.changeNo, null);
   const airtableUrl = airtableRecordUrl(T.versions, quote.id);
   // A quote with no GHL opportunity yet (Needs linking): offer the customer's jobs to link it to.
   const unlinked = quote.link && !quote.link.ghlOpportunityId ? quote.link : null;
@@ -120,42 +98,7 @@ export default async function QuotePage({
   const putOn = loadedContract && contractId && !quote.changeNo ? { versionId: contractId, parts: new Set(contractParts(loadedContract.contract)) } : null;
   const acceptedIds = new Set(agreed && quote.acceptance ? picksOf(quote.acceptance).flatMap((p) => (p.ref ? [p.ref] : [])) : []);
   const jobs = unlinked ? await jobChoices(unlinked.quoteRecordId) : null;
-  // Edit opens the editor on the option being viewed (Albert, 2026-11-29), on a phone and a computer alike.
-  // Since one screen (2026-11-29) an editable version opens straight into the editor; this page shows locked ones only.
-  const editHref = locked ? null : `/q/${quote.id}${option ? `?opt=${option.id}` : ""}`;
   const duplicateHref = !customer && quote.options.length > 0 ? `/new?from=${quote.id}` : null;
-  const jobView = showRooms || showSheet || showPayouts || showPhotos;
-  // The phone's option picker (Albert, 2026-11-29: "For sharif, I only see one option"): the same options as the tabs,
-  // an option offered in several floorings once (its floorings stay under the switch), its total "from" the cheapest.
-  const tabOptions = tabGroups.groups.flatMap((g) => g.options.map((o) => ({ ...o, pickScope: g.scope })));
-  const picker = tabOptions.map((o) => {
-    const grp = choicesOf(quote, o);
-    const cheapest = grp.reduce((a, x) => (optTotal(x) < optTotal(a) ? x : a), grp[0]);
-    const margin = optionTotals(cheapest.lines, quote.discountRate, optionHst(quote, cheapest)).marginPct;
-    return {
-      id: o.id,
-      name: `${o.name || "Untitled"}${grp.length > 1 ? ` (${grp.length} floorings)` : ""}`,
-      total: `${grp.length > 1 ? "from " : ""}${money(optTotal(cheapest))}`,
-      margin: customer || margin === null ? null : pct(margin, 1),
-      part: o.part ?? null,
-      scope: o.pickScope,
-      accepted: grp.some((x) => acceptedIds.has(x.id)),
-      notOffered: o.notOffered === true,
-      href: `/q/${quote.id}?opt=${o.id}`,
-    };
-  });
-  const pickedId = option ? (tabOptions.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
-  // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): ticked
-  // options add up in Financials; the accepted ones always. Staff only, kept on this device per version.
-  const blendKey = customer ? null : quote.id;
-  const blendFigures = quote.options.map((o) => ({
-    id: o.id,
-    notOffered: o.notOffered === true,
-    accepted: acceptedIds.has(o.id),
-    name: staffName(quote.options, o),
-    totals: optionTotals(o.lines, quote.discountRate, optionHst(quote, o)),
-    lines: o.lines,
-  }));
 
   // Sending (milestone 4): the Send card, built the same way here and in the editor (2026-11-06).
   const sending = await sendCardData(quote, customer);
@@ -358,8 +301,9 @@ export default async function QuotePage({
     </Ph>
   ) : null;
 
-  // ---------- One screen (2026-11-29): an editable version opens straight into the editor. ----------
-  if (!locked) {
+  // ---------- One screen (2026-11-29): every version opens in the editor; since step 2 (Albert: "Read only as rows";
+  // vault `05_decisions/2026-11-29-quote-one-screen-step-2`) a locked one (accepted, Won, a change that has gone out) read-only. ----------
+  {
     const [card, prelimOut] = await Promise.all([getRateCard(), measuredOutOf(quote)]);
     const initial = fromQuote(quote);
     // A change after acceptance (2026-10-27): the editor shows how far it moves the contract's total.
@@ -411,6 +355,8 @@ export default async function QuotePage({
           job={jobKey ? { key: jobKey, panel: jobPanel } : null}
           jobTabs={jobTabs}
           putOn={putOn ? { versionId: putOn.versionId, parts: [...putOn.parts] } : null}
+          readOnly={locked}
+          acceptedIds={[...acceptedIds]}
           slots={{
             description: !customer && quote.link ? <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} /> : null,
             actions: !customer ? (
@@ -426,6 +372,12 @@ export default async function QuotePage({
                 <Ph tab="customer">{unlinked && jobs && <LinkJob quoteRecordId={unlinked.quoteRecordId} quoteNumber={unlinked.quoteNumber} jobs={jobs} />}</Ph>
                 <Ph tab="customer">{!customer && quote.link?.ghlContactId && !quote.link.projectNumber && <AddressScan quoteRecordId={quote.link.quoteRecordId} skip={Boolean(quote.siteAddress)} />}</Ph>
                 {phoneJobCard}
+                {quote.legacyLineCount > 0 && (
+                  <p className="card banner warn" data-ph="customer">
+                    {quote.legacyLineCount} line{quote.legacyLineCount === 1 ? " is" : "s are"} in the old A/B/C format and
+                    belong to no option, so they are not shown. <a href={airtableUrl} target="_blank" rel="noreferrer">Open in Airtable</a> to see them.
+                  </p>
+                )}
               </>
             ),
             customer: <CustomerCard quote={quote} />,
@@ -445,239 +397,4 @@ export default async function QuotePage({
     );
   }
 
-  return (
-    <>
-      <PinOffset />
-      <TopBar email={email} quote={{ editHref, duplicateHref }} />
-      {/* The customer's GHL conversation, docked to the right edge: staff only, so Customer view never has it, and never on a quote with no contact. */}
-      {!customer && quote.link?.ghlContactId && <ConversationDrawer contactId={quote.link.ghlContactId} />}
-      <div className="page is-quote">
-        {/* Option C everywhere (Albert, 2026-11-01): the same compact header as the editor, the main action on the right. */}
-        <div className="pagehead ed-head">
-          <div className="titles">
-            <Link href="/" className="crumb">← All quotes</Link>
-            <h1>{quote.customerName ?? "No customer"}</h1>
-            <p>
-              {quote.quoteId ?? "No quote ID"}
-              {/* The label already ends in "v4"; only an unlabelled version needs the number. */}
-              {quote.version !== null && !(quote.quoteId ?? "").endsWith(`v${quote.version}`) && ` · v${quote.version}`}
-              {madeFrom && ` · ${madeFrom}`}
-            </p>
-            {/* Quote Description (2026-11-03): staff's label for this quote on All quotes. Never in Customer view. */}
-            {!customer && quote.link && <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} />}
-          </div>
-          {quote.status && <span className={`status ${quote.status}`}>{quote.status}</span>}
-          {(!locked || !customer) && (
-            <div className="actions">
-              {/* Duplicate quote (Albert, 2026-11-16): a new quote for another customer and opportunity, with these options. */}
-              {!customer && quote.options.length > 0 && (
-                <Link className="btn" href={`/new?from=${quote.id}`} title="Start a new quote, for any customer, with this version's options">Duplicate quote</Link>
-              )}
-              {/* Create CompanyCam + folder (2026-11-16): the booked steps for a job never booked. Staff only, until the links exist. */}
-              {!customer && quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && <JobFilesButton versionId={quote.id} />}
-              {editHref && <Link className="btn primary" href={editHref}>Edit quote</Link>}
-            </div>
-          )}
-        </div>
-        {/* On a phone the Conversation button sits here instead of on the screen's edge (2026-11-03). */}
-        <div id="conv-slot" className="conv-slot" />
-        {/* The send history at the top of the left column (Albert, 2026-11-20): small, scrollable, not sticky, a Pop out
-            for the whole of it. Staff only. */}
-        {!customer && quote.link?.quoteRecordId && (
-          <div className="ph-wrap ph-hist" data-ph="send">
-            <HistoryPanel quoteRecordId={quote.link.quoteRecordId} versionId={quote.id} status={quote.status} />
-          </div>
-        )}
-
-        <div className={`layout ed-layout${option && totals ? "" : " full"}`}>
-          <div className="stack">
-            <Ph tab="customer">{unlinked && jobs && <LinkJob quoteRecordId={unlinked.quoteRecordId} quoteNumber={unlinked.quoteNumber} jobs={jobs} />}</Ph>
-
-            {/* Address arrived (2026-10-27): a quote still without an address reads the customer's messages for one. Staff only. */}
-            <Ph tab="customer">{!customer && quote.link?.ghlContactId && !quote.link.projectNumber && <AddressScan quoteRecordId={quote.link.quoteRecordId} skip={Boolean(quote.siteAddress)} />}</Ph>
-
-            <Ph tab="customer">
-              <CustomerCard quote={quote} />
-            </Ph>
-
-            {phoneJobCard}
-
-            {quote.legacyLineCount > 0 && (
-              <p className="card banner warn" data-ph="customer">
-                {quote.legacyLineCount} line{quote.legacyLineCount === 1 ? " is" : "s are"} in the old A/B/C format and
-                belong to no option, so they are not shown. <a href={airtableUrl} target="_blank" rel="noreferrer">Open in Airtable</a> to see them.
-              </p>
-            )}
-
-            {(quote.options.length > 0 || !customer) && (
-              // The same options panel as the editor (2026-11-01): one row per scope, its label in a fixed column, and the
-              // quote's other tabs (Rooms, Site sheet, Photos, Analysis) in their own column on the right.
-              <nav className="ed-tabs" aria-label="Options" data-ph="options">
-                <div className="ed-opts">
-                  <OptionPicker items={picker} currentId={pickedId} />
-                  {tabGroups.groups.map((g) => (
-                    <div className="tab-grp" key={g.scope}>
-                      {tabGroups.split && <span className="tab-scope">{g.scope}</span>}
-                      <div className="tab-grp-t">
-                        {g.options.map((o) => {
-                          const grp = choicesOf(quote, o);
-                          const accepted = grp.some((x) => acceptedIds.has(x.id));
-                          return (
-                            <Link
-                              key={o.id}
-                              className={["tab", accepted ? "accepted" : "", o.notOffered ? "off" : ""].filter(Boolean).join(" ")}
-                              href={`/q/${quote.id}?opt=${o.id}`}
-                              aria-current={option && grp.some((x) => x.id === option.id) ? "page" : undefined}
-                              title={o.notOffered ? "Not offered: never sent to the customer" : undefined}
-                            >
-                              {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted }} label={o.name || "this option"} />}
-                              {accepted && <span className="t-acc">✓ Accepted</span>}
-                              {o.notOffered && <span className="t-off">Not offered</span>}
-                              {o.part && <span className="t-part">{o.part}</span>}
-                              <span className="t-name">
-                                {o.name || "Untitled"}
-                                {grp.length > 1 && <span className="t-choices"> · {grp.length} floorings</span>}
-                              </span>
-                              <span className="t-amt">
-                                {grp.length > 1 ? "from " : ""}
-                                {money(Math.min(...grp.map(optTotal)))}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  {quote.options.length === 0 && <p className="faint">No options yet.</p>}
-                </div>
-                {(!customer || quote.options.length > 0) && (
-                  <div className="ed-tabs-add ed-tools">
-                    {jobTabs.map((j) => (
-                      <Link key={j.key} className="tab" href={j.href} aria-current={jobKey === j.key ? "page" : undefined}>
-                        <span className="t-name">{j.label}</span>
-                        {j.note && <span className="t-amt">{j.note}</span>}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </nav>
-            )}
-
-            {/* No Analysis on a phone (Albert, 2026-11-29: "We do not need a mobile analysis option"): computers keep it beside the tabs. */}
-
-            {/* The floorings of the option open (2026-11-27): one option the customer chooses a flooring in, each priced on its own. */}
-            {floorings.length > 1 && option && (
-              <nav className="q-floorings" aria-label="Floorings the customer can choose" data-ph="options">
-                <span className="faint">Floorings to choose from</span>
-                {floorings.map((o, i) => (
-                  <Link key={o.id} className="q-flooring" href={`/q/${quote.id}?opt=${o.id}`} aria-current={o.id === option.id ? "page" : undefined}>
-                    {acceptedIds.has(o.id) && <span className="t-acc">✓ Accepted</span>}
-                    <span className="t-name">{choiceName(o)}</span>
-                    <span className="t-amt">
-                      {money(optTotal(o))}
-                      {i === 0 ? " · shown first" : ""}
-                    </span>
-                  </Link>
-                ))}
-              </nav>
-            )}
-
-            {/* The option's money on a phone (2026-11-29): pinned under the switch, the full Financials one tap away. */}
-            {option && totals && !jobView && (
-              <Ph tab="options" only>
-                <MoneyStrip
-                  name={option.name || "Untitled"}
-                  total={money(totals.total)}
-                  margin={customer ? null : pct(totals.marginPct, 1) || null}
-                  profit={customer ? null : money(totals.profit)}
-                >
-                  <BlendSheet blendKey={blendKey ?? quote.id} options={blendKey ? blendFigures : []} customer={customer}>
-                  <Financials
-                    schedule={optionSchedule(quote, option)}
-                    lines={scheduleLines(option)}
-                    t={totals}
-                    discountRate={quote.discountRate}
-                    showHst={hstOn}
-                    agrees={parityDiffs(totals, option.airtable).length === 0}
-                    customer={customer}
-                  />
-                  </BlendSheet>
-                </MoneyStrip>
-              </Ph>
-            )}
-
-            <Ph tab={jobView ? "customer" : "options"}>
-            {jobPanel ?? (option && totals ? (
-              <>
-              {!customer && option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered in the editor to send it.</p>}
-              {putOn && !acceptedIds.has(option.id) && putOn.parts.has(partKey(option)) && (
-                <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />
-              )}
-              <OptionSheet
-                option={option}
-                t={totals}
-                discountRate={quote.discountRate}
-                showHst={hstOn}
-                quoteNotes={quote.notes}
-                editHref={null}
-                customer={customer}
-                lumpSum={quote.itemised !== true}
-                preliminary={quote.basis === "Preliminary"}
-              />
-              </>
-            ) : (
-              <section className="card">
-                <p className="empty">This quote has no options yet.</p>
-              </section>
-            ))}
-            </Ph>
-            {/* The work tabs (Rooms, Site sheet, Payouts, Photos) show their own content only: the quote's own cards (Send, History…) stay on the option tabs and Analysis (Albert, 2026-11-05). */}
-            {!(option && totals) && !(showRooms || showSheet || showPayouts || showPhotos) && (
-              <>
-                <Ph tab="send" order={SEND_ORDER.change}>{changeCard}</Ph>
-                <Ph tab="send" order={SEND_ORDER.accepted}>{acceptedCard}</Ph>
-                <Ph tab="send" order={SEND_ORDER.billing}>{billingCard}</Ph>
-                <Ph tab="send" order={SEND_ORDER.accept}>{acceptCard}</Ph>
-                <Ph tab="send" order={SEND_ORDER.send}>{send}</Ph>
-                <Ph tab="send" order={SEND_ORDER.editLog}>{historyCard}</Ph>
-              </>
-            )}
-            {/* The Send tab with nothing on it, on a phone: say why rather than show an empty screen. */}
-            {!customer && (jobView || ![changeCard, acceptedCard, billingCard, acceptCard, send].some(Boolean)) && (
-              <Ph tab="send" order={0} only>
-                <p className="card ph-empty">{jobView ? "The Send card is on the quote's options. Open one from the Options tab." : "Nothing to send from this version yet. Send it from the editor's Send card."}</p>
-              </Ph>
-            )}
-          </div>
-
-          {option && totals && (
-            <div className="stack">
-              {/* Financials first, so it stays in view as the column follows the scroll (Albert, 2026-11-29). */}
-              <Ph tab="none">
-              <BlendFinancials blendKey={blendKey ?? quote.id} options={blendKey ? blendFigures : []} customer={customer}>
-              <Financials
-                schedule={optionSchedule(quote, option)}
-                lines={scheduleLines(option)}
-                t={totals}
-                discountRate={quote.discountRate}
-                showHst={hstOn}
-                agrees={parityDiffs(totals, option.airtable).length === 0}
-                customer={customer}
-              />
-              </BlendFinancials>
-              </Ph>
-              <Ph tab="send" order={SEND_ORDER.change}>{changeCard}</Ph>
-              <Ph tab="send" order={SEND_ORDER.accepted}>{acceptedCard}</Ph>
-              <Ph tab="send" order={SEND_ORDER.billing}>{billingCard}</Ph>
-              <Ph tab="send" order={SEND_ORDER.accept}>{acceptCard}</Ph>
-              <Ph tab="send" order={SEND_ORDER.send}>{send}</Ph>
-              <Ph tab="send" order={SEND_ORDER.editLog}>{historyCard}</Ph>
-            </div>
-          )}
-        </div>
-        {/* The quote page's tabs on a phone (2026-11-29); hidden on a computer. */}
-        <QuoteTabs tabs={tabsFor({ customer, chat: Boolean(!customer && quote.link?.ghlContactId) })} start={startTab(opt)} />
-      </div>
-    </>
-  );
 }

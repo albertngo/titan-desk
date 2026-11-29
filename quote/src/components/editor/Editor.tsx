@@ -224,6 +224,8 @@ export default function Editor({
   jobTabs = [],
   putOn = null,
   slots = {},
+  readOnly = false,
+  acceptedIds = [],
 }: {
   initial: EditorQuote;
   card: RateCard;
@@ -264,10 +266,18 @@ export default function Editor({
   putOn?: { versionId: string; parts: string[] } | null;
   /** The quote page's cards, drawn on the server (2026-11-29, one screen). Each is null where the page would not show it. */
   slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; headCustomer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
+  /**
+   * One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault `05_decisions/2026-11-29-quote-one-screen-step-2`):
+   * an accepted, Won or sent-change version opens here read-only. Nothing in the option, its terms or the combined
+   * schedule takes input (a disabled fieldset), lines are rows that don't open, and no change is ever applied.
+   */
+  readOnly?: boolean;
+  /** The options an acceptance stands on: marked "Accepted" on their tabs and always in Combined. */
+  acceptedIds?: string[];
 }) {
   const router = useRouter();
   const key = draftKey(initial);
-  const [boot] = useState(() => loadDraft(key));
+  const [boot] = useState(() => (readOnly ? null : loadDraft(key)));
   // A restored draft keeps the base it was started from, so a save can tell if Airtable moved on since.
   // Each autosave moves it on to what Airtable holds after it (2026-11-05).
   const [base, setBase] = useState<string>(() => (boot ? (boot.base ?? "unknown") : version.base));
@@ -465,6 +475,7 @@ export default function Editor({
 
   // The Contractor level's 10% follows the list price after every change (2026-11-04).
   const apply = (next: EditorQuote): boolean => {
+    if (readOnly) return false;
     // The accepted price is held, firmly (Albert, 2026-11-04): a change that would move it is taken up by
     // the option's accepted discount. Since 2026-11-21 what is held is what the customer pays, and a change
     // that moves the HST or needs the price before HST above the list waits on a confirmation instead of a refusal.
@@ -501,9 +512,10 @@ export default function Editor({
   // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
   // option's figures, so the ticked ones add up as they are edited. Staff only; kept on this device per version.
   const blendKey = customer ? null : version.id;
+  const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
-    [quote],
+    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
+    [quote, acceptedSet],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
   const crews = useMemo(() => (option && !customer ? compareCrews(quote, option.id, pricing) : []), [quote, option, pricing, customer]);
@@ -1023,7 +1035,7 @@ export default function Editor({
   };
 
   return (
-    <div className={`page is-editor${version.change ? " is-change" : ""}`}>
+    <div className={`page is-editor${version.change ? " is-change" : ""}${readOnly ? " is-readonly" : ""}`}>
       {sheetUp && (
         <div
           className="ph-shade"
@@ -1100,12 +1112,12 @@ export default function Editor({
         {/* The customer information in the header on a computer (Albert, 2026-11-29: "Can we move this up to here"). */}
         {slots.headCustomer}
         <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
-          {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
+          {readOnly ? (version.status ?? "Locked") : statusWords({ changed, autoOn, auto, keptAt: savedAt })}
         </span>
         <div className={isDraft ? "actions is-draft" : "actions"}>
           {slots.actions}
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
-          <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>
+          {!readOnly && <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>}
           {/* One working quote (2026-10-30): no Save as new version. A sent version saves as the next draft;
               a change, or the agreed quote, is never copied into an ordinary version (2026-10-27): Make a change is the way. */}
           {!isDraft && !version.change && !version.agreed && (
@@ -1120,7 +1132,7 @@ export default function Editor({
               </button>
             </span>
           )}
-          {!isDraft && (version.change || version.agreed) && (
+          {!readOnly && !isDraft && (version.change || version.agreed) && (
             <Link href={backHref} className="btn primary">
               Back to the quote
             </Link>
@@ -1220,7 +1232,8 @@ export default function Editor({
                 <div className="tab-grp-t">
                 {g.options.map((o) => (
                   <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={!inJob && option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => pickOption(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
-                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true }} label={o.name || "this option"} />}
+                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted: choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) }} label={o.name || "this option"} />}
+                    {choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) && <span className="t-acc">✓ Accepted</span>}
                     {o.notOffered && <span className="t-off">Not offered</span>}
                     {o.part && <span className="t-part">{o.part}</span>}
                     <span className="t-name">
@@ -1399,9 +1412,16 @@ export default function Editor({
           {inJob ? (
             <Ph tab="customer">{job?.panel}</Ph>
           ) : option && t ? (
+            <>
+            {/* Put on contract (2026-10-30): an option of a Part the contract covers can replace the one there. Outside the
+                read-only lock, so an accepted version still offers it. */}
+            {putOn && !acceptedSet.has(option.id) && putOn.parts.includes(partKey(option)) && (
+              <Ph tab="options">
+                <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />
+              </Ph>
+            )}
+            <fieldset className="ed-lock" disabled={readOnly}>
             <Ph tab="options">
-              {/* Put on contract (2026-10-30): an option of a Part the contract covers can replace the one there. */}
-              {putOn && putOn.parts.includes(partKey(option)) && <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />}
               {option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered below to send it.</p>}
               {/* The material against the install (2026-11-06): outside 10-15% over, it stops a send until OK'd for these figures. */}
               {!customer &&
@@ -1870,6 +1890,8 @@ export default function Editor({
 
               </div>
             </Ph>
+            </fieldset>
+            </>
           ) : (
             <section className="card ed-empty" data-ph="options">
               <p className="empty">No options. Use “+ Add option” to start one.</p>
@@ -1877,6 +1899,7 @@ export default function Editor({
           )}
 
           {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). Not on a job page. */}
+          <fieldset className="ed-lock" disabled={readOnly}>
           <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer" hidden={inJob}>
             <summary className="card-h">
               Customer and terms <span className="right">{termsLine}</span>
@@ -1948,6 +1971,7 @@ export default function Editor({
             />
             </Ph>
           )}
+          </fieldset>
 
 
 

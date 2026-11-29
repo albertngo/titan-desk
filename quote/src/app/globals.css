@@ -3112,3 +3112,18 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .ed-chead .chips { margin: 0; gap: 4px 6px; }
 .ed-chead .chips .lbl { min-width: 40px; }
 @media (max-width: 760px) { .ed-chead { display: none; } }
+
+/* ---------- One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault
+   `05_decisions/2026-11-29-quote-one-screen-step-2`): an accepted, Won or sent-change version in the editor, read-only.
+   The option, its terms and the combined schedule sit in a disabled fieldset; what can't be used is hidden, and boxes
+   read as plain text. Ticks into Combined, the tabs, Send, Make a change and the job pages still work. ---------- */
+fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.page.is-readonly .ed-tabs-add > :not(.ed-jobtabs):not(.ph-sheet-h), .page.is-readonly .ed-opts > .ph-add,
+.page.is-readonly fieldset.ed-lock :is(.iconbtn, .rowbtns, tr.sect-add, .addrow, .ph-foot-x, .btn.small, .linkbtn.ed-offer) { display: none !important; }
+.page.is-readonly fieldset.ed-lock :is(input, select, textarea):disabled { border-color: transparent; background: transparent; color: var(--fg); -webkit-text-fill-color: var(--fg); opacity: 1; box-shadow: none; resize: none; }
+.page.is-readonly fieldset.ed-lock select:disabled { appearance: none; -webkit-appearance: none; background-image: none; }
+.page.is-readonly fieldset.ed-lock input[type="checkbox"]:disabled { opacity: .7; }
+.page.is-readonly fieldset.ed-lock :is(button, label):disabled, .page.is-readonly fieldset.ed-lock :disabled { cursor: default; }
+/* A phone's lines are rows that don't open. */
+.page.is-readonly fieldset.ed-lock .ph-row .ph-row-c { visibility: hidden; }
+.page.is-readonly fieldset.ed-lock .ph-row:disabled { color: var(--fg); opacity: 1; }

@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Accepted quotes open on the same screen, read-only",
+    details: [
+      "An accepted or Won quote, and a change that has gone out, now open on the same screen as every other quote, read-only: the lines are rows, nothing can be typed, and there is no Save. Make a change, the Accepted and Billing cards, Rooms, Site sheet, Photos and Payouts are all there. The accepted options are marked and already added up in Financials.",
+      "The old separate quote page is gone: every link to a quote opens this one screen.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Customer information in the editor's header",
     details: [
       "On a computer the customer's address, phone, email, timing and dates, with the link and terms chips, sit at the top of the editor beside the name, instead of a card in the right-hand column. On a phone the full card stays in the Customer tab.",
