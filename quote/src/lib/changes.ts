@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Phone editor: tidier sizes and easier taps",
+    details: [
+      "A line opened on a phone and the discounts area use fewer text sizes, even spacing, and buttons and boxes big enough to tap easily. The figures you type sit in matching grey boxes, and the two switches are blue like the rest of the app.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "A line opened on a phone reads like a settings list",
     details: [
       "In the editor on a phone, a line opens as grouped rows: Work, Amount, Price and For the customer. Each label sits on the left with a small box on the right. Price comes before cost, and the margin shows under them.",

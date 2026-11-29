@@ -556,3 +556,77 @@
   .page.is-editor table.items tr.ph-open > td.phs-none[data-label] { display: none; }
   .ph-foot-p { font-size: 12.5px; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }
 }
+
+/* ==========================================================================================================
+   Audit of the two screens above against the mobile design rules Albert pointed to (ceorkm/mobile-app-ui-design:
+   max 4 sizes and 2 weights, an 8-point grid, 44pt tap targets, one accent, values louder than labels) and the
+   redesign skill (press feedback, tabular figures). Phone only, editor only. Type: 13 / 16 / 17 / 20, weights 400 / 600.
+   ========================================================================================================== */
+@media (max-width: 640px) {
+  /* ----- The line sheet ----- */
+  .page.is-editor table.items tr.ph-open { font-variant-numeric: tabular-nums; }
+  .page.is-editor table.items tr.ph-open > td.ph-grp { padding: 24px 4px 8px; font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-grp.g-work, .page.is-editor table.items tr.ph-open > td.ph-grp.g-amt { padding-top: 16px; }
+  .page.is-editor .ph-head-t small { font-size: 13px; font-weight: 600; }
+  .page.is-editor .ph-head-t b, .page.is-editor .ph-name .ph-name-in { font-size: 17px; font-weight: 600; }
+  .page.is-editor .ph-name { gap: 8px; }
+  .page.is-editor .ph-name > span { font-size: 13px; }
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Contractor"], [data-label="Quantity"], [data-label="Unit price"], [data-label="Unit cost"], .ph-mrow),
+  .page.is-editor table.items tr.ph-open td.item > label.mat, .page.is-editor table.items tr.ph-open .subins > .ph-pair, .page.is-editor table.items tr.ph-open td.amt > .inc {
+    min-height: 52px; padding: 4px 16px; column-gap: 12px; font-size: 16px; font-weight: 400;
+  }
+  .page.is-editor table.items tr.ph-open > td[data-label]::before { font-size: 16px; font-weight: 400; }
+  .page.is-editor table.items tr.ph-open .cell-in:not(.ph-name-in) { height: 44px; min-height: 44px; padding: 0 12px; }
+  .page.is-editor table.items tr.ph-open select.cell-in { font-weight: 400; }
+  .page.is-editor table.items tr.ph-open .subins > .ph-pair .cell-in { font-weight: 400; }
+  .page.is-editor table.items tr.ph-open .qty { gap: 8px; }
+  .page.is-editor table.items tr.ph-open .wastein { column-gap: 8px; grid-template-columns: minmax(0, 1fr) 112px 16px; margin: 4px -16px 0; padding: 4px 16px 0; font-size: 16px; }
+  .page.is-editor table.items tr.ph-open .wastein > :last-child { font-size: 13px; }
+  .page.is-editor table.items tr.ph-open .wastemath { margin: 0; padding: 4px 0 8px; font-size: 13px; }
+  .page.is-editor table.items tr.ph-open .wastemath b { font-weight: 600; }
+  .page.is-editor table.items tr.ph-open .wastemath .linkbtn { min-height: 44px; font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td:is([data-label="Unit price"], [data-label="Unit cost"]) > .sub { font-size: 13px; }
+  .page.is-editor table.items tr.ph-open td.item > label.mat .sand-flag, .page.is-editor table.items tr.ph-open td.item > :is(.flags, .sand-note, .sand-flag) { font-size: 13px; }
+  .page.is-editor table.items tr.ph-open .flags .flag { padding: 4px 8px; font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-mrow .chip { padding: 4px 12px; font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td[data-label="Contractor"] > .crew-mark { font-size: 13px; }
+  /* One accent: the switches use it; green stays for profit and margin. */
+  .page.is-editor table.items tr.ph-open td.amt > .inc > input { width: 48px; background: radial-gradient(circle at 14px 50%, #fff 10px, transparent 11px), var(--line-strong); }
+  .page.is-editor table.items tr.ph-open td.amt > .inc > input:checked { background: radial-gradient(circle at calc(100% - 14px) 50%, #fff 10px, transparent 11px), var(--accent); }
+  .page.is-editor table.items tr.ph-open td.amt > .inc:active { background: var(--head); }
+  .page.is-editor table.items tr.ph-open > td.ph-tail { padding: 16px 0 8px; }
+  .page.is-editor table.items tr.ph-open > td.ph-tail .linkbtn { min-height: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot { gap: 8px 12px; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .ph-foot-t .k { font-size: 13px; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .ph-foot-t b { font-size: 20px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .ph-foot-p { font-size: 13px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .btn { min-height: 44px; padding: 0 32px; font-size: 16px; font-weight: 600; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .btn, .page.is-editor table.items tr.ph-open > td.ph-tail .linkbtn { transition: transform .15s ease, background-color .15s ease; }
+  .page.is-editor table.items tr.ph-open > td.ph-foot .btn:active, .page.is-editor table.items tr.ph-open > td.ph-tail .linkbtn:active { transform: scale(.98); }
+
+  /* ----- Discounts and accepted price ----- */
+  .page.is-editor .pc { padding-top: 16px; padding-bottom: 16px; }
+  .page.is-editor :is(.pc-disc, .pc-acc) { font-variant-numeric: tabular-nums; }
+  .page.is-editor :is(.pc-disc, .pc-acc) h3 { font-size: 16px; font-weight: 600; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .cell-in { padding: 0 12px; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .btn.small { min-height: 44px; padding: 0 16px; font-size: 16px; font-weight: 600; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-h .btn.small { font-size: 13px; }
+  /* The same value boxes as the line sheet: grey, no border, figures in semibold. */
+  .page.is-editor :is(.pc-disc, .pc-acc) .cell-in { border: 0; border-radius: 8px; background: var(--head); font-weight: 600; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .cell-in:focus { outline: 2px solid var(--accent); outline-offset: 0; background: var(--card); }
+  .page.is-editor .pc-disc .pc-add .cell-in:first-child, .page.is-editor .pc-disc .pc-item > :first-child { font-weight: 400; }
+  .page.is-editor .pc-acc .pc-h { align-items: center; column-gap: 8px; }
+  .page.is-editor .pc-acc .pc-h .pc-follow { flex: 1 1 0; min-width: 0; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-follow, .page.is-editor :is(.pc-disc, .pc-acc) .pc-tipbox, .page.is-editor :is(.pc-disc, .pc-acc) .pc-tipbox b, .page.is-editor :is(.pc-disc, .pc-acc) .pc-why, .page.is-editor :is(.pc-disc, .pc-acc) .pc-bad, .page.is-editor :is(.pc-disc, .pc-acc) .pc-warn { font-size: 13px; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-tipbox, .page.is-editor :is(.pc-disc, .pc-acc) .pc-tipbox b { font-weight: 400; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-tipbox b { font-weight: 600; }
+  /* The (i) stays small to look at, with a 44px area to press. */
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-i { position: relative; font-size: 13px; font-weight: 600; }
+  .page.is-editor :is(.pc-disc, .pc-acc) .pc-i::after { content: ""; position: absolute; inset: -13px; }
+  .page.is-editor .pc-disc .pc-rm, .page.is-editor .pc-disc .pc-add-open { min-height: 44px; font-size: 13px; font-weight: 600; }
+  .page.is-editor .pc-disc .pc-rm:active, .page.is-editor .pc-disc .pc-add-open:active { opacity: .7; }
+  .page.is-editor .pc-acc .pc-sum { margin-top: 4px; padding: 8px 12px; gap: 4px 8px; }
+  .page.is-editor .pc-acc .pc-sum :is(dt, dd) { font-size: 13px; font-weight: 400; }
+  .page.is-editor .pc-acc .pc-sum .strong { margin: 4px 0; padding: 4px 0; }
+  .page.is-editor .pc-acc .pc-sum .strong :is(dt, dd) { font-weight: 600; }
+}
