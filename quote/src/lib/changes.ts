@@ -22,6 +22,51 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "Phone editor: tidier sizes and easier taps",
+    details: [
+      "A line opened on a phone and the discounts area use fewer text sizes, even spacing, and buttons and boxes big enough to tap easily. The figures you type sit in matching grey boxes, and the two switches are blue like the rest of the app.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "A line opened on a phone reads like a settings list",
+    details: [
+      "In the editor on a phone, a line opens as grouped rows: Work, Amount, Price and For the customer. Each label sits on the left with a small box on the right. Price comes before cost, and the margin shows under them.",
+      "The name shows once, at the top, where a typed line's name is edited. \"Counts in the total\" and \"Charge HST\" are switches, flags are spelled out, and Done sits beside the line total.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Discounts on a phone: more room",
+    details: [
+      "In the editor on a phone, each discount shows its name across the screen, then the amount with a small Remove beside it. \"+ Add a discount\" opens the boxes to add one, and folds them away again once it's added.",
+      "Accepted price shows what the customer pays across the screen, with the total discount and margin side by side under it.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "The editor on a phone works like the quote view: tabs, sticky money, Save at the top",
+    details: [
+      "On a phone the editor has the same tabs along the bottom as a quote: Options, Customer, Send and Chat. Save is the blue button at the top (Discard beside it once you've changed something), so the big buttons at the bottom are gone.",
+      "The option's total, margin and profit stay pinned under the option picker while you scroll, as on a quote; tap it for the Financials, now one small row of four figures.",
+      "The option picker puts a divider between flooring and stairs options. Each section's \"+ Add to\" is a small link at its bottom.",
+      "A line opened on a phone reads top to bottom: name, method or glue, contractor, quantity, cost and price, area and note, then the total. \"Back to card rate\" and \"Remove line\" are small links at the bottom, and Remove asks first.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "removed",
+    title: "No Analysis button on a phone",
+    details: [
+      "On a phone the quote's Options tab no longer has the Analysis button under the option picker. On a computer, Analysis stays beside the option tabs.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "fixed",
     title: "On a phone, every option shows: pick it from a list",
     details: [

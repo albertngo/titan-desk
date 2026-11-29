@@ -4,7 +4,8 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
 import { PastQuotes } from "@/components/PastQuotes";
@@ -75,6 +76,10 @@ import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
+import { MoneyStrip } from "../MoneyStrip";
+import { Ph } from "../Ph";
+import { QuoteTabs } from "../QuoteTabs";
+import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, choicesOf, isFollower, removeChoice, roundChoices, showFirst, staffName, startChoices, syncChoices } from "@/lib/editor/choices";
@@ -90,7 +95,7 @@ import { syncStairWording } from "@/lib/quick/stairs";
 import { EditorSend } from "@/components/editor/EditorSend";
 import { optionSchedule } from "@/lib/send/copy";
 import { levelApplies, levelOf, PREMIUM_MARKUP, SERVICE_LEVELS } from "@/lib/pricing/service";
-import { CONTRACTOR_DISCOUNT, DISCOUNTS_SECTION, priceSummary } from "@/lib/pricing/discounts";
+import { CONTRACTOR_DISCOUNT, DISCOUNTS_SECTION, MIN_MARGIN_PCT, priceSummary } from "@/lib/pricing/discounts";
 import { PriceCard } from "./PriceCard";
 import { HistoryPanel } from "@/components/QuoteHistory";
 
@@ -265,6 +270,10 @@ export default function Editor({
   const [lineOpen, setLineOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [optMore, setOptMore] = useState(false);
+  // A line's "Remove line" asks first on a phone (Albert, 2026-11-29): the line waiting for Remove / Keep.
+  const [removing, setRemoving] = useState<string | null>(null);
+  // The phone bar's slot for Save (2026-11-29): Save sits at the top like the quote view's Edit.
+  const pbSlot = useSyncExternalStore(noSubscribe, findPbSlot, noPbSlot);
   const [newExclusion, setNewExclusion] = useState("");
   /** + From quick form (2026-10-31): the preliminary's screen, opened beside the tabs to build one more option. */
   const [quick, setQuick] = useState<{ choices: QuickChoice[]; profiles: QuickProfile[]; work: WorkState } | "loading" | null>(null);
@@ -555,9 +564,15 @@ export default function Editor({
   // The short lines the sidebar and the folded terms show (Option C, 2026-11-01).
   const termsRef = useRef<HTMLDetailsElement>(null);
 
-  // On a phone (2026-11-29): Customer and terms starts folded to its one line (open on a computer, Albert 2026-11-26).
+  // On a phone (2026-11-29): Customer and terms starts folded (open on a computer, Albert 2026-11-26), and opens when the
+  // Customer tab shows it, since there it is the tab's content.
   useEffect(() => {
     if (termsRef.current && window.matchMedia("(max-width: 640px)").matches) termsRef.current.open = false;
+    const onTab = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === "customer" && termsRef.current) termsRef.current.open = true;
+    };
+    window.addEventListener(QTAB_EVENT, onTab);
+    return () => window.removeEventListener(QTAB_EVENT, onTab);
   }, []);
   // A line's sheet or the add sheet: only a line of the option on screen stays open, the page holds still under it,
   // and Escape closes it. Neither can open on a computer (their buttons show on a phone only).
@@ -657,6 +672,12 @@ export default function Editor({
     const overridden = l.unitPrice !== null || l.costOverride !== null;
     const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
     const upd = (patch: Partial<EditorLine>) => apply(updateLine(quote, option.id, l.id, patch));
+    const methods = methodChoices(l, families ?? [], pricing, l.section ?? "Install");
+    // The line sheet on a phone reads as a settings list (Albert, 2026-11-29, option A; vault
+    // `05_decisions/2026-11-29-quote-phone-line-sheet-settings-list`): grouped rows, label left, a small box right.
+    // The phone-only cells below (ph-grp, ph-mrow, ph-tail) are hidden on a computer, like ph-head and ph-foot.
+    const hasCrew = contractors.length > 0 || canCopy(l) || Boolean(l.contractor);
+    const hasWork = methods.length > 1 || mat.choices.length > 0 || (!customer && hasCrew);
     return (
       <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
         <td className="idx">{numberOf.get(l.id) ?? ""}</td>
@@ -672,13 +693,24 @@ export default function Editor({
           </button>
         </td>
         <td className="ph-head">
-          <b>{l.description || "Line"}</b>
+          <span className="ph-head-t">
+            <small>{sectionOf(l)}</small>
+            {l.sourceKind === "manual" ? (
+              <span className="ph-name">
+                <TextCell value={l.description} label="Description" placeholder="Describe the work" className="cell-in ph-name-in" onCommit={(v) => upd({ description: v })} />
+                <span aria-hidden>✎</span>
+              </span>
+            ) : (
+              <b>{l.description || "Line"}</b>
+            )}
+          </span>
           <button type="button" className="psheet-x" aria-label="Close" onClick={() => setLineOpen(null)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
         </td>
+        {hasWork && <td className="ph-grp g-work">Work</td>}
         <td className="item">
           {l.sourceKind === "manual" ? (
             <TextCell value={l.description} label="Description" placeholder="Describe the work" onCommit={(v) => upd({ description: v })} />
@@ -686,22 +718,18 @@ export default function Editor({
             <div className="desc" title={l.sourceKind === "rate" && l.labourType ? `${l.labourType} | ${l.spec ?? ""}` : undefined}>{l.description}</div>
           )}
           {/* The method, in place (2026-11-06): same quantity and crew; the glue stays when it fits. */}
-          {(() => {
-            const methods = methodChoices(l, families ?? [], pricing, l.section ?? "Install");
-            if (methods.length < 2) return null;
-            return (
-              <label className="mat">
-                Method
-                <select className="cell-in" value={methods.find((m) => m.on)?.choiceId ?? ""} onChange={(e) => apply(updateLine(quote, option.id, l.id, switchMethod(l, e.target.value, families ?? [], pricing, l.section ?? "Install", levelOf(option))))}>
-                  {methods.map((m) => (
-                    <option key={m.choiceId} value={m.choiceId}>{m.label}</option>
-                  ))}
-                </select>
-              </label>
-            );
-          })()}
+          {methods.length > 1 && (
+            <label className="mat mat-m">
+              Method
+              <select className="cell-in" value={methods.find((m) => m.on)?.choiceId ?? ""} onChange={(e) => apply(updateLine(quote, option.id, l.id, switchMethod(l, e.target.value, families ?? [], pricing, l.section ?? "Install", levelOf(option))))}>
+                {methods.map((m) => (
+                  <option key={m.choiceId} value={m.choiceId}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {mat.choices.length > 0 && (
-            <label className="mat">
+            <label className="mat mat-g">
               {glueWord(mat.base?.group)}
               <select className={`cell-in${mat.missing ? " missing" : ""}`} value={mat.current?.id ?? ""} onChange={(e) => e.target.value && apply(setMaterial(quote, option.id, l.id, e.target.value, pricing))}>
                 {mat.missing && <option value="">Pick the {glueWord(mat.base?.group).toLowerCase()}…</option>}
@@ -717,8 +745,14 @@ export default function Editor({
             </label>
           )}
           <div className="subins">
-            <TextCell value={l.area} label="Area or room" placeholder="Area / room" className="cell-in mini" onCommit={(v) => upd({ area: v })} />
-            <TextCell value={l.clientNote} label="Note to client" placeholder="Note to client" className="cell-in mini" onCommit={(v) => upd({ clientNote: v })} />
+            <span className="ph-pair">
+              <span className="ph-lbl" aria-hidden>Area / room</span>
+              <TextCell value={l.area} label="Area or room" placeholder="Area / room" className="cell-in mini" onCommit={(v) => upd({ area: v })} />
+            </span>
+            <span className="ph-pair">
+              <span className="ph-lbl" aria-hidden>Note to client</span>
+              <TextCell value={l.clientNote} label="Note to client" placeholder="Note to client" className="cell-in mini" onCommit={(v) => upd({ clientNote: v })} />
+            </span>
             <span className="rowbtns">
               {overridden && l.hasSource && (
                 <button className="iconbtn" title="Back to the card rate and cost" aria-label="Back to the card rate and cost" onClick={() => apply(revertLine(quote, option.id, l.id))}>↺</button>
@@ -726,7 +760,16 @@ export default function Editor({
               <button className="iconbtn danger" title="Remove line" aria-label="Remove line" onClick={() => apply(removeLine(quote, option.id, l.id))}>✕</button>
             </span>
           </div>
-          {!customer && flags.length > 0 && <div>{flags.map((f) => <span key={f} className={`flag ${f}`}>{f}</span>)}</div>}
+          {!customer && flags.length > 0 && (
+            <div className="flags">
+              {flags.map((f) => (
+                <span key={f} className={`flag ${f}`}>
+                  <span className="phs-no">{f}</span>
+                  <span className="phs-x">{FLAG_WORDS[f]}</span>
+                </span>
+              ))}
+            </div>
+          )}
           {/* Sand steps → painted risers and stringers only (2026-11-06): the disclaimer, and a flag on a clash. */}
           {sectionOf(l) === "Stairs" && sandRole({ id: l.sourceId, name: l.description, category: l.stairCategory }) === "sand" && <div className="sand-note">{SAND_DISCLAIMER}</div>}
           {sectionOf(l) === "Stairs" && sandFlagOf(l) && (
@@ -736,7 +779,7 @@ export default function Editor({
           )}
         </td>
         {!customer && (
-          <td data-label="Contractor">
+          <td data-label="Contractor" className={hasCrew ? undefined : "phs-none"}>
             {contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
@@ -772,6 +815,7 @@ export default function Editor({
             {crewMark(l)}
           </td>
         )}
+        <td className="ph-grp g-amt">Amount</td>
         <td className="r" data-label="Quantity">
           <div className="qty">
             <NumCell value={l.qty} label="Quantity" placeholder="0" onCommit={(v) => upd({ qty: v })} />
@@ -786,9 +830,10 @@ export default function Editor({
           </div>
           {showsWaste(l) && (
             <div className="wastein">
-              <span className="faint">+</span>
+              <span className="faint phs-no">+</span>
+              <span className="phs-x wst-l">Waste</span>
               <NumCell value={l.waste === null ? null : Math.round(l.waste * 1000) / 10} label="Waste percent" placeholder="0" onCommit={(v) => upd({ waste: v === null ? null : v / 100 })} />
-              <span className="faint">% waste</span>
+              <span className="faint">%<span className="phs-no"> waste</span></span>
             </div>
           )}
           {/* The material's math, worked out, never typed (2026-11-06): what is typed + the waste = what is ordered. */}
@@ -832,9 +877,10 @@ export default function Editor({
               ) : null;
             })()}
         </td>
+        <td className="ph-grp g-price">Price per {l.uom || "unit"}</td>
         {/* Unit cost in its own column again (Albert, 2026-11-01: "Can unit cost and price be on different row"). Staff only. */}
         {!customer && (
-          <td className="r" data-label="Unit cost">
+          <td className="r" data-label="Unit cost" data-ph-label="Cost">
             {split ? (
               // Method and glue each adjustable, the unit worked out (Albert, 2026-11-06: "have the method and glue be
               // 'adjustable' and the total is calculated"). The unit is the line's own figure, so the sum always agrees.
@@ -850,7 +896,7 @@ export default function Editor({
             )}
           </td>
         )}
-        <td className="r" data-label="Unit price">
+        <td className="r" data-label="Unit price" data-ph-label="Price">
           {split ? (
             <MatSum word={glueWord(mat.current?.group)} unit={split.unitPrice} uom={l.uom}
               method={<NumCell value={split.methodPrice} label="Method unit price" placeholder={rate(split.labourPrice)} onCommit={(v) => setMat({ methodPrice: v })} />}
@@ -868,31 +914,68 @@ export default function Editor({
             </>
           )}
         </td>
+        {!customer && margin !== null && (
+          <td className="ph-mrow" data-label="Margin">
+            <span className={`chip ${margin < MIN_MARGIN_PCT ? "warn" : "good"}`}>{pct(margin, 1)}</span>
+          </td>
+        )}
+        <td className="ph-grp g-cust">For the customer</td>
         <td className="r amt" data-label="Line total">
           {l.include ? money(total) : <span className="note">optional</span>}
           {!customer && margin !== null && <span className="sub mg">{pct(margin, 0)} margin</span>}
           <label className="inc" title="Untick to show this line as an optional extra, outside the total.">
-            <input type="checkbox" checked={l.include} onChange={(e) => upd({ include: e.target.checked })} /> in total
+            <input type="checkbox" checked={l.include} onChange={(e) => upd({ include: e.target.checked })} />
+            <span className="phs-no"> in total</span>
+            <span className="phs-x">Counts in the total</span>
           </label>
           {sectionOf(l) === "Materials" && (
             <label className="inc" title="A material's own HST: the quote's Charge HST switch never changes it.">
-              <input type="checkbox" checked={!l.noHst} onChange={(e) => upd({ noHst: !e.target.checked })} /> HST
+              <input type="checkbox" checked={!l.noHst} onChange={(e) => upd({ noHst: !e.target.checked })} />
+              <span className="phs-no"> HST</span>
+              <span className="phs-x">Charge HST</span>
             </label>
           )}
         </td>
-        {/* The sheet's foot on a phone: the line's total, its profit and margin (staff only), and Done. */}
+        {/* The sheet's last rows on a phone: "Back to card rate" and "Remove line", which asks first. */}
+        <td className="ph-tail">
+          <span className="ph-foot-x">
+            {overridden && l.hasSource && (
+              <button type="button" className="linkbtn" onClick={() => apply(revertLine(quote, option.id, l.id))}>
+                Back to card rate
+              </button>
+            )}
+            {removing === l.id ? (
+              <span className="ph-rm-ask" role="alert">
+                Remove this line?
+                <button
+                  type="button"
+                  className="linkbtn danger"
+                  onClick={() => {
+                    setRemoving(null);
+                    setLineOpen(null);
+                    apply(removeLine(quote, option.id, l.id));
+                  }}
+                >
+                  Remove
+                </button>
+                <button type="button" className="linkbtn" onClick={() => setRemoving(null)}>
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="linkbtn danger ph-rm" onClick={() => setRemoving(l.id)}>
+                Remove line
+              </button>
+            )}
+          </span>
+        </td>
+        {/* The sheet's foot on a phone: the line's total and profit (staff only), Done beside them. */}
         <td className="ph-foot">
           <span className="ph-foot-t">
             <span className="k">Line total</span>
             <b>{l.include ? money(total) : "optional"}</b>
+            {!customer && total !== null && cost !== null && <span className="ph-foot-p">{money(total - cost)} profit</span>}
           </span>
-          {!customer && margin !== null && total !== null && cost !== null && (
-            <span className="ph-foot-m">
-              {money(total - cost)} profit
-              <br />
-              {pct(margin, 1)} margin
-            </span>
-          )}
           <button type="button" className="btn primary" onClick={() => setLineOpen(null)}>Done</button>
         </td>
       </tr>
@@ -976,7 +1059,7 @@ export default function Editor({
         <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
           {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
         </span>
-        <div className="actions">
+        <div className={isDraft ? "actions is-draft" : "actions"}>
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
           <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>
           {/* One working quote (2026-10-30): no Save as new version. A sent version saves as the next draft;
@@ -1003,14 +1086,25 @@ export default function Editor({
               {saving ? "Saving…" : version.change ? `Save change ${version.change.no}` : "Save"}
             </button>
           )}
-          {/* On a phone these buttons are the bar pinned at the bottom (2026-11-29), and Send goes to the Send card. */}
-          {hasSendCard && (
-            <button type="button" className="btn primary ph-send" onClick={() => document.querySelector(".ed-send")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-              Send ▸
-            </button>
-          )}
         </div>
       </div>
+      {/* On a phone a draft's Save is the pill at the top, where the quote view has Edit, and Discard a small link beside
+          it once there is something to discard (Albert, 2026-11-29). The same handlers as the buttons above. */}
+      {pbSlot &&
+        isDraft &&
+        createPortal(
+          <span className="pb-save">
+            {(changed || restoredAt) && (
+              <button type="button" className="pb-discard" onClick={discard}>
+                Discard
+              </button>
+            )}
+            <button type="button" className="pb-savebtn" onClick={save} disabled={saving || auto.state === "saving" || !changed}>
+              {saving ? "Saving…" : version.change ? `Save ${version.change.no}` : "Save"}
+            </button>
+          </span>,
+          pbSlot,
+        )}
       {/* On a phone the Conversation button sits here, in the page, instead of on the screen's edge (2026-11-03). */}
       <div id="conv-slot" className="conv-slot" />
       {/* The send history at the top of the left column (Albert, 2026-11-20): small, scrollable, not sticky, a Pop out. */}
@@ -1041,14 +1135,16 @@ export default function Editor({
         <div className="stack">
           {/* Swap option (2026-10-30): the customer changed their mind on which option; sent for record like any change. */}
           {isDraft && version.change && swap && option && (
+            <Ph tab="options">
             <SwapOption source={swap} quote={quote} option={option} contractTotal={version.change.contractTotal} apply={apply} preselect={swapTo} />
+            </Ph>
           )}
           {/* Options on the left; adding one is a separate column on the right behind a light rule (Albert, 2026-11-01). */}
-          <nav className="ed-tabs" aria-label="Options">
+          <nav className="ed-tabs" aria-label="Options" data-ph="options">
             <div className="ed-opts">
             {/* On a phone the options are a button and a list (Albert, 2026-11-29: "For sharif, I only see one option"). */}
             {(() => {
-              const heads = scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.flatMap((g) => g.options);
+              const heads = scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.flatMap((g) => g.options.map((o) => ({ ...o, pickScope: g.scope })));
               const totalOf = (x: (typeof quote.options)[number]) => optionTotals(x.lines, quote.discountRate, x.showHst ?? quote.showHst);
               const items = heads.map((o) => {
                 const grp = choicesOf(quote, o);
@@ -1060,6 +1156,7 @@ export default function Editor({
                   total: `${grp.length > 1 ? "from " : ""}${money(t.total)}`,
                   margin: customer || t.marginPct === null ? null : pct(t.marginPct, 1),
                   part: o.part ?? null,
+                  scope: o.pickScope,
                   notOffered: o.notOffered === true,
                 };
               });
@@ -1148,24 +1245,20 @@ export default function Editor({
             )}
             </div>
           </nav>
-          {/* The option's total under the switch, on a phone (2026-11-29); margin for staff only. */}
+          {/* The option's money on a phone, pinned under the picker (Albert, 2026-11-29: "I really like the sticky
+              financials… lets adopt that"): the quote view's strip; the full Financials open from it. */}
           {option && t && (
-            <div className="ph-tot">
-              <span className="ph-tot-n">
-                {option.name || "Untitled"}
-                <span>{[measured ? "Measured" : "Preliminary", `${option.lines.filter((l) => isPriced(l)).length} lines`].join(" · ")}</span>
-              </span>
-              <span className="ph-tot-v">
-                {money(t.total)}
-                {!customer && t.marginPct !== null && <span>{pct(t.marginPct, 1)} margin</span>}
-              </span>
-            </div>
+            <Ph tab="options" only>
+              <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+              </MoneyStrip>
+            </Ph>
           )}
 
-          {quickNote && <div className="banner warn" role="status">{quickNote}</div>}
-          {pastMsg && <div className="banner" role="status">{pastMsg}</div>}
+          {quickNote && <div className="banner warn" role="status" data-ph="options">{quickNote}</div>}
+          {pastMsg && <div className="banner" role="status" data-ph="options">{pastMsg}</div>}
           {past && !customer && (
-            <section className="card ed-past" aria-label="Copy options from a past quote">
+            <section className="card ed-past" aria-label="Copy options from a past quote" data-ph="options">
               <div className="card-h">
                 <span>Copy options from a past quote</span>
                 <button type="button" className="linkbtn right" onClick={() => setPast(false)}>Close</button>
@@ -1193,7 +1286,7 @@ export default function Editor({
             const est = estimateWork(quick.choices, quick.profiles, quick.work);
             return (
               // On a phone this is a full-screen sheet with the estimate and Add pinned at the bottom (2026-11-03, globals.css).
-              <section className="card ed-quick" aria-label="New option from the quick form">
+              <section className="card ed-quick" aria-label="New option from the quick form" data-ph="options">
                 <div className="card-h">
                   <button type="button" className="ed-quick-x" onClick={() => setQuick(null)} disabled={addingQuick} aria-label="Close the quick form">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -1237,7 +1330,7 @@ export default function Editor({
           })()}
 
           {option && t ? (
-            <>
+            <Ph tab="options">
               {option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered below to send it.</p>}
               {/* The material against the install (2026-11-06): outside 10-15% over, it stops a send until OK'd for these figures. */}
               {!customer &&
@@ -1705,15 +1798,15 @@ export default function Editor({
                 </section>
 
               </div>
-            </>
+            </Ph>
           ) : (
-            <section className="card ed-empty">
+            <section className="card ed-empty" data-ph="options">
               <p className="empty">No options. Use “+ Add option” to start one.</p>
             </section>
           )}
 
           {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). */}
-          <details className="card ed-terms" ref={termsRef} id="ed-terms" open>
+          <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer">
             <summary className="card-h">
               Customer and terms <span className="right">{termsLine}</span>
             </summary>
@@ -1775,12 +1868,14 @@ export default function Editor({
           {/* The combined schedule (Albert, 2026-11-26: "lets put the combined below the main area"): under the option's
               terms, a dropdown closed until opened, in a dashed card so it never reads as the option's own. */}
           {!customer && quote.options.filter((o) => !o.notOffered).length > 1 && (
+            <Ph tab="customer">
             <CombinedPlan
               options={quote.options.filter((o) => !o.notOffered).map((o) => ({ id: o.id, name: staffName(quote.options, o), recommended: o.recommended, part: o.part, scope: o.scope, lines: o.lines, showHst: o.showHst ?? quote.showHst }))}
               discountRate={quote.discountRate}
               combined={quote.combined ?? null}
               onChange={(next) => apply(setCombinedSchedule(quote, next))}
             />
+            </Ph>
           )}
 
 
@@ -1788,8 +1883,8 @@ export default function Editor({
         </div>
 
         <aside className="ed-side">
-          {option && t && <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />}
-          <section className="card ed-cust">
+          {option && t && <Ph tab="none"><Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule /></Ph>}
+          <section className="card ed-cust" data-ph="none">
             <div className="card-h">Customer and terms</div>
             <div className="card-b">
               <b className="who">{quote.customerName || <span className="faint">No customer</span>}</b>
@@ -1821,7 +1916,7 @@ export default function Editor({
           </section>
           {/* The Send card (2026-11-06), as on the quote page; off while this screen holds unsaved changes. */}
           {hasSendCard && (
-            <div className="ed-send">
+            <div className="ed-send" data-ph="send">
               <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null }}>{sendCard}</EditorSend.Provider>
             </div>
           )}
@@ -1853,6 +1948,8 @@ export default function Editor({
           }}
         />
       )}
+      {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
+      <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start="options" />
       {holdAsk && (
         <HoldConfirm
           changes={holdAsk.changes}
@@ -1869,7 +1966,19 @@ export default function Editor({
 }
 
 
+/* The phone bar's slot (PhoneBar's #pb-slot), found after the page draws; none on the server. */
+const noSubscribe = () => () => {};
+const findPbSlot = () => document.getElementById("pb-slot");
+const noPbSlot = () => null;
+
 /** A line's one row on a phone (2026-11-29): quantity, waste, the unit price the total uses, and the contractor for staff. */
+/** A line's flags in words, for the sheet on a phone (Albert, 2026-11-29); a computer keeps the short codes. */
+const FLAG_WORDS: Record<string, string> = {
+  OVR: "Price or cost changed from the card",
+  UNIT: "Costs more than it charges",
+  NOSRC: "Typed line, not from the card",
+};
+
 function lineMeta(l: EditorLine, total: number | null, customer: boolean): string {
   if (total === null) return "";
   const qty = l.qty !== null ? `${rate(l.qty)}${l.uom ? ` ${l.uom}` : ""}${l.waste ? ` +${rate(l.waste * 100)}%` : ""}` : null;

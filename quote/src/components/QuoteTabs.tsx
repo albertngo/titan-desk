@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CONV_STATE, setConversationOpen, type ConvState } from "@/lib/phone/conversationEvents";
-import { TAB_LABEL, type QuoteTab } from "@/lib/phone/tabs";
+import { QTAB_EVENT, TAB_LABEL, type QuoteTab } from "@/lib/phone/tabs";
 
 /**
  * The quote page's tab bar on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-page-phone-tabs`):
@@ -29,6 +29,7 @@ export function QuoteTabs({ tabs, start }: { tabs: QuoteTab[]; start: QuoteTab }
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.qtab = tab;
+    window.dispatchEvent(new CustomEvent<string>(QTAB_EVENT, { detail: tab }));
     return () => void delete root.dataset.qtab;
   }, [tab]);
 

@@ -63,6 +63,9 @@ export function PriceCard({
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [bad, setBad] = useState<string | null>(null);
+  // On a phone the add form folds behind "+ Add a discount" (Albert, 2026-11-29: "discounts edit area is looking
+  // crammed"); a computer always shows it (phone.css).
+  const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const ceiling = priceCeiling(quote, option.id);
   const topTotal = totalCeiling(quote, option.id);
@@ -109,11 +112,12 @@ export function PriceCard({
     setLabel("");
     setAmount("");
     setBad(null);
+    setAddOpen(false);
   };
 
   return (
     <div className="pc">
-      <section className="pc-col pc-disc" aria-labelledby={`${tipId}-d`}>
+      <section className={addOpen ? "pc-col pc-disc pc-adding" : "pc-col pc-disc"} aria-labelledby={`${tipId}-d`}>
         <h3 id={`${tipId}-d`}>Discounts</h3>
         <p className="pc-mt">Stay on the quote until removed. The customer sees each one by name.</p>
         {items.length === 0 && <p className="faint pc-none">None.</p>}
@@ -141,13 +145,17 @@ export function PriceCard({
                     }
                   }}
                 />
-                <button type="button" className="iconbtn danger" aria-label={`Remove ${l.description || "discount"}`} onClick={() => apply(removeDiscount(quote, option.id, l.id))}>
-                  ✕
+                <button type="button" className="iconbtn danger pc-rm" aria-label={`Remove ${l.description || "discount"}`} onClick={() => apply(removeDiscount(quote, option.id, l.id))}>
+                  <span className="pc-rm-x">✕</span>
+                  <span className="pc-rm-t">Remove</span>
                 </button>
               </li>
             ),
           )}
         </ul>
+        <button type="button" className="linkbtn pc-add-open" aria-expanded={addOpen} onClick={() => setAddOpen(true)}>
+          + Add a discount
+        </button>
         <form className="pc-add" onSubmit={add}>
           <input className="cell-in" placeholder="e.g. Senior discount" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="New discount name" />
           <input className="cell-in num" inputMode="decimal" placeholder="$" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="New discount amount, in dollars" />
