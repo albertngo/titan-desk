@@ -23,6 +23,22 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Customer information in the editor's header",
+    details: [
+      "On a computer the customer's address, phone, email, timing and dates, with the link and terms chips, sit at the top of the editor beside the name, instead of a card in the right-hand column. On a phone the full card stays in the Customer tab.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Blended Financials list each option",
+    details: [
+      "When options are ticked, Financials lists each one with its total and margin, then what they come to together with HST.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "On a phone, Combined lives in the money sheet",
     details: [
       "On a phone the strip under the options always shows the option you're on. Tap it for two tabs: This option, and Combined, where you tick the options to add up and see their total, margin and profit at the top. The list of options just switches options again.",

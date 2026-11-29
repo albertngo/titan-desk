@@ -263,7 +263,7 @@ export default function Editor({
   /** Put on contract (2026-10-30): the contract version and the Parts it covers; an option of one of them can replace it. */
   putOn?: { versionId: string; parts: string[] } | null;
   /** The quote page's cards, drawn on the server (2026-11-29, one screen). Each is null where the page would not show it. */
-  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
+  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; headCustomer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
 }) {
   const router = useRouter();
   const key = draftKey(initial);
@@ -1097,6 +1097,8 @@ export default function Editor({
             </p>
           )}
         </div>
+        {/* The customer information in the header on a computer (Albert, 2026-11-29: "Can we move this up to here"). */}
+        {slots.headCustomer}
         <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
           {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
         </span>
@@ -1964,7 +1966,8 @@ export default function Editor({
             </Ph>
           )}
           {slots.customer ? (
-            <Ph tab="customer">{slots.customer}</Ph>
+            // With the header's compact copy on a computer, the full card is the phone's Customer tab only.
+            <Ph tab="customer" only={Boolean(slots.headCustomer)}>{slots.customer}</Ph>
           ) : (
           <section className="card ed-cust" data-ph="none">
             <div className="card-h">Customer and terms</div>

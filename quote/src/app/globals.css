@@ -3092,4 +3092,23 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .btick.fixed:not(.on) { opacity: .35; cursor: not-allowed; }
 .tab[aria-current="page"] .btick { border-color: rgba(255, 255, 255, .75); background: transparent; }
 .tab[aria-current="page"] .btick.on { background: #fff; color: var(--accent); }
-.fin-names { margin: 0; padding: 10px 16px 0; font-size: 12.5px; color: var(--fg-dim); line-height: 1.4; }
+/* The blend's options, each with its total and margin, and what they come to together (2026-11-29). */
+.fin-parts { list-style: none; margin: 0; padding: 10px 16px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fin-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+.fin-parts-n { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; color: var(--fg); }
+.fin-parts-v { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
+.fin-parts-v small { min-width: 30px; text-align: right; font-size: 12px; font-weight: 600; color: var(--good); }
+.fin-parts-sum { padding-top: 6px; border-top: 1px dashed var(--line-strong); }
+.fin-parts-sum .fin-parts-n { color: var(--fg-dim); }
+
+/* The customer information in the editor's header on a computer (Albert, 2026-11-29: "Can we move this up to here";
+   vault `05_decisions/2026-11-29-quote-customer-info-in-header`): the figures there are in short pairs, then the chips. */
+.ed-head:has(> .ed-chead) .titles { margin-right: 0; }
+.ed-chead { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; align-self: center; margin-right: auto; padding: 2px 0 2px 16px; border-left: 1px solid var(--line); font-size: 12.5px; }
+.ed-chead-f { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; }
+.ed-chead-f > div { display: flex; gap: 6px; min-width: 0; }
+.ed-chead-f dt { color: var(--fg-dim); }
+.ed-chead-f dd { margin: 0; font-weight: 500; color: var(--fg); }
+.ed-chead .chips { margin: 0; gap: 4px 6px; }
+.ed-chead .chips .lbl { min-width: 40px; }
+@media (max-width: 760px) { .ed-chead { display: none; } }

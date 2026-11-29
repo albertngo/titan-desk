@@ -19,7 +19,7 @@ export function Financials({
   schedule = null,
   hideSchedule = false,
   title = null,
-  names = [],
+  parts = [],
 }: {
   /** The version's payment schedule (2026-10-27); null = 35 / 35 / balance. */
   schedule?: PaymentSchedule | null;
@@ -31,9 +31,12 @@ export function Financials({
   customer: boolean;
   /** The editor (Albert, 2026-11-26: "the payment schedule for the right side card can be omitted"): its terms show it. */
   hideSchedule?: boolean;
-  /** Blended Financials (Albert, 2026-11-29): "Blended: N options" over the sum of the ticked options, and their names. */
+  /**
+   * Blended Financials (Albert, 2026-11-29): "Blended: N options" over the sum of the ticked options, and each one's
+   * total and margin with the total they come to (Albert: "Give some more details but simple on the blended options").
+   */
   title?: string | null;
-  names?: string[];
+  parts?: { name: string; total: number; margin: number | null }[];
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
   const flags = lines.flatMap(lineFlags);
@@ -45,7 +48,26 @@ export function Financials({
     <aside className="stack">
       <section className="card">
         <div className="card-h">{title ?? (customer ? "Price" : "Financials")}</div>
-        {names.length > 0 && <p className="fin-names">{names.join(" + ")}</p>}
+        {parts.length > 0 && (
+          <ul className="fin-parts">
+            {parts.map((p, i) => (
+              <li key={i}>
+                <span className="fin-parts-n">{p.name}</span>
+                <span className="fin-parts-v">
+                  {money(p.total)}
+                  {!customer && p.margin !== null && <small>{pct(p.margin, 0)}</small>}
+                </span>
+              </li>
+            ))}
+            <li className="fin-parts-sum">
+              <span className="fin-parts-n">Together, with HST</span>
+              <span className="fin-parts-v">
+                {money(t.total)}
+                {!customer && t.marginPct !== null && <small>{pct(t.marginPct, 0)}</small>}
+              </span>
+            </li>
+          </ul>
+        )}
         <div className="fin">
           <div className="txt">
             <div className="k">Subtotal</div>

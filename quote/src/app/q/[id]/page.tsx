@@ -429,6 +429,7 @@ export default async function QuotePage({
               </>
             ),
             customer: <CustomerCard quote={quote} />,
+            headCustomer: <CustomerCard quote={quote} compact />,
             acceptance: (
               <>
                 <Ph tab="send">{changeCard}</Ph>

@@ -65,7 +65,7 @@ export function useBlend(blendKey: string, options: BlendFigures[]) {
 export function BlendFinancials({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
   const b = useBlend(blendKey, options);
   if (!b) return <>{children}</>;
-  return <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
+  return <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
 }
 
 /**
@@ -140,7 +140,7 @@ export function BlendSheet({ blendKey, options, customer, children }: { blendKey
               );
             })}
           </ul>
-          {b && <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
+          {b && <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
         </div>
       )}
     </>
