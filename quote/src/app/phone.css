@@ -630,3 +630,32 @@
   .page.is-editor .pc-acc .pc-sum .strong { margin: 4px 0; padding: 4px 0; }
   .page.is-editor .pc-acc .pc-sum .strong :is(dt, dd) { font-weight: 600; }
 }
+
+/* The money sheet on a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-phone-combined-financials`):
+   "This option" and "Combined" tabs; Combined is every option with a checkbox and the blend above them. */
+.bsheet-seg { display: flex; gap: 4px; padding: 4px; margin: 0 0 var(--p-3); border-radius: 12px; background: var(--head); }
+.bsheet-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: var(--p-fs); font-weight: 600; color: var(--fg-dim); cursor: pointer; }
+.bsheet-seg button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(20, 30, 45, .12); }
+.bsheet-c { display: grid; gap: var(--p-3); }
+.bsheet-empty { margin: 0; padding: var(--p-4); border-radius: 12px; background: var(--card); color: var(--fg-dim); font-size: var(--p-fs); text-align: center; }
+.bsheet-l { list-style: none; margin: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--card); }
+.bsheet-l li + li { border-top: 1px solid var(--line); }
+.bsheet-r { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--p-3); width: 100%; min-height: 56px; padding: var(--p-2) var(--p-4); border: 0; background: none; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.bsheet-r:active { background: var(--head); }
+.bsheet-r:disabled { cursor: default; }
+.bsheet-r .btick { position: static; width: 22px; height: 22px; border-radius: 6px; }
+.bsheet-n { display: grid; min-width: 0; }
+.bsheet-n b { font-size: var(--p-fs); font-weight: 600; }
+.bsheet-n span, .bsheet-v span { font-size: var(--p-fs-s); color: var(--fg-dim); }
+.bsheet-r:disabled .bsheet-n b { color: var(--fg-dim); }
+.bsheet-v { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.bsheet-v b { font-size: var(--p-fs); font-weight: 600; }
+.bsheet-v span { color: var(--good); }
+.bsheet-r .btick::after { display: none; }
+.bsheet-sum { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--p-4); padding: var(--p-3) var(--p-4); border-radius: 12px; background: var(--card); box-shadow: 0 2px 10px rgba(20, 30, 45, .1); font-variant-numeric: tabular-nums; }
+.bsheet-sum-t { display: grid; min-width: 0; }
+.bsheet-sum-t span { font-size: var(--p-fs-s); color: var(--fg-dim); }
+.bsheet-sum-t b { font-size: var(--p-fs-xl); font-weight: 700; }
+.bsheet-sum-m { display: grid; justify-items: end; }
+.bsheet-sum-m b { font-size: var(--p-fs); font-weight: 650; color: var(--good); }
+.bsheet-sum-m span { font-size: 11.5px; color: var(--fg-dim); }

@@ -87,7 +87,7 @@ a.acct-item { display: block; text-decoration: none; }
 @media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 /* On a wide screen the right column (Financials, Send) follows the scroll (Albert, 2026-10-22); taller than the window, it scrolls itself. */
 @media (min-width: 981px) {
-  .layout > .stack:nth-child(2) { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; overscroll-behavior: contain; align-content: start; }
+  .layout > .stack:nth-child(2) { position: sticky; top: calc(var(--pin-h, 0px) + 12px); max-height: calc(100dvh - var(--pin-h, 0px) - 24px); overflow: auto; overscroll-behavior: contain; align-content: start; }
 }
 
 /* ---------- cards ---------- */
@@ -1579,6 +1579,17 @@ a.chip.accent:hover { text-decoration: underline; }
 .ed-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; }
 @media (max-width: 1080px) { .ed-layout { grid-template-columns: minmax(0, 1fr); } }
 .ed-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+/* Financials stay in view on a computer (Albert, 2026-11-29: "can it be sticky? so the financials are always shown as
+   things are changing"; vault `05_decisions/2026-11-29-quote-desktop-financials-sticky`): the editor's column follows the
+   scroll like the quote page's, just under the pinned header (--pin-h, PinOffset), Financials first; taller than the
+   window, it scrolls itself. */
+@media (min-width: 1081px) {
+  .ed-layout > .ed-side { position: sticky; top: calc(var(--pin-h, 0px) + 12px); max-height: calc(100dvh - var(--pin-h, 0px) - 24px); overflow: auto; overscroll-behavior: contain; align-self: start; }
+}
+/* One screen (2026-11-29): a job page hides the option's terms and the column; [hidden] wins over their display. */
+.page.is-editor [hidden] { display: none !important; }
+/* The job pages' tabs in the editor, above the ways to add an option, as on the quote page. */
+.ed-jobtabs { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
 .ed-side .card, .ed-layout .card { border-radius: 12px; }
 .ed-cust .card-b { display: grid; gap: 4px; padding: 14px 16px; font-size: 13.5px; }
 .ed-cust .who { font-size: 15px; }
@@ -3066,3 +3077,19 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .new-contractor .nc-f .in { width: 100%; }
 .new-contractor .nc-note { margin: 0; font-size: 12px; line-height: 1.45; }
 .new-contractor .nc-acts { display: flex; gap: 8px; }
+
+/* ---------- Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`):
+   a tick in each option tab's corner adds that option into Financials. Accepted options are ticked for good; Not offered
+   ones can't be. ---------- */
+.tab:has(> .btick) { position: relative; padding-right: 34px; }
+.btick { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--line-strong); border-radius: 5px; background: var(--card); color: transparent; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.btick::after { content: ""; position: absolute; inset: -13px; }
+.btick:hover { border-color: var(--accent); }
+.btick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btick.fixed { cursor: default; }
+.btick.fixed.on { background: var(--good); border-color: var(--good); }
+.btick.fixed:not(.on) { opacity: .35; cursor: not-allowed; }
+.tab[aria-current="page"] .btick { border-color: rgba(255, 255, 255, .75); background: transparent; }
+.tab[aria-current="page"] .btick.on { background: #fff; color: var(--accent); }
+.fin-names { margin: 0; padding: 10px 16px 0; font-size: 12.5px; color: var(--fg-dim); line-height: 1.4; }

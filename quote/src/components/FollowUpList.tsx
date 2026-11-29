@@ -338,7 +338,7 @@ export function FollowUpList({ data }: { data: FollowUpPage }) {
                       )}
                     </span>
                     <span className="mb-due late">{v.days === 0 ? "today" : `${v.days} day${v.days === 1 ? "" : "s"}`}</span>
-                    <Link className="btn primary mb-go" href={v.quote?.versionId ? `/q/${v.quote.versionId}/edit` : "/new"}>
+                    <Link className="btn primary mb-go" href={v.quote?.versionId ? `/q/${v.quote.versionId}` : "/new"}>
                       {v.quote?.versionId ? "Write quote" : "Start a quote"}
                     </Link>
                     <span className="mb-chev" aria-hidden>

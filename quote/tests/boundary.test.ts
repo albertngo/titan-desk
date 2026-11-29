@@ -276,12 +276,14 @@ describe("GHL boundary", () => {
     // Only the conversation reads: no contact search, no opportunity change.
     expect(loader).not.toMatch(/make\/client|sendToGhl/);
     // The pages leave it out in Customer view, and the customer pages never import it.
-    for (const page of ["app/q/[id]/page.tsx", "app/q/[id]/edit/page.tsx"]) {
-      expect(all.find((f) => f.rel === page)!.text).toMatch(/\{!customer && quote\.link\?\.ghlContactId && <ConversationDrawer/);
-    }
+    // One screen (2026-11-29): the quote page draws the editor too, and both of its branches leave the drawer out in
+    // Customer view; /q/<id>/edit only forwards there.
+    const quotePage = all.find((f) => f.rel === "app/q/[id]/page.tsx")!.text;
+    expect(quotePage.match(/\{!customer && quote\.link\?\.ghlContactId && <ConversationDrawer/g)?.length).toBe(2);
+    expect(quotePage.match(/<ConversationDrawer/g)?.length).toBe(2);
     expect(all.find((f) => f.rel === "app/new/page.tsx")!.text).toMatch(/conversation=\{!customer\}/);
     const importers = all.filter((f) => /from ["'](@\/app\/actions\/conversation|@\/lib\/quotes\/conversation|@\/components\/Conversation|\.\/Conversation)["']/.test(f.text)).map((f) => f.rel).sort();
-    expect(importers).toEqual(["app/actions/conversation.ts", "app/q/[id]/edit/page.tsx", "app/q/[id]/page.tsx", "components/Conversation.tsx", "components/FollowUpList.tsx", "components/NewQuote.tsx"]);
+    expect(importers).toEqual(["app/actions/conversation.ts", "app/q/[id]/page.tsx", "components/Conversation.tsx", "components/FollowUpList.tsx", "components/NewQuote.tsx"]);
   });
 });
 

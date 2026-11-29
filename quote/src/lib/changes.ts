@@ -23,6 +23,40 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "On a phone, Combined lives in the money sheet",
+    details: [
+      "On a phone the strip under the options always shows the option you're on. Tap it for two tabs: This option, and Combined, where you tick the options to add up and see their total, margin and profit at the top. The list of options just switches options again.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "new",
+    title: "Tick options to add them up in Financials",
+    details: [
+      "Each option tab now has a tick in its corner (on a phone, beside each option in the list). Tick two or more and Financials shows them added together, \"Blended: N options\": subtotal, discount, profit, cost and margin, and the money strip on a phone shows the blended total. Nothing ticked shows the option you're on, as before.",
+      "On an accepted quote the accepted options are always ticked. Not offered options can't be ticked. Ticks are remembered on your own device only; they never change the quote or what the customer gets.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "One screen for a quote: open it and edit",
+    details: [
+      "Opening a quote that can still be changed takes you straight into the editor: no Edit button, no second page. A sent quote opens ready to change, and your first Save starts the next draft, as before. Saving keeps you on the same screen and the same option.",
+      "Everything the quote page had is here too: the customer card with Confirm and Fix address, Link job, the Quote Description, Duplicate quote, Rooms, Site sheet, Photos, Payouts, Analysis, Accept for the customer and the version's history. Accepted quotes and sent changes still open read-only, with Make a change.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Financials stay in view on a computer",
+    details: [
+      "In the editor and on a quote, the right-hand column follows you down the page with Financials at the top, so the figures are always in sight as you change lines. If the column is taller than the window, it scrolls on its own.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Phone editor: tidier sizes and easier taps",
     details: [
       "A line opened on a phone and the discounts area use fewer text sizes, even spacing, and buttons and boxes big enough to tap easily. The figures you type sit in matching grey boxes, and the two switches are blue like the rest of the app.",

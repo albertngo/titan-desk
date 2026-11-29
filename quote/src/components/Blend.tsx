@@ -1,0 +1,148 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { LineInput, OptionTotals } from "@/lib/calc";
+import { money, pct } from "@/lib/format";
+import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick, type BlendOption } from "@/lib/quotes/blend";
+import { useBlendTicks } from "@/lib/quotes/blendTicks";
+import { Financials } from "./Financials";
+
+/**
+ * Blended Financials (Albert, 2026-11-29: "a 'checkmark' on each option tab; to 'include' in financials"; vault
+ * `05_decisions/2026-11-29-quote-blended-financials-ticks`). The tick on a tab or in the phone's option list, and the
+ * Financials and money strip that add the ticked options up. Nothing ticked: the open option's own figures, as before.
+ */
+
+/** The tick. It sits inside a tab (a link or a button), so it stops the press from also opening the option. */
+export function BlendTick({ blendKey, option, label }: { blendKey: string; option: BlendOption; label: string }) {
+  const [ticked, tick] = useBlendTicks(blendKey);
+  const on = Boolean(option.accepted) || (!option.notOffered && ticked.includes(option.id));
+  const free = canTick(option);
+  const title = option.notOffered ? "Not offered: can't be added to Financials" : option.accepted ? "Accepted: always in Financials" : on ? `Take ${label} out of Financials` : `Add ${label} to Financials`;
+  const flip = () => free && tick(option.id, !on);
+  return (
+    <span
+      role="checkbox"
+      aria-checked={on}
+      aria-disabled={!free}
+      aria-label={title}
+      title={title}
+      tabIndex={free ? 0 : -1}
+      className={["btick", on ? "on" : "", free ? "" : "fixed"].filter(Boolean).join(" ")}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        flip();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        e.stopPropagation();
+        flip();
+      }}
+    >
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m5 12 5 5 9-10" />
+      </svg>
+    </span>
+  );
+}
+
+/** One option's figures, enough to add it into a blend. */
+export type BlendFigures = BlendOption & { name: string; totals: OptionTotals; lines: LineInput[] };
+
+/** The ticked options' sum, or null when nothing is ticked. */
+export function useBlend(blendKey: string, options: BlendFigures[]) {
+  const [ticked] = useBlendTicks(blendKey);
+  const ids = blendedIds(options, ticked);
+  if (ids.length === 0) return null;
+  const picked = options.filter((o) => ids.includes(o.id));
+  const t = blendTotals(picked.map((o) => o.totals));
+  return { t, picked, lines: picked.flatMap((o) => o.lines), title: blendTitle(picked.length) };
+}
+
+/** Financials for the ticked options; the open option's own (children) when nothing is ticked. */
+export function BlendFinancials({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
+  const b = useBlend(blendKey, options);
+  if (!b) return <>{children}</>;
+  return <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
+}
+
+/**
+ * The phone's money sheet (Albert, 2026-11-29: "a 'combined' financials section or tab to personally select which combo i
+ * want to see"; vault `05_decisions/2026-11-29-quote-phone-combined-financials`): the strip always shows the option on
+ * screen; its sheet has "This option" (children) and "Combined", every option with a checkbox and the blend on top.
+ */
+export function BlendSheet({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
+  const [tab, setTab] = useState<"one" | "combined">("one");
+  const [ticked, tick] = useBlendTicks(blendKey);
+  const b = useBlend(blendKey, options);
+  return (
+    <>
+      <div className="bsheet-seg" role="tablist" aria-label="Which figures">
+        <button type="button" role="tab" aria-selected={tab === "one"} onClick={() => setTab("one")}>
+          This option
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "combined"} onClick={() => setTab("combined")}>
+          Combined{b ? ` (${b.picked.length})` : ""}
+        </button>
+      </div>
+      {tab === "one" ? (
+        children
+      ) : (
+        <div className="bsheet-c">
+          {/* The blend's three figures stay at the top while options are ticked; the full Financials are under the list. */}
+          {b ? (
+            <div className="bsheet-sum" role="status">
+              <span className="bsheet-sum-t">
+                <span>{b.title}</span>
+                <b>{money(b.t.total)}</b>
+              </span>
+              {!customer && b.t.marginPct !== null && (
+                <span className="bsheet-sum-m">
+                  <b>{pct(b.t.marginPct, 1)}</b>
+                  <span>margin</span>
+                </span>
+              )}
+              {!customer && (
+                <span className="bsheet-sum-m">
+                  <b>{money(b.t.profit)}</b>
+                  <span>profit</span>
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="bsheet-empty">Tick the options to add up.</p>
+          )}
+          <ul className="bsheet-l">
+            {options.map((o) => {
+              const on = Boolean(o.accepted) || (!o.notOffered && ticked.includes(o.id));
+              const free = canTick(o);
+              const notes = [o.accepted ? "Accepted" : null, o.notOffered ? "Not offered" : null].filter(Boolean).join(" · ");
+              return (
+                <li key={o.id}>
+                  <button type="button" role="checkbox" aria-checked={on} disabled={!free} className="bsheet-r" onClick={() => tick(o.id, !on)}>
+                    <span className={["btick", on ? "on" : "", free ? "" : "fixed"].filter(Boolean).join(" ")} aria-hidden>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 5 5 9-10" />
+                      </svg>
+                    </span>
+                    <span className="bsheet-n">
+                      <b>{o.name || "Untitled"}</b>
+                      {notes && <span>{notes}</span>}
+                    </span>
+                    <span className="bsheet-v">
+                      <b>{money(o.totals.total)}</b>
+                      {!customer && o.totals.marginPct !== null && <span>{pct(o.totals.marginPct, 1)} margin</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {b && <Financials title={b.title} names={b.picked.map((o) => o.name)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
+        </div>
+      )}
+    </>
+  );
+}
