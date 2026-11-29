@@ -107,14 +107,12 @@ export function Financials({
               </div>
               <Ring pct={t.marginPct} color={gpTone ? `var(--${gpTone})` : undefined} />
             </div>
-            {/* Cost in red (Albert, 2026-11-29: "Lets make cost a red color instead"). */}
-            <div className="fin bad">
-              <div className="txt">
-                <div className="k">Cost</div>
-                <div className="s">Share of the price after discounts</div>
-                <div className="v">{money(t.cost)}</div>
-              </div>
-              <Ring pct={costShare} color="var(--bad)" />
+            {/* Cost in red (Albert, 2026-11-29: "Lets make cost a red color instead"), one small line so it's out of the way
+                (same day: "Should we put cost a smaller font so its out of the way?" … "yes do it"). */}
+            <div className="fin-cost">
+              <span className="k">Cost</span>
+              <span className="v">{money(t.cost)}</span>
+              {costShare !== null && <span className="s">· {pct(costShare, 0)} of the price</span>}
             </div>
           </>
         )}

@@ -243,6 +243,11 @@ table.items tr.off td { color: var(--fg-faint); }
 .fin.good .txt { border-left-color: var(--good); } .fin.good .v { color: var(--good); }
 .fin.warn .txt { border-left-color: var(--warn); } .fin.warn .v { color: var(--warn); }
 .fin.bad .txt { border-left-color: var(--bad); } .fin.bad .v { color: var(--bad); }
+/* Cost as one small line under Gross profit (Albert, 2026-11-29: "Should we put cost a smaller font so its out of the way?"). */
+.fin-cost { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; padding: 8px 16px 10px 29px; font-size: 12px; color: var(--bad); font-variant-numeric: tabular-nums; }
+.fin-cost .k { font-weight: 600; }
+.fin-cost .v { font-weight: 600; }
+.fin-cost .s { color: var(--fg-faint); }
 .ring { flex: 0 0 auto; }
 .ring text { font: 600 11px var(--sans); fill: var(--fg); }
 .pay { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }

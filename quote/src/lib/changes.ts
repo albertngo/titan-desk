@@ -23,6 +23,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Cost is a small line in Financials",
+    details: ["Cost now sits as one small red line under Gross profit, with its share of the price, so the bigger figures stand out."],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Financials ticks switch between options for the same space",
     details: [
       "Options for the same space (the same Part, like Main floor or Main stairs) are alternatives, so ticking one into Financials now takes the tick off the others in that space. Options for different spaces still add up. An accepted option holds its space.",
