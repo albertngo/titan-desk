@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "fixed",
+    title: "The slim header no longer squeezes the customer's details",
+    details: [
+      "When the header slims on scroll, the customer's details stay on one line that scrolls left and right, instead of running into each other. The buttons stay on the same line.",
+      "Faint dividers now separate the customer's details in the header, slim or full.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "changed",
     title: "Financials read as a sequence, discounts that count, cost in red, a slimmer header",
     details: [

@@ -3106,8 +3106,10 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
    vault `05_decisions/2026-11-29-quote-customer-info-in-header`): the figures there are in short pairs, then the chips. */
 .ed-head:has(> .ed-chead) .titles { margin-right: 0; }
 .ed-chead { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; align-self: center; margin-right: auto; padding: 2px 0 2px 16px; border-left: 1px solid var(--line); font-size: 12.5px; }
-.ed-chead-f { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; }
-.ed-chead-f > div { display: flex; gap: 6px; min-width: 0; }
+/* Faint dividers between the figures (Albert, 2026-11-29): each one carries a left rule, pulled 1px out so the dl's
+   overflow clips the rule at the start of every row; the dl's -9px margin keeps the first figure where it was. */
+.ed-chead-f { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0 0 0 -9px; overflow: hidden; }
+.ed-chead-f > div { display: flex; gap: 6px; min-width: 0; padding: 0 9px; margin-left: -1px; border-left: 1px solid var(--line); }
 .ed-chead-f dt { color: var(--fg-dim); }
 .ed-chead-f dd { margin: 0; font-weight: 500; color: var(--fg); }
 .ed-chead .chips { margin: 0; gap: 4px 6px; }
@@ -3117,15 +3119,19 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
    on one line, the Links and Terms chips, the description and Goes out as hidden until back at the top. */
 @media (min-width: 641px) {
   .page:not(.is-change) .ed-head { transition: padding .16s ease; }
-  .page:not(.is-change) .ed-head.slim { padding-top: 6px; padding-bottom: 6px; align-items: center; }
+  .page:not(.is-change) .ed-head.slim { flex-wrap: nowrap; padding-top: 6px; padding-bottom: 6px; align-items: center; }
+  .ed-head.slim > .status, .ed-head.slim > .actions { flex: 0 0 auto; white-space: nowrap; }
   .ed-head.slim .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .ed-head.slim .titles > :not(h1, .crumb) { display: none; }
   .ed-head.slim .crumb { margin: 0; white-space: nowrap; }
   .ed-head.slim h1 { font-size: 17px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ed-head.slim .ed-chead { gap: 0; padding-top: 0; padding-bottom: 0; }
   .ed-head.slim .ed-chead .chips { display: none; }
-  .ed-head.slim .ed-chead-f { flex-wrap: nowrap; overflow: hidden; }
-  .ed-head.slim .ed-chead-f > div { white-space: nowrap; }
+  /* One line that scrolls sideways instead of squeezing the figures into each other (Albert, 2026-11-29: "top bar is
+     squishing when condensing. Make it left and right scrollable"). */
+  .ed-head.slim .titles { flex: 0 0 auto; max-width: 40%; }
+  .ed-head.slim .ed-chead-f { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .ed-head.slim .ed-chead-f > div { flex: 0 0 auto; white-space: nowrap; }
   .ed-head.slim > .actions { margin-top: 0; align-self: center; }
   .ed-head.slim .btn { padding-top: 5px; padding-bottom: 5px; }
 }
