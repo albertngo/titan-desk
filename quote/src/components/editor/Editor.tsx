@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
@@ -529,7 +529,7 @@ export default function Editor({
   const blendKey = customer ? null : version.id;
   const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
+    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
     [quote, acceptedSet],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
@@ -1057,6 +1057,18 @@ export default function Editor({
     );
   };
 
+  /** The tabs of one scope row by space (Part, else scope), in the order each space first appears (2026-11-29). */
+  const spaceGroups = <O extends (typeof quote.options)[number]>(list: O[]) => {
+    const out: { space: string; options: O[] }[] = [];
+    for (const o of list) {
+      const space = partKey(o);
+      const hit = out.find((x) => x.space === space);
+      if (hit) hit.options.push(o);
+      else out.push({ space, options: [o] });
+    }
+    return out;
+  };
+
   /**
    * Goes out as: Preliminary | Measured, on a Draft (2026-11-07). One switch drawn twice (Albert, 2026-11-29, "yes build
    * it"; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): under the name, where it is picked before pricing, and
@@ -1268,9 +1280,10 @@ export default function Editor({
               <div className="tab-grp" key={g.scope}>
                 {all.length > 1 && <span className="tab-scope">{g.scope}</span>}
                 <div className="tab-grp-t">
-                {g.options.map((o) => (
+                {spaceGroups(g.options).map((sp) => {
+                  const tabs = sp.options.map((o) => (
                   <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={!inJob && option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => pickOption(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
-                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted: choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) }} label={o.name || "this option"} />}
+                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted: choicesOf(quote, o).some((x) => acceptedSet.has(x.id)), space: partKey(o) }} label={o.name || "this option"} among={blendFigures} />}
                     {choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) && <span className="t-acc">✓ Accepted</span>}
                     {o.notOffered && <span className="t-off">Not offered</span>}
                     {o.part && <span className="t-part">{o.part}</span>}
@@ -1283,7 +1296,18 @@ export default function Editor({
                       {money(Math.min(...choicesOf(quote, o).map((x) => optionTotals(x.lines, quote.discountRate, x.showHst ?? quote.showHst).total)))}
                     </span>
                   </button>
-                ))}
+                  ));
+                  // A space's alternatives sit together (Albert, 2026-11-29: "make a slight visual grouping in the line for
+                  // easier visibility"), boxed only when the row holds more than one space.
+                  return spaceGroups(g.options).length > 1 ? (
+                    <div className="tab-space" key={sp.space} role="group" aria-label={sp.space}>
+                      <span className="tab-space-l">{sp.space}</span>
+                      <div className="tab-space-t">{tabs}</div>
+                    </div>
+                  ) : (
+                    <Fragment key={sp.space}>{tabs}</Fragment>
+                  );
+                })}
                 </div>
               </div>
             ))}

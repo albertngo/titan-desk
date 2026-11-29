@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "Financials ticks switch between options for the same space",
+    details: [
+      "Options for the same space (the same Part, like Main floor or Main stairs) are alternatives, so ticking one into Financials now takes the tick off the others in that space. Options for different spaces still add up. An accepted option holds its space.",
+      "In the option tabs, each space's options now sit together in a light box with the space's name, when a row has more than one space.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "new",
     title: "Preliminary or Measured, checked in the Send card",
     details: [

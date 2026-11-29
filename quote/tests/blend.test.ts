@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { optionTotals } from "../src/lib/calc";
-import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick } from "../src/lib/quotes/blend";
+import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick, flipTick, heldBy, rivalsOf } from "../src/lib/quotes/blend";
 
 /* Blended Financials (Albert, 2026-11-29; vault 05_decisions/2026-11-29-quote-blended-financials-ticks). Invented numbers. */
 
@@ -29,6 +29,31 @@ describe("blended Financials", () => {
     expect(canTick(opts[0])).toBe(false);
     expect(canTick(opts[1])).toBe(true);
     expect(canTick(opts[2])).toBe(false);
+  });
+
+  it("holds one option per space: a new tick switches, the latest tick wins (Albert, 2026-11-29)", () => {
+    const opts = [
+      { id: "f1", space: "Main floor" },
+      { id: "f2", space: "Main floor" },
+      { id: "s1", space: "Main stairs" },
+      { id: "b1", space: "Basement" },
+    ];
+    expect(rivalsOf(opts, opts[0])).toEqual(["f2"]);
+    let t = flipTick([], "f1", true, rivalsOf(opts, opts[0]));
+    t = flipTick(t, "s1", true, rivalsOf(opts, opts[2]));
+    t = flipTick(t, "f2", true, rivalsOf(opts, opts[1]));
+    expect(t).toEqual(["s1", "f2"]);
+    expect(blendedIds(opts, t)).toEqual(["f2", "s1"]);
+    expect(flipTick(t, "s1", false)).toEqual(["f2"]);
+    // Ticks stored before the rule (both in one space): the later one counts.
+    expect(blendedIds(opts, ["f1", "b1", "f2"])).toEqual(["f2", "b1"]);
+  });
+
+  it("lets an accepted option hold its space: its rivals can't be ticked in", () => {
+    const opts = [{ id: "f1", space: "Main floor", accepted: true }, { id: "f2", space: "Main floor" }, { id: "s1", space: "Main stairs" }];
+    expect(blendedIds(opts, ["f2", "s1"])).toEqual(["f1", "s1"]);
+    expect(heldBy(opts, opts[1])?.id).toBe("f1");
+    expect(heldBy(opts, opts[2])).toBeNull();
   });
 
   it("names the blend", () => {

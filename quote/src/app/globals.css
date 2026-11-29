@@ -3204,3 +3204,11 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .sq-basis .ed-basis-seg button + button { border-left: 1px solid var(--line-strong); }
 .sq-basis .ed-basis-seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sq-basis .ed-basis-what { flex-basis: 100%; color: var(--fg-faint); }
+/* A space's alternatives grouped in the tab row (Albert, 2026-11-29: "make a slight visual grouping in the line for easier
+   visibility"): a faint box per Part, its name small on the edge, only when the row holds more than one space. The
+   tab's own Part label is then redundant and hidden. */
+.tab-space { display: grid; gap: 2px; padding: 4px 6px 6px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.tab-space-l { padding: 0 4px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fg-faint); }
+.tab-space-t { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab-space .tab .t-part { display: none; }
+.ed-tabs .tab-grp-t:has(> .tab-space) { gap: 8px; }
