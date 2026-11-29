@@ -22,6 +22,17 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "The quote editor on a phone: one option at a time, tap a line to edit it",
+    details: [
+      "On a phone the options are a switch along the top, with the option's total and margin under it. The + at the end of the switch adds an option: blank, from the quick form, or from old quotes.",
+      "Each line is one short row: what it is, how much, and its total. Tap it to open the whole line from the bottom, with every box at full width and the line's total, profit and margin at the foot. Done or a tap outside closes it.",
+      "The option's name, description and settings fold into Option details, and Customer and terms fold to one line until tapped. Discard, Save and Send stay pinned at the bottom; Send takes you to the Send card.",
+      "Computers and tablets look exactly as before. Prices, saving and sending are unchanged.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "new",
     title: "The quote app installs on a phone, with its own phone header and menu",
     details: [

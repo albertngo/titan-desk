@@ -25,7 +25,9 @@
   html:has(.phonebar) { -webkit-tap-highlight-color: transparent; }
   html:has(.phonebar) body { overscroll-behavior-y: none; min-height: 100dvh; padding-left: var(--safe-l); padding-right: var(--safe-r); }
   html:has(.phonebar) :is(button, .btn, .tb-btn, .chip-btn, a.pm-item) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
-  html:has(.phonebar) .page { padding-bottom: calc(48px + var(--safe-b)); }
+  html:has(.phonebar) .page { padding-bottom: calc(48px + var(--safe-b)); overflow-x: clip; }
+  /* Nothing may push the page sideways: a page wider than the phone makes it zoom out (the price card's (i) tip did). */
+  .pc-tipbox { left: auto; right: 0; transform: none; max-width: calc(100vw - 32px); }
 
   /* ---------- The header: ‹ Back, the page's name, ⋯. The desktop top bar steps aside. ---------- */
   html:has(.phonebar) .topbar { display: none; }
@@ -113,3 +115,152 @@
 .pm-em { display: grid; gap: 2px; padding: var(--p-3, 12px) var(--p-4, 16px); font-size: var(--p-fs-s, 13px); color: var(--fg-faint); background: var(--card-2); }
 .pm-em b { font-size: var(--p-fs, 15px); font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
 .pm-acct .pm-item, .pm-acct form .pm-item { border-top: 1px solid var(--line); }
+
+/* ==========================================================================================================
+   The quote editor on a phone (Albert, 2026-11-29: "Build it", from the three-screen mockup; vault
+   `05_decisions/2026-11-29-quote-editor-phone-rebuild`). One option at a time from a switch at the top, its total
+   under it; each line one short row that opens every box in a sheet; the option's name, description and settings
+   folded; Customer and terms folded; Discard, Save and Send pinned at the bottom. Replaces the 2026-11-03/04 editor
+   rules where they meet. The phone-only pieces are hidden everywhere else.
+   ========================================================================================================== */
+
+.ph-sum, .ph-head, .ph-foot, .ph-add, .ph-sheet-h, .ph-tot, .ph-fold, .ph-send, .ph-shade { display: none; }
+/* Said again where a desktop rule would outrank the line above (the option tabs, the line table, the header's buttons). */
+.ed-tabs .ph-add, .ed-tabs-add > .ph-sheet-h, table.items td:is(.ph-sum, .ph-head, .ph-foot), .ed-head .btn.ph-send { display: none; }
+
+@media (max-width: 640px) {
+  /* ---------- Header: no longer sticky (the phone bar is); its buttons become the bar at the bottom. ---------- */
+  .page:not(.is-change) .ed-head { position: static; -webkit-backdrop-filter: none; backdrop-filter: none; background: none; border-bottom: 0; margin: 0 0 12px; padding: 4px 0 0; }
+  .ed-head { grid-template-columns: minmax(0, 1fr); }
+  .ed-head .crumb { display: none; }
+  .ed-head .status { grid-row: 2; }
+  .page:has(.ed-head) { padding-bottom: calc(104px + var(--safe-b)); }
+  .ed-head .actions, .ed-head .actions:has(.saveas) {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    display: flex; flex-wrap: wrap; gap: var(--p-2); justify-content: stretch;
+    padding: var(--p-3) calc(var(--p-4) + var(--safe-r)) calc(var(--p-3) + var(--safe-b)) calc(var(--p-4) + var(--safe-l));
+    background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+    border-top: 1px solid var(--line-strong); box-shadow: 0 -8px 24px rgba(20, 30, 45, .06);
+  }
+  .ed-head .actions > .btn, .ed-head .actions > a.btn { flex: 1 1 0; min-height: 46px; border-radius: var(--p-r); font-size: var(--p-fs); padding: 0 var(--p-3); }
+  .ed-head .actions .ed-discard { flex: 0 0 auto; color: var(--fg-dim); }
+  .ed-head .actions .ed-discard.idle { display: none; }
+  .ed-head .actions .saveas { flex: 1 1 100%; display: flex; gap: var(--p-2); }
+  /* With Send in the bar, Save steps down to the second button: Send is the one blue one. */
+  .ed-head .actions:has(.ph-send) > .btn.primary:not(.ph-send) { background: var(--card); border-color: var(--line-strong); color: var(--fg); }
+  .ed-head .actions .btn.ph-send { display: inline-flex; }
+
+  /* ---------- The option switch: one row of segments, the + last. ---------- */
+  .ed-tabs { display: block; padding: var(--p-1); margin-bottom: var(--p-3); border: 0; border-radius: var(--p-r); background: var(--head); box-shadow: none; }
+  .ed-opts { display: flex; gap: var(--p-1); overflow-x: auto; scrollbar-width: none; }
+  .ed-opts::-webkit-scrollbar { display: none; }
+  .ed-tabs .tab-grp, .ed-tabs .tab-grp-t { display: contents; }
+  .ed-tabs .tab-grp .tab-scope { display: none; }
+  .ed-tabs .tab-grp + .tab-grp { padding-top: 0; border-top: 0; }
+  .ed-tabs .tab {
+    flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px;
+    padding: 0 var(--p-4); border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--fg-dim); white-space: nowrap;
+  }
+  .ed-tabs .tab .t-name { font-size: 14.5px; font-weight: 600; }
+  .ed-tabs .tab .t-amt, .ed-tabs .tab .t-part, .ed-tabs .tab .t-choices { display: none; }
+  .ed-tabs .tab .t-off { font-size: 10px; }
+  .ed-tabs .tab[aria-current="page"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(20, 30, 45, .12); }
+  .ed-tabs .tab.off { opacity: .6; }
+  .ed-tabs .ph-add { display: flex; flex: 0 0 44px; padding: 0; font-size: 22px; font-weight: 500; color: var(--accent); }
+  .ed-opts:empty + .ed-tabs-add { border-top: 0; padding-top: 0; }
+
+  /* The ways to add an option, in a sheet behind the +. */
+  .ed-tabs-add { display: none; }
+  .ed-tabs-add.ph-adding {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 59; display: flex; flex-direction: column; gap: var(--p-2);
+    padding: var(--p-2) var(--p-4) calc(var(--p-5) + var(--safe-b)); border: 0; border-radius: 16px 16px 0 0;
+    background: var(--card); box-shadow: 0 -12px 40px rgba(20, 30, 45, .2); animation: psheet-up .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  .ed-tabs-add.ph-adding .tab { min-height: 52px; justify-content: flex-start; padding: 0 var(--p-4); border: 1px solid var(--line-strong); border-style: solid; background: var(--card); color: var(--fg); font-size: var(--p-fs); font-weight: 600; }
+  .ed-tabs-add.ph-adding .ed-add-quick { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- The option's total under the switch. ---------- */
+  .ph-tot { display: flex; justify-content: space-between; align-items: baseline; gap: var(--p-3); padding: 2px var(--p-1) var(--p-3); }
+  .ph-tot-n { display: grid; min-width: 0; font-size: var(--p-fs); font-weight: 600; }
+  .ph-tot-n span { font-size: var(--p-fs-s); font-weight: 400; color: var(--fg-dim); margin-top: 2px; }
+  .ph-tot-v { display: grid; justify-items: end; font-size: 24px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ph-tot-v span { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--good); }
+
+  /* ---------- The option card: name, description and settings fold to one row. ---------- */
+  .ed-opt { border-radius: var(--p-r); }
+  .ph-fold {
+    font: inherit; display: flex; justify-content: space-between; align-items: center; gap: var(--p-3); width: 100%; min-height: 48px;
+    padding: 0 var(--p-4); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font-size: var(--p-fs); text-align: left; cursor: pointer;
+  }
+  .ph-fold::after { content: "›"; color: var(--fg-faint); font-size: 18px; transition: transform .15s; }
+  .ph-fold[aria-expanded="true"]::after { transform: rotate(90deg); }
+  .ph-fold > span:first-child { white-space: nowrap; }
+  .ph-fold-s { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--p-fs-s); color: var(--fg-dim); }
+  .ohead.ph-shut { display: none; }
+
+  /* ---------- Each line one short row. ---------- */
+  table.items tbody tr:has(> td.ph-sum):not(.ph-open) { display: block; padding: 0; }
+  table.items tbody tr:has(> td.ph-sum):not(.ph-open) > td:not(.ph-sum) { display: none; }
+  table.items td.ph-sum { display: block; grid-column: 1 / -1; padding: 0; }
+  .ph-row {
+    font: inherit; display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: var(--p-3);
+    width: 100%; min-height: 58px; padding: 10px var(--p-4); border: 0; background: none; color: var(--fg); text-align: left; cursor: pointer;
+  }
+  .ph-row:active { background: var(--head); }
+  .ph-row-t { display: grid; min-width: 0; }
+  .ph-row-t b { font-size: var(--p-fs); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-row-t > span { font-size: var(--p-fs-s); color: var(--fg-dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-row-a { font-size: var(--p-fs); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ph-row-c { color: var(--fg-faint); font-size: 18px; }
+  table.items tr.off .ph-row-t b { color: var(--fg-dim); }
+
+  /* ---------- A line open: the same row, every box, as a sheet from the bottom. ---------- */
+  .ph-shade { display: block; position: fixed; inset: 0; z-index: 58; background: rgba(20, 30, 45, .38); animation: psheet-fade .2s ease-out; }
+  table.items tbody tr.ph-open {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 59; max-height: calc(100dvh - 48px - var(--safe-t)); overflow: auto; overscroll-behavior: contain;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--p-3); padding: 0 var(--p-4);
+    border: 0; border-radius: 16px 16px 0 0; background: var(--card); box-shadow: 0 -12px 40px rgba(20, 30, 45, .2);
+    animation: psheet-up .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  table.items tr.ph-open > td.ph-sum { display: none; }
+  table.items tr.ph-open > td.ph-head {
+    position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: var(--p-2);
+    min-height: 56px; margin: 0 calc(-1 * var(--p-4)); padding: 10px 56px 6px var(--p-4); background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  table.items tr.ph-open > td.ph-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 999px; background: var(--line-strong); }
+  table.items tr.ph-open > td.ph-head b { font-size: var(--p-fs-l); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.items tr.ph-open > td.ph-head .psheet-x { top: 6px; }
+  table.items tr.ph-open td.item { padding-right: 0; }
+  table.items tr.ph-open .subins { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  table.items tr.ph-open .subins .rowbtns { position: static; grid-column: 1 / -1; display: flex; gap: var(--p-2); }
+  table.items tr.ph-open .subins .rowbtns .iconbtn { flex: 1 1 0; width: auto; height: 44px; font-size: var(--p-fs); }
+  table.items tr.ph-open .subins .rowbtns .iconbtn.danger::after { content: " Remove this line"; }
+  table.items tr.ph-open .subins .rowbtns .iconbtn:not(.danger)::after { content: " Card rate"; }
+  /* The total and margin move to the sheet's foot; the line keeps its two ticks here. */
+  table.items tr.ph-open td.amt { gap: 6px 18px; padding-top: 0; border-top: 0; font-size: 0; }
+  table.items tr.ph-open td.amt::before, table.items tr.ph-open td.amt > .sub.mg, table.items tr.ph-open td.amt > .note { display: none; }
+  table.items tr.ph-open td.amt .inc { font-size: 14px; }
+  table.items tr.ph-open > td.ph-foot {
+    position: sticky; bottom: 0; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px var(--p-3);
+    margin: 0 calc(-1 * var(--p-4)); padding: var(--p-3) var(--p-4) calc(var(--p-3) + var(--safe-b)); background: var(--card); border-top: 1px solid var(--line-strong);
+  }
+  .ph-foot-t { display: grid; }
+  .ph-foot-t .k { font-size: var(--p-fs-s); color: var(--fg-dim); }
+  .ph-foot-t b { font-size: var(--p-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ph-foot-m { text-align: right; font-size: 12.5px; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }
+  .ph-foot .btn { grid-column: 1 / -1; min-height: 46px; justify-content: center; font-size: var(--p-fs); border-radius: var(--p-r); }
+
+  /* ---------- Customer and terms: one row until opened. The aside's copy of it goes. ---------- */
+  details.ed-terms:not([open]) { display: block; }
+  details.ed-terms > summary.card-h { min-height: 52px; display: flex; align-items: center; gap: var(--p-3); font-size: var(--p-fs); }
+  details.ed-terms > summary .right { margin-left: auto; font-size: var(--p-fs-s); font-weight: 400; color: var(--fg-dim); text-align: right; }
+  .ed-side .ed-cust { display: none; }
+}
+
+/* The sheet behind the + and the line sheet share one heading. */
+@media (max-width: 640px) {
+  .ed-tabs-add.ph-adding > .ph-sheet-h { order: -2; position: relative; display: flex; align-items: center; min-height: 52px; padding: 10px 56px 4px 2px; }
+  .ed-tabs-add.ph-adding > .ph-sheet-h::before { content: ""; position: absolute; top: -2px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 999px; background: var(--line-strong); }
+  .ed-tabs-add.ph-adding > .ph-sheet-h b { font-size: var(--p-fs-l); font-weight: 650; }
+  .ed-tabs-add.ph-adding > .ph-sheet-h .psheet-x { top: 4px; right: -10px; }
+}

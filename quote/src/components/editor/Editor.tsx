@@ -18,7 +18,7 @@ import { methodChoices, switchMethod } from "@/lib/editor/waterfall";
 import { sqftCheck, sqftWords } from "@/lib/quotes/sqftCheck";
 import { newOptionIds, withFees } from "@/lib/quotes/fees";
 import { Financials } from "@/components/Financials";
-import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, isPriced, lineCost, lineFlags, lineTotal, optionTotals, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
+import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
 import { manualLine,
   UOMS,
   addLine,
@@ -256,6 +256,11 @@ export default function Editor({
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
   const [activeId, setActiveId] = useState<string | null>(firstOpenOption(quote.options)?.id ?? null);
   const [picking, setPicking] = useState<AddChoice | null>(null);
+  // On a phone (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-rebuild`): the line open in its sheet,
+  // the add-an-option sheet, and the option's name, description and settings unfolded. Phone CSS only reads them.
+  const [lineOpen, setLineOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [optMore, setOptMore] = useState(false);
   const [newExclusion, setNewExclusion] = useState("");
   /** + From quick form (2026-10-31): the preliminary's screen, opened beside the tabs to build one more option. */
   const [quick, setQuick] = useState<{ choices: QuickChoice[]; profiles: QuickProfile[]; work: WorkState } | "loading" | null>(null);
@@ -545,6 +550,31 @@ export default function Editor({
 
   // The short lines the sidebar and the folded terms show (Option C, 2026-11-01).
   const termsRef = useRef<HTMLDetailsElement>(null);
+
+  // On a phone (2026-11-29): Customer and terms starts folded to its one line (open on a computer, Albert 2026-11-26).
+  useEffect(() => {
+    if (termsRef.current && window.matchMedia("(max-width: 640px)").matches) termsRef.current.open = false;
+  }, []);
+  // A line's sheet or the add sheet: only a line of the option on screen stays open, the page holds still under it,
+  // and Escape closes it. Neither can open on a computer (their buttons show on a phone only).
+  const openLine = option && lineOpen ? (option.lines.find((l) => l.id === lineOpen) ?? null) : null;
+  const sheetUp = openLine !== null || adding;
+  useEffect(() => {
+    if (!sheetUp) return;
+    const html = document.documentElement;
+    const was = html.style.overflow;
+    html.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setLineOpen(null);
+      setAdding(false);
+    };
+    document.addEventListener("keydown", esc);
+    return () => {
+      html.style.overflow = was;
+      document.removeEventListener("keydown", esc);
+    };
+  }, [sheetUp]);
   // This option's own schedule (Albert, 2026-11-26: it "should always stay with that option and not change the others"):
   // its own, else the one a version saved before then holds for every option, else automatic for this option alone.
   // Stairs never count as material (2026-11-26): `scheduleLines()`.
@@ -624,8 +654,27 @@ export default function Editor({
     const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
     const upd = (patch: Partial<EditorLine>) => apply(updateLine(quote, option.id, l.id, patch));
     return (
-      <tr key={l.id} className={l.include ? undefined : "off"}>
+      <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
         <td className="idx">{numberOf.get(l.id) ?? ""}</td>
+        {/* On a phone (2026-11-29) the line is one short row; a tap opens every box below in a sheet. Hidden on a computer. */}
+        <td className="ph-sum">
+          <button type="button" className="ph-row" onClick={() => setLineOpen(l.id)} aria-label={`Edit ${l.description || "this line"}`}>
+            <span className="ph-row-t">
+              <b>{l.description || <span className="faint">Untitled line</span>}</b>
+              <span>{lineMeta(l, total, customer)}</span>
+            </span>
+            <span className="ph-row-a">{l.include ? money(total) : <span className="note">optional</span>}</span>
+            <span className="ph-row-c" aria-hidden>›</span>
+          </button>
+        </td>
+        <td className="ph-head">
+          <b>{l.description || "Line"}</b>
+          <button type="button" className="psheet-x" aria-label="Close" onClick={() => setLineOpen(null)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </td>
         <td className="item">
           {l.sourceKind === "manual" ? (
             <TextCell value={l.description} label="Description" placeholder="Describe the work" onCommit={(v) => upd({ description: v })} />
@@ -827,12 +876,37 @@ export default function Editor({
             </label>
           )}
         </td>
+        {/* The sheet's foot on a phone: the line's total, its profit and margin (staff only), and Done. */}
+        <td className="ph-foot">
+          <span className="ph-foot-t">
+            <span className="k">Line total</span>
+            <b>{l.include ? money(total) : "optional"}</b>
+          </span>
+          {!customer && margin !== null && total !== null && cost !== null && (
+            <span className="ph-foot-m">
+              {money(total - cost)} profit
+              <br />
+              {pct(margin, 1)} margin
+            </span>
+          )}
+          <button type="button" className="btn primary" onClick={() => setLineOpen(null)}>Done</button>
+        </td>
       </tr>
     );
   };
 
   return (
     <div className={`page${version.change ? " is-change" : ""}`}>
+      {sheetUp && (
+        <div
+          className="ph-shade"
+          aria-hidden
+          onClick={() => {
+            setLineOpen(null);
+            setAdding(false);
+          }}
+        />
+      )}
       {/* Staff time on this version (Albert, 2026-11-28): stored for later, shown nowhere. */}
       <StaffTimer versionId={version.id} />
       {/* Editing an accepted quote (Albert, 2026-10-31: "make it a little bit more obvious"): a band that stays
@@ -925,6 +999,12 @@ export default function Editor({
               {saving ? "Saving…" : version.change ? `Save change ${version.change.no}` : "Save"}
             </button>
           )}
+          {/* On a phone these buttons are the bar pinned at the bottom (2026-11-29), and Send goes to the Send card. */}
+          {hasSendCard && (
+            <button type="button" className="btn primary ph-send" onClick={() => document.querySelector(".ed-send")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              Send ▸
+            </button>
+          )}
         </div>
       </div>
       {/* On a phone the Conversation button sits here, in the page, instead of on the screen's edge (2026-11-03). */}
@@ -985,8 +1065,18 @@ export default function Editor({
                 </div>
               </div>
             ))}
+            {/* On a phone the ways to add an option sit behind this +, in a sheet (2026-11-29). */}
+            <button type="button" className="tab ph-add" aria-label="Add an option" aria-expanded={adding} onClick={() => setAdding(true)}>+</button>
             </div>
-            <div className="ed-tabs-add">
+            <div className={adding ? "ed-tabs-add ph-adding" : "ed-tabs-add"} onClickCapture={(e) => (e.target as HTMLElement).closest(".tab") && setAdding(false)}>
+            <div className="ph-sheet-h">
+              <b>Add an option</b>
+              <button type="button" className="psheet-x" aria-label="Close" onClick={() => setAdding(false)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
             <button
               className="tab ed-add-blank"
               onClick={() => {
@@ -1034,6 +1124,19 @@ export default function Editor({
             )}
             </div>
           </nav>
+          {/* The option's total under the switch, on a phone (2026-11-29); margin for staff only. */}
+          {option && t && (
+            <div className="ph-tot">
+              <span className="ph-tot-n">
+                {option.name || "Untitled"}
+                <span>{[measured ? "Measured" : "Preliminary", `${option.lines.filter((l) => isPriced(l)).length} lines`].join(" · ")}</span>
+              </span>
+              <span className="ph-tot-v">
+                {money(t.total)}
+                {!customer && t.marginPct !== null && <span>{pct(t.marginPct, 1)} margin</span>}
+              </span>
+            </div>
+          )}
 
           {quickNote && <div className="banner warn" role="status">{quickNote}</div>}
           {pastMsg && <div className="banner" role="status">{pastMsg}</div>}
@@ -1131,7 +1234,12 @@ export default function Editor({
                   );
                 })()}
               <section className={option.notOffered ? "card ed-opt no-offer-card" : "card ed-opt"}>
-                <div className="ohead">
+                {/* On a phone the option's name, description and settings fold to one row, Option details (2026-11-29). */}
+                <button type="button" className="ph-fold" aria-expanded={optMore} onClick={() => setOptMore(!optMore)}>
+                  <span>Option details</span>
+                  <span className="ph-fold-s">{[levelOf(option), option.crew, option.recommended ? "Recommended" : null].filter(Boolean).join(" · ")}</span>
+                </button>
+                <div className={optMore ? "ohead" : "ohead ph-shut"}>
                   <div className="oname">
                     <TextCell className="in title" value={option.name} label="Option name" placeholder="Option name" onCommit={(v) => apply(updateOption(quote, option.id, { name: v }))} />
                   </div>
@@ -1736,6 +1844,13 @@ export default function Editor({
   );
 }
 
+
+/** A line's one row on a phone (2026-11-29): quantity, waste, the unit price the total uses, and the contractor for staff. */
+function lineMeta(l: EditorLine, total: number | null, customer: boolean): string {
+  if (total === null) return "";
+  const qty = l.qty !== null ? `${rate(l.qty)}${l.uom ? ` ${l.uom}` : ""}${l.waste ? ` +${rate(l.waste * 100)}%` : ""}` : null;
+  return [qty ? `${qty} × $${rate(priceUsed(l))}` : null, customer ? null : l.contractor].filter(Boolean).join(" · ");
+}
 
 /** What a Rate Card row's material is called on the line: Glue for a glue group, else Material (2026-11-06). */
 function glueWord(group: string | null | undefined): string {
