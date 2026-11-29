@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "fixed",
+    title: "On a phone, every option shows: pick it from a list",
+    details: [
+      "On a phone, a quote with several options (or long option names) showed only the first one. The options are now one button at the top that says which option you're on, like \"Option 2 of 5\".",
+      "Tap it to see every option by its full name with its total and margin, and tap one to open it. This works on the quote page and in the editor. Computers keep the tabs.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "changed",
     title: "A quote on a phone: four tabs along the bottom, and its money one tap away",
     details: [

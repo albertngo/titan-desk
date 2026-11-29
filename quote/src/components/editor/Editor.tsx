@@ -74,6 +74,7 @@ import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partValue, schedule
 import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
+import { OptionPicker } from "../OptionPicker";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, choicesOf, isFollower, removeChoice, roundChoices, showFirst, staffName, startChoices, syncChoices } from "@/lib/editor/choices";
@@ -1045,6 +1046,26 @@ export default function Editor({
           {/* Options on the left; adding one is a separate column on the right behind a light rule (Albert, 2026-11-01). */}
           <nav className="ed-tabs" aria-label="Options">
             <div className="ed-opts">
+            {/* On a phone the options are a button and a list (Albert, 2026-11-29: "For sharif, I only see one option"). */}
+            {(() => {
+              const heads = scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.flatMap((g) => g.options);
+              const totalOf = (x: (typeof quote.options)[number]) => optionTotals(x.lines, quote.discountRate, x.showHst ?? quote.showHst);
+              const items = heads.map((o) => {
+                const grp = choicesOf(quote, o);
+                const cheapest = grp.reduce((a, x) => (totalOf(x).total < totalOf(a).total ? x : a), grp[0]);
+                const t = totalOf(cheapest);
+                return {
+                  id: o.id,
+                  name: `${o.name || "Untitled"}${grp.length > 1 ? ` (${grp.length} floorings)` : ""}`,
+                  total: `${grp.length > 1 ? "from " : ""}${money(t.total)}`,
+                  margin: customer || t.marginPct === null ? null : pct(t.marginPct, 1),
+                  part: o.part ?? null,
+                  notOffered: o.notOffered === true,
+                };
+              });
+              const current = option ? (heads.find((o) => choicesOf(quote, o).some((x) => x.id === option.id))?.id ?? null) : null;
+              return <OptionPicker items={items} currentId={current} onPick={(id) => setActiveId(id)} />;
+            })()}
             {scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.map((g, i, all) => (
               // Each scope is its own row, its label in a fixed column so wrapped tabs still line up (2026-11-01);
               // Stairs start their own row (Albert, 2026-10-31), so flooring tabs never push them off to the right.
