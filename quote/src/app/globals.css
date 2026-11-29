@@ -3217,3 +3217,62 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .tab-space-t { display: flex; flex-wrap: wrap; gap: 6px; }
 .tab-space .tab .t-part { display: none; }
 .ed-tabs .tab-grp-t:has(> .tab-space) { gap: 8px; }
+/* The Won and Complete views sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`;
+   ProjectList.tsx): the view's own cards, then one line per job in Act now / Coming up / Nothing to do. */
+.pr-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.pr-cards .pr-read { align-content: start; gap: 6px; }
+.pr-cards .pr-read .btn { justify-self: start; }
+.pr-bar { display: block; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 2px 0; }
+.pr-bar i { display: block; height: 100%; border-radius: 99px; background: var(--good); }
+.pr { list-style: none; margin: 0; padding: 0; --pr-cols: 28px minmax(200px, 1.3fr) minmax(220px, 1.6fr) minmax(110px, .6fr) minmax(170px, 1fr) minmax(110px, .6fr) 236px; }
+.pr-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: var(--pr-cols); gap: 14px; padding: 8px 16px 8px 8px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-dim); white-space: nowrap; }
+.pr-head .r { text-align: right; }
+.pr-sec { border-bottom: 1px solid var(--line); background: var(--card-2); }
+.pr-sec button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 16px 12px 14px; cursor: pointer; }
+.pr-sec button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pr-sec .chev { align-self: center; color: var(--fg-dim); transition: transform .18s ease; }
+.pr-sec button[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.pr-sec h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.pr-sec .n { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 99px; background: var(--head); color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.pr-sec.act .n { background: var(--bad-soft); color: var(--bad); }
+.pr-sec.done .n { background: var(--good-soft); color: var(--good); }
+.pr-sec .rule { font-size: 12.5px; color: var(--fg-dim); }
+.pr-sec .sum { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--bad); font-variant-numeric: tabular-nums; }
+.pr-q { border-bottom: 1px solid var(--line); }
+.pr-row { display: grid; grid-template-columns: var(--pr-cols); align-items: center; gap: 14px; padding: 12px 16px 12px 8px; font-size: 13px; }
+.pr-row:hover { background: var(--card-2); }
+.pr-q.open .ql-tog .chev { transform: rotate(90deg); }
+.pr-row .mt { font-size: 12px; color: var(--fg-dim); }
+.pr-row .cust { color: var(--fg); font-weight: 600; }
+.pr-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pr-who-t { display: grid; gap: 1px; min-width: 0; }
+.pr-who-t .ql-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-next { display: grid; gap: 2px; min-width: 0; }
+.pr-next .s { font-weight: 650; font-size: 13.5px; }
+.pr-next.fix .s { color: var(--warn); }
+.pr-next.done .s { color: var(--good); }
+.pr-date { display: grid; gap: 1px; }
+.pr-date .d { font-weight: 600; }
+.pr-date .d.soon { color: var(--accent); }
+.pr-paid { display: grid; gap: 3px; }
+.pr-paid b { color: var(--fg); font-weight: 600; }
+.pr-due { display: grid; gap: 1px; justify-items: end; text-align: right; }
+.pr-due .a { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--fg); }
+.pr-due .a.now { font-size: 15.5px; font-weight: 700; color: var(--bad); }
+.pr-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pr-acts .pr-fix { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn); }
+.pr-more { margin: 0 16px 14px 44px; display: grid; gap: 10px; }
+.pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 12.5px; color: var(--fg-dim); }
+.pr-meta .ql-seen { display: flex; gap: 6px; }
+@media (max-width: 1100px) {
+  .pr-head { display: none; }
+  .pr-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tog who who" ". next next" ". date due" ". paid paid" ". acts acts"; row-gap: 8px; }
+  .pr-row > .ql-tog { grid-area: tog; }
+  .pr-who { grid-area: who; }
+  .pr-next { grid-area: next; }
+  .pr-date { grid-area: date; }
+  .pr-due { grid-area: due; }
+  .pr-paid { grid-area: paid; }
+  .pr-acts { grid-area: acts; justify-content: flex-start; }
+  .pr-more { margin-left: 16px; }
+}

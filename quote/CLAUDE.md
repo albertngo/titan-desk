@@ -148,6 +148,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - "Just letting you know" notes are popups (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-notices-as-popups`): `Toast`, never a banner that pushes the page; errors and line warnings stay put.
 - Goes out as in the Send card (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): the header's Preliminary | Measured switch is also the Send card's first row.
 - One tick per space (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blend-one-per-space`): Financials ticks switch between options of the same Part; tabs grouped by space.
+- Won and Complete sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`): `nextStep()` groups each job (Act now, Coming up, Nothing to do), one line each; the cards follow the view and filter.
 
 ## Hard rules
 

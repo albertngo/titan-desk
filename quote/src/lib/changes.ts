@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Won and Complete: sorted by what to do",
+    details: [
+      "The Won and Complete views now put jobs in Act now, Coming up and Nothing to do (folded). Each job is one line: the next step in words (Collect the 2nd payment, Confirm the site address, Starts in 3 days, Collect the final payment), when it starts or ended, a paid-so-far bar, what is due in red when it is due now, and the one button for the step. The project's details and the versions are behind the row's arrow.",
+      "The cards at the top follow the view: on Won, Due now, Starting in the next 7 days, Needs fixing and Collected; on Complete, Left to collect, Ready to collect, Requested and Not ready. Click a card to show only those jobs; click it again to show all. The sales cards stay on the other views.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Cost is a small line in Financials",
     details: ["Cost now sits as one small red line under Gross profit, with its share of the price, so the bigger figures stand out."],
   },

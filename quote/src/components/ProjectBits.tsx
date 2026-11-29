@@ -11,7 +11,6 @@ import { completionFollowUp, lastSendRows, OFFICE, sendAsLabel, sentStatus, onCo
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
-import { money } from "@/lib/quotes/pipeline";
 
 /**
  * Won and finished projects on All quotes (Albert, 2026-11-27; vault 05_decisions/2026-11-27-quote-complete-filter-
@@ -452,60 +451,5 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
       </div>
       {notes.length > 0 && <div className="pj-notes">{notes}</div>}
     </div>
-  );
-}
-
-export type CollectTotals = { count: number; sum: number };
-
-/** The strip over the Won and Complete views. */
-export function CollectStrip({ view, left, ready, requested, waiting, second, starting, read, onRefresh, busy }: { view: "won" | "complete"; left: CollectTotals; ready: CollectTotals; requested: CollectTotals; waiting: CollectTotals; second: CollectTotals; starting: number; read: string; onRefresh: () => void; busy: boolean }) {
-  const n = (c: CollectTotals) => (c.count ? `${c.count} · ${money(c.sum, true)}` : "0");
-  return (
-    <section className="qp pj-strip" aria-label={view === "won" ? "Won projects" : "Collecting"}>
-      {view === "complete" ? (
-        <>
-          <div className="qp-t">
-            <span className="k">Left to collect</span>
-            <span className="big">{money(left.sum, true)}</span>
-            <span className="sub">{left.count === 1 ? "1 finished project with a balance" : `${left.count} finished projects with a balance`}</span>
-          </div>
-          <div className="qp-t">
-            <span className="k">Ready to collect</span>
-            <span className="big">{n(ready)}</span>
-            <span className="sub">as Notion&apos;s Ready to Collect says</span>
-          </div>
-          <div className="qp-t">
-            <span className="k">Requested, not paid</span>
-            <span className="big">{n(requested)}</span>
-            <span className="sub">final payment asked from the app</span>
-          </div>
-          <div className="qp-t warn">
-            <span className="k">Not ready to collect</span>
-            <span className="big">{n(waiting)}</span>
-            <span className="sub">Notion lists what is still open</span>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="qp-t">
-            <span className="k">Ready for second payment</span>
-            <span className="big">{n(second)}</span>
-            <span className="sub">on site, second payment not in yet</span>
-          </div>
-          <div className="qp-t">
-            <span className="k">Starting in the next 7 days</span>
-            <span className="big">{starting}</span>
-            <span className="sub">second payment due on day one</span>
-          </div>
-        </>
-      )}
-      <div className="qp-t">
-        <span className="k">From Notion</span>
-        <span className="sub">{read}</span>
-        <button type="button" className="btn small" onClick={onRefresh} disabled={busy}>
-          {busy ? "Reading…" : "Refresh"}
-        </button>
-      </div>
-    </section>
   );
 }

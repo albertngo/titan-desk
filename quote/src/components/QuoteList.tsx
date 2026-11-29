@@ -10,9 +10,10 @@ import { quoteAppointmentsAction } from "@/app/actions/appointments";
 import { APPT_FILTERS, apptWords, inApptFilter, type ApptFilter } from "@/lib/quotes/appts";
 import type { QuoteApptsResult } from "@/lib/quotes/appointments";
 import { projectStatusesAction } from "@/app/actions/projects";
-import { lastAsked } from "@/lib/projects/request";
-import { collectGroup, COLLECT_GROUPS, isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
-import { CollectStrip, DealTag, ProjectLine } from "./ProjectBits";
+import { isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
+import { nextStep, type NextTag } from "@/lib/projects/next";
+import { DealTag, ProjectLine } from "./ProjectBits";
+import { ProjectCards, ProjectList, type ProjectCard, type ProjectItem } from "./ProjectList";
 import { DraftHistory, useSendHistory, VersionHistory } from "./QuoteHistory";
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" });
@@ -263,7 +264,13 @@ function Chevron() {
 /** The All quotes list: quick filters, a search, one row per quote, and its versions folded under it. */
 export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<QuoteFilter>("all");
+  const [filter, setFilterRaw] = useState<QuoteFilter>("all");
+  /** The Won or Complete view's card filter (2026-11-29); a new view starts unfiltered. */
+  const [projTag, setProjTag] = useState<NextTag | null>(null);
+  const setFilter = (f: QuoteFilter) => {
+    setFilterRaw(f);
+    setProjTag(null);
+  };
   /** Appointments (Albert, 2026-11-26): read from GHL once the list has drawn; the filter row waits for them. */
   const [appts, setAppts] = useState<QuoteApptsResult | null>(null);
   const [apptFilter, setApptFilter] = useState<ApptFilter>("any");
@@ -340,14 +347,6 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     return p ? projectPlan({ total: g.contractTotal ?? null, stages: g.contractStages ?? [] }, p) : null;
   };
   const requestsOf = (g: QuoteGroup) => (projects?.ok && g.quoteRecordId ? (projects.requests[g.quoteRecordId] ?? []) : []);
-  const askedFinal = (g: QuoteGroup) => Boolean(lastAsked(requestsOf(g), "final"));
-  /** Request payment (2026-11-27): the second on a Won row that is due it, the final on a Complete row with a balance. */
-  const requestFor = (g: QuoteGroup) => {
-    if (!projects?.ok || !projView) return null;
-    const plan = planOf(g);
-    const kind = projView === "complete" ? (plan && plan.balance > 0 ? "final" : null) : secondDue(g) && (plan?.stages.length ?? 0) >= 3 ? "second" : null;
-    return kind ? { kind, versionId: g.versions[0].id, requests: requestsOf(g), live: projects.requestsLive, onDone: readProjects } as const : null;
-  };
   const secondDue = (g: QuoteGroup) => Boolean(today && g.projectNumber && secondPaymentDue(projOf(g), planOf(g), today));
   const inAppt = (g: QuoteGroup, f: ApptFilter) => f === "any" || (appts?.ok === true && inApptFilter(apptOf(g), f));
 
@@ -358,43 +357,63 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter)), sort), [searched, filter, sort, now, appts, apptFilter, projects]);
-  /** The Won and Complete views (2026-11-27): rows in sections, what to do next first. Every other view is one list. */
+  /** The Won and Complete views (2026-11-27), sorted by what to do since 2026-11-29 (ProjectList); every other view is one list. */
   const projView = filter === "won" || filter === "complete" ? filter : null;
-  const sections = ((): { key: string; title: string | null; rule: string | null; rows: QuoteGroup[] }[] => {
-    if (!projView || !projects?.ok) return [{ key: "all", title: null, rule: null, rows: shown }];
+  const projItems = ((): ProjectItem[] => {
+    if (!projView || !projects?.ok) return [];
+    return shown.map((g) => {
+      const p = g.projectNumber ? projOf(g) : null;
+      const plan = p ? planOf(g) : null;
+      const requests = requestsOf(g);
+      const next = nextStep({ view: projView, p, plan, today: projects.today, address: g.addressStatus ?? null, needsLinking: g.linkStatus === "Needs linking", requests });
+      const kind = next.action === "second" || next.action === "final" ? next.action : null;
+      return {
+        k: g.quoteRecordId ?? g.versions[0].id,
+        g,
+        p,
+        plan,
+        next,
+        request: kind ? { kind, versionId: g.versions[0].id, requests, live: projects.requestsLive, onDone: readProjects } : null,
+        sub: [displayPhone(g.phone), g.siteCity].filter(Boolean).join(" · "),
+        appts:
+          appts?.ok && apptWords(apptOf(g), appts.today).length > 0 ? (
+            <span className="ql-appt">
+              {apptWords(apptOf(g), appts.today).map((a) => (
+                <span key={a.where} className={`ql-appt-i ${a.where}${a.ahead ? " ahead" : ""}`}>{a.text}</span>
+              ))}
+            </span>
+          ) : null,
+      };
+    });
+  })();
+  const projShown = projTag ? projItems.filter((it) => it.next.tags.includes(projTag)) : projItems;
+  const projCards = ((): ProjectCard[] => {
+    const tagged = (t: NextTag) => projItems.filter((it) => it.next.tags.includes(t));
+    const sum = (list: ProjectItem[]) => list.reduce((a, it) => a + (it.next.due ?? 0), 0);
+    const jobs = (n: number) => `${n} job${n === 1 ? "" : "s"}`;
     if (projView === "won") {
-      const due = shown.filter(secondDue);
-      const asked = due.filter((g) => Boolean(lastAsked(requestsOf(g), "second")));
+      const due = tagged("due");
+      const week = tagged("week");
+      const fix = tagged("fix");
       return [
-        { key: "second", title: "Ready for second payment", rule: "On site since the Confirmed Start Date; the contract's payment plan puts the second payment on day one, and it isn't in the Master Payments Log yet", rows: due.filter((g) => !asked.includes(g)) },
-        { key: "asked", title: "Second payment requested", rule: "Asked from the app; it leaves when the payment is in the Master Payments Log", rows: asked },
-        { key: "rest", title: "Not started, or paid up to date", rule: "Nothing to chase yet", rows: shown.filter((g) => !due.includes(g)) },
-      ].filter((x) => x.rows.length > 0);
+        { tag: "due", label: "Due now", big: money(sum(due), true), sub: due.length ? `${jobs(due.length)} to collect from` : "nothing to collect", tone: due.length ? "bad" : undefined },
+        { tag: "week", label: "Starting in the next 7 days", big: String(week.length), sub: "second payment due on day one" },
+        { tag: "fix", label: "Needs fixing", big: String(fix.length), sub: fix.length ? "address or link to sort out" : "nothing to fix", tone: fix.length ? "warn" : undefined },
+      ];
     }
-    return COLLECT_GROUPS.map((c) => ({ key: c.key, title: c.title, rule: c.rule, rows: shown.filter((g) => {
-      const p = projOf(g);
-      return p ? collectGroup(p, planOf(g), askedFinal(g)) === c.key : c.key === "waiting";
-    }) })).filter((x) => x.rows.length > 0);
+    const owing = tagged("owing");
+    const ready = tagged("ready");
+    const asked = tagged("asked");
+    const notready = tagged("notready");
+    return [
+      { tag: "owing", label: "Left to collect", big: money(sum(owing), true), sub: owing.length ? `${jobs(owing.length)} with a balance` : "everything paid", tone: owing.length ? "bad" : undefined },
+      { tag: "ready", label: "Ready to collect", big: String(ready.length), sub: ready.length ? `${money(sum(ready), true)} to ask for` : "as Notion's Ready to Collect says" },
+      { tag: "asked", label: "Requested, not paid", big: String(asked.length), sub: "final payment asked from the app" },
+      { tag: "notready", label: "Not ready to collect", big: String(notready.length), sub: "Notion lists what is still open", tone: notready.length ? "warn" : undefined },
+    ];
   })();
-  const collect = (() => {
-    const won = searched.filter((g) => inFilter(g, "won", now, finishedOf(g)));
-    const done = searched.filter((g) => inFilter(g, "complete", now, finishedOf(g)));
-    const add = (gs: QuoteGroup[], pick: (g: QuoteGroup) => number | null | undefined) => ({ count: gs.length, sum: gs.reduce((a, g) => a + (pick(g) ?? 0), 0) });
-    const owing = done.filter((g) => (planOf(g)?.balance ?? 0) > 0);
-    const group = (k: string) => owing.filter((g) => collectGroup(projOf(g)!, planOf(g), askedFinal(g)) === k);
-    const week = today ? new Date(Date.parse(`${today}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) : null;
-    return {
-      left: add(owing, (g) => planOf(g)?.balance),
-      ready: add(group("ready"), (g) => planOf(g)?.balance),
-      requested: add(group("requested"), (g) => planOf(g)?.balance),
-      waiting: add(group("waiting"), (g) => planOf(g)?.balance),
-      second: add(won.filter(secondDue), (g) => planOf(g)?.secondOwing),
-      starting: week && today ? won.filter((g) => {
-        const s = projOf(g)?.start;
-        return Boolean(s && s > today && s <= week);
-      }).length : 0,
-    };
-  })();
+  const projCollected = projView === "won" && projItems.length ? projItems.reduce((a, it) => (it.plan ? { paid: a.paid + it.plan.paid, total: a.total + it.plan.total } : a), { paid: 0, total: 0 }) : null;
+  const projRead = projects === null || (projBusy && !projAt) ? "Reading the Notion projects…" : !projects.ok ? projects.message : `Read ${projAt ? projAt.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}`;
   const keyOf = (g: QuoteGroup) => g.quoteRecordId ?? g.versions[0].id;
   const toggle = (k: string) =>
     setOpen((s) => {
@@ -412,16 +431,10 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
 
   return (
     <>
-    {groups.length > 0 && <Pulse groups={groups} now={now} filter={filter} onFilter={setFilter} />}
-    {projView && (
-      <CollectStrip
-        view={projView}
-        {...collect}
-        busy={projBusy}
-        onRefresh={readProjects}
-        read={projects === null || (projBusy && !projAt) ? "Reading the Notion projects…" : !projects.ok ? projects.message : `Read ${projAt ? projAt.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}`}
-      />
-    )}
+    {/* The cards follow the view (Albert, 2026-11-29: "make it more for the current view"): the sales cards on the quote
+        views, the project's own cards (which filter the list) on Won and Complete. */}
+    {groups.length > 0 && !projView && <Pulse groups={groups} now={now} filter={filter} onFilter={setFilter} />}
+    {projView && <ProjectCards cards={projCards} tag={projTag} onTag={setProjTag} collected={projCollected} read={projRead} busy={projBusy} onRefresh={readProjects} />}
     <section className="card ql-card">
       <div className="ql-tools">
         <label className="ql-search">
@@ -496,6 +509,37 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           <p className="t">Nothing matches{query.trim() ? ` “${query.trim()}”` : ""}{filter !== "all" ? ` in ${QUOTE_FILTERS.find((f) => f.key === filter)!.label}` : ""}{apptFilter !== "any" ? ` with ${APPT_FILTERS.find((f) => f.key === apptFilter)!.label.toLowerCase()}` : ""}</p>
           <button type="button" className="btn small" onClick={reset}>Show all quotes</button>
         </div>
+      ) : projView && projects?.ok ? (
+        projShown.length === 0 ? (
+          <div className="ql-empty">
+            <p className="t">Nothing here right now</p>
+            <button type="button" className="btn small" onClick={() => setProjTag(null)}>Show all</button>
+          </div>
+        ) : (
+          <ProjectList
+            view={projView}
+            items={projShown}
+            today={projects.today}
+            open={open}
+            onToggle={toggle}
+            details={(it) => (
+              <>
+                {it.p && it.g.projectNumber && <ProjectLine id={it.k} p={it.p} plan={it.plan} today={projects.today} name={it.g.customerName ?? "this project"} view={projView} />}
+                <div className="pr-meta">
+                  <span>
+                    {it.g.quoteNumber ?? "No number"}
+                    {it.g.projectNumber ? ` · ${it.g.projectNumber}` : ""}
+                  </span>
+                  <span>
+                    v{it.g.versions[0].version ?? "?"} <Status status={it.g.versions[0].status} />
+                  </span>
+                  <LastOpened versions={it.g.versions} now={now} />
+                </div>
+                <Versions id={`v-${it.k}`} versions={it.g.versions} latestId={it.g.versions[0].id} quoteRecordId={it.g.quoteRecordId} now={now} />
+              </>
+            )}
+          />
+        )
       ) : (
         <>
         {/* Column headings (2026-10-27), sortable since 2026-11-05: each one is a button. */}
@@ -513,15 +557,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           ))}
         </div>
         <ul className="ql">
-          {sections.map((sec) => [
-            sec.title ? (
-              <li key={`h-${sec.key}`} className="pj-sec">
-                <h2>{sec.title}</h2>
-                <span className="n">{sec.rows.length}</span>
-                {sec.rule && <span className="rule">{sec.rule}</span>}
-              </li>
-            ) : null,
-            ...sec.rows.map((g) => {
+          {shown.map((g) => {
             const k = keyOf(g);
             const latest = g.versions[0];
             const expanded = open.has(k);
@@ -588,14 +624,11 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                   </div>
                   <span className="ql-when" title={dateOf(g.latestAt)}>{ago(g.latestAt, now)}</span>
                 </div>
-                {/* Won and finished projects (2026-11-27): the Notion project's line under the row. */}
-                {projView && proj && today && g.projectNumber && <ProjectLine id={k} p={proj} plan={planOf(g)} today={today} name={g.customerName ?? "this project"} view={projView} request={requestFor(g)} coVersionId={g.versions[0].id} />}
                 {/* Each version's history right under its line (Albert, 2026-11-20), read when the row is opened. */}
                 {expanded && <Versions id={`v-${k}`} versions={g.versions} latestId={latest.id} quoteRecordId={g.quoteRecordId} now={now} />}
               </li>
             );
-          }),
-          ])}
+          })}
         </ul>
         </>
       )}
