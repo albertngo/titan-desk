@@ -143,6 +143,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - One screen for a quote (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen`): `/q/<id>` opens the editor for editable versions; `/edit` forwards; Financials sticky on a computer.
 - Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): tick options to add them up; accepted always in, Not offered never; device only.
 - One screen, step 2 (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen-step-2`): locked versions open in the editor read-only, lines as rows; the old quote page is gone.
+- Financials as a sequence (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-financials-sequence`): Calculated total, Discount offered (the options' own discount lines), Gross profit, Cost in red; the pinned header slims on scroll.
 
 ## Hard rules
 

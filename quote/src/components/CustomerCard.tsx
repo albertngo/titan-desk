@@ -3,7 +3,8 @@ import { fixAddressLink } from "@/lib/link/linkJob";
 import { ConfirmAddress } from "./ConfirmAddress";
 import { pct } from "@/lib/format";
 import type { Quote } from "@/lib/quotes/types";
-import { optionHst } from "@/lib/calc";
+import { optionHst, optionTotals } from "@/lib/calc";
+import { discountOffered } from "@/lib/pricing/discounts";
 
 const ADDRESS_CHIP: Record<string, string> = { Confirmed: "good", Unconfirmed: "warn", "No address": "warn" };
 
@@ -66,7 +67,7 @@ export function CustomerCard({ quote, compact = false }: { quote: Quote; compact
       <div className="chips">
         <span className="lbl">Terms</span>
         {quote.basis && <span className={`chip ${quote.basis === "Measured" ? "good" : "warn"}`}>{quote.basis}</span>}
-        <span className="chip accent">Discount {pct(quote.discountRate * 100, 0)}</span>
+        <span className="chip accent">{discountChip(quote)}</span>
         <span className="chip">{hstChip(quote)}</span>
         <span className="chip">{quote.options.length} option{quote.options.length === 1 ? "" : "s"}</span>
       </div>
@@ -106,6 +107,20 @@ export function CustomerCard({ quote, compact = false }: { quote: Quote; compact
       </div>
     </section>
   );
+}
+
+/**
+ * The discount the options carry (2026-11-29): their own discount lines, not only an old version-wide rate, which read
+ * "Discount 0%" on a quote whose options were discounted. One figure when every offered option has the same share off,
+ * "Discount per option" when they differ, "No discount" when none has any.
+ */
+function discountChip(quote: Quote): string {
+  const shares = quote.options
+    .filter((o) => !o.notOffered)
+    .map((o) => discountOffered(o.lines, optionTotals(o.lines, quote.discountRate, optionHst(quote, o))).pct ?? 0);
+  if (!shares.some((x) => x > 0)) return "No discount";
+  const one = new Set(shares.map((x) => Math.round(x)));
+  return one.size === 1 ? `Discount ${pct([...one][0], 0)}` : "Discount per option";
 }
 
 /** "HST on" / "HST off", or "HST per option" when the options differ (2026-11-04: each option has its own). */

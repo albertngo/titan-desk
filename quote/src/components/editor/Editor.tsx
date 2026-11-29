@@ -286,6 +286,18 @@ export default function Editor({
   const [basis, setBasis] = useState<string>("Measured");
   const [saving, startSave] = useTransition();
   const [saveError, setSaveError] = useState<{ message: string; conflict: boolean } | null>(null);
+  // The pinned header slims down once the page is scrolled (Albert, 2026-11-29: "The top bar is sticky on desktop but lets
+  // make it skinnier when scrolling down"). Two thresholds, so the header shrinking (which moves the page) can't flip it back.
+  const [slimHead, setSlimHead] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setSlimHead((was) => (was ? y > 16 : y > 140));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const leaving = useRef(false);
   const [quote, setQuote] = useState<EditorQuote>(boot ? withCustomerFrom(boot.quote, initial) : initial);
   const [restoredAt, setRestoredAt] = useState<string | null>(boot?.savedAt ?? null);
@@ -1067,7 +1079,7 @@ export default function Editor({
         </div>
       )}
       {/* Option C (Albert, 2026-11-01): a compact header with the status and Save always at the top. */}
-      <div className="pagehead ed-head">
+      <div className={`pagehead ed-head${slimHead ? " slim" : ""}`}>
         <div className="titles">
           <Link href={backHref} className="crumb">
             ← {[version.label ?? (version.version !== null ? `v${version.version}` : null), basisNow].filter(Boolean).join(" · ") || "Back"}

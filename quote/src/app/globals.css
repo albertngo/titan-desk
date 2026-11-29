@@ -242,6 +242,7 @@ table.items tr.off td { color: var(--fg-faint); }
 .fin .v { font-size: 17px; font-weight: 600; color: var(--accent); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .fin.good .txt { border-left-color: var(--good); } .fin.good .v { color: var(--good); }
 .fin.warn .txt { border-left-color: var(--warn); } .fin.warn .v { color: var(--warn); }
+.fin.bad .txt { border-left-color: var(--bad); } .fin.bad .v { color: var(--bad); }
 .ring { flex: 0 0 auto; }
 .ring text { font: 600 11px var(--sans); fill: var(--fg); }
 .pay { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -3111,6 +3112,24 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .ed-chead-f dd { margin: 0; font-weight: 500; color: var(--fg); }
 .ed-chead .chips { margin: 0; gap: 4px 6px; }
 .ed-chead .chips .lbl { min-width: 40px; }
+/* The pinned header slims down once the page scrolls (Albert, 2026-11-29: "The top bar is sticky on desktop but lets make
+   it skinnier when scrolling down"; `slimHead` in the editor): one row, the crumb beside the name, the customer's figures
+   on one line, the Links and Terms chips, the description and Goes out as hidden until back at the top. */
+@media (min-width: 641px) {
+  .page:not(.is-change) .ed-head { transition: padding .16s ease; }
+  .page:not(.is-change) .ed-head.slim { padding-top: 6px; padding-bottom: 6px; align-items: center; }
+  .ed-head.slim .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .ed-head.slim .titles > :not(h1, .crumb) { display: none; }
+  .ed-head.slim .crumb { margin: 0; white-space: nowrap; }
+  .ed-head.slim h1 { font-size: 17px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ed-head.slim .ed-chead { gap: 0; padding-top: 0; padding-bottom: 0; }
+  .ed-head.slim .ed-chead .chips { display: none; }
+  .ed-head.slim .ed-chead-f { flex-wrap: nowrap; overflow: hidden; }
+  .ed-head.slim .ed-chead-f > div { white-space: nowrap; }
+  .ed-head.slim > .actions { margin-top: 0; align-self: center; }
+  .ed-head.slim .btn { padding-top: 5px; padding-bottom: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .page:not(.is-change) .ed-head { transition: none; } }
 @media (max-width: 760px) { .ed-chead { display: none; } }
 
 /* ---------- One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault

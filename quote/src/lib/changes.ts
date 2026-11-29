@@ -23,6 +23,17 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "Financials read as a sequence, discounts that count, cost in red, a slimmer header",
+    details: [
+      "Financials now reads top to bottom: Calculated total (before discounts and HST), Discount offered, Gross profit, Cost. The discount comes off the calculated total, and what is left splits into profit and cost. Subtotal is gone. Added-up options keep their breakdown and \"Together, with HST\" at the top.",
+      "Discount offered now counts each option's own discounts (typed discounts, the accepted price discount, Contractor pricing), for the open option or the ticked options together. It used to read 0% on options that were discounted. The Discount chip in the header follows the same discounts.",
+      "Cost is shown in red.",
+      "On a computer, the header at the top gets slimmer once you scroll down: the name, the customer's details on one line and Save. Scroll back to the top for the rest.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "Accepted quotes open on the same screen, read-only",
     details: [
       "An accepted or Won quote, and a change that has gone out, now open on the same screen as every other quote, read-only: the lines are rows, nothing can be typed, and there is no Save. Make a change, the Accepted and Billing cards, Rooms, Site sheet, Photos and Payouts are all there. The accepted options are marked and already added up in Financials.",

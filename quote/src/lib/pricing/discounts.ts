@@ -1,4 +1,4 @@
-import { lineCost, lineTotal, optionTotals, PRIVATE_SECTION, round, round2, sectionOf, type LineInput } from "@/lib/calc";
+import { lineCost, lineTotal, optionTotals, PRIVATE_SECTION, round, round2, sectionOf, type LineInput, type OptionTotals } from "@/lib/calc";
 
 /**
  * Discount items and the accepted price's money (Albert, 2026-11-04). Pure; tested in
@@ -98,6 +98,22 @@ export type PriceSummary = {
   /** The price before HST that keeps MIN_MARGIN_PCT. */
   minPrice: number | null;
 };
+
+/**
+ * Financials' sequence (Albert, 2026-11-29: "Calculated Total -> Discounts Offered -> Gross Profit -> Cost… showing the
+ * entire sequence"): what came off the price, and the calculated total it came off. The discount is every included
+ * Discounts-section line (typed discounts, the accepted price discount, the contractor 10%) plus an old version-wide
+ * Discount Rate ("the decrease in prices from single or selected options"). The calculated total is the price before
+ * discounts and HST, so calculated total - discount = subtotal = gross profit + cost. Works on one option's lines or on
+ * several options' lines with their summed totals (blended Financials). The private above-list adjustment is not a
+ * discount, so it stays in the calculated total.
+ */
+export function discountOffered(lines: Described[], t: Pick<OptionTotals, "discount" | "subtotal">): { amount: number; before: number; pct: number | null } {
+  const items = -lines.filter((l) => isDiscountLine(l)).reduce((a, l) => a + (lineTotal(l) ?? 0), 0);
+  const amount = round2(items + Math.abs(t.discount));
+  const before = round2(t.subtotal + amount);
+  return { amount, before, pct: before > 0 ? round((amount / before) * 100, 1) : null };
+}
 
 /** One option's price, layer by layer, for the accepted price card. */
 export function priceSummary(lines: Described[], discountRate: number, hstOn: boolean): PriceSummary {

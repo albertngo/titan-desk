@@ -1,7 +1,7 @@
 import { lineFlags, stageAmounts, type LineInput, type OptionTotals } from "@/lib/calc";
 import { defaultSchedule, PAY_LABELS, payWords, shownStage, type PaymentSchedule } from "@/lib/pricing/schedule";
 import { money, pct } from "@/lib/format";
-import { MIN_MARGIN_PCT } from "@/lib/pricing/discounts";
+import { discountOffered, MIN_MARGIN_PCT } from "@/lib/pricing/discounts";
 import { Ring } from "./Ring";
 
 /**
@@ -39,6 +39,8 @@ export function Financials({
   parts?: { name: string; total: number; margin: number | null }[];
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
+  // What came off the list price: the options' own discount lines, not only an old version-wide rate (2026-11-29).
+  const off = discountOffered(lines, t);
   const flags = lines.flatMap(lineFlags);
   const count = (f: string) => flags.filter((x) => x === f).length;
   // Gross profit is green at or above the 20% margin minimum, yellow below it (Albert, 2026-11-07).
@@ -68,38 +70,51 @@ export function Financials({
             </li>
           </ul>
         )}
+        {/* The sequence (Albert, 2026-11-29: "Calculated Total -> Discounts Offered -> Gross Profit -> Cost… showing the
+            entire sequence"): the price before discounts, what came off it, and the rest split into profit and cost. */}
         <div className="fin">
           <div className="txt">
-            <div className="k">Subtotal</div>
-            <div className="s">After discount, before HST</div>
-            <div className="v">{money(t.subtotal)}</div>
+            <div className="k">Calculated total</div>
+            <div className="s">Before discounts and HST</div>
+            <div className="v">{money(off.before)}</div>
           </div>
         </div>
         <div className="fin">
           <div className="txt">
             <div className="k">Discount offered</div>
-            <div className="s">{pct(discountRate * 100, 0)} of {money(t.preDiscount)}</div>
-            <div className="v">{money(t.discount)}</div>
+            <div className="s">{off.pct === null ? "Nothing priced yet" : `${pct(off.pct, off.pct > 0 && off.pct < 1 ? 1 : 0)} of the calculated total`}</div>
+            <div className="v">{off.amount > 0 ? `−${money(off.amount)}` : money(0)}</div>
           </div>
-          <Ring pct={discountRate * 100} />
+          <Ring pct={off.pct} />
         </div>
+        {/* Customer view hides profit and cost, so the sequence ends on what they pay. */}
+        {customer && (
+          <div className="fin">
+            <div className="txt">
+              <div className="k">Total</div>
+              <div className="s">{t.hst ? "After discounts, with HST" : "After discounts, no HST"}</div>
+              <div className="v">{money(t.total)}</div>
+            </div>
+          </div>
+        )}
         {!customer && (
           <>
             <div className={`fin${gpTone ? ` ${gpTone}` : ""}`}>
               <div className="txt">
                 <div className="k">Gross profit</div>
-                <div className="s">Margin after the discount</div>
+                <div className="s">Margin after discounts</div>
                 <div className="v">{money(t.profit)}</div>
               </div>
               <Ring pct={t.marginPct} color={gpTone ? `var(--${gpTone})` : undefined} />
             </div>
-            <div className="fin">
+            {/* Cost in red (Albert, 2026-11-29: "Lets make cost a red color instead"). */}
+            <div className="fin bad">
               <div className="txt">
                 <div className="k">Cost</div>
-                <div className="s">Share of the subtotal</div>
+                <div className="s">Share of the price after discounts</div>
                 <div className="v">{money(t.cost)}</div>
               </div>
-              <Ring pct={costShare} />
+              <Ring pct={costShare} color="var(--bad)" />
             </div>
           </>
         )}
