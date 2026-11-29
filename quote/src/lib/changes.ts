@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "new",
+    title: "Preliminary or Measured, checked in the Send card",
+    details: [
+      "The Send card in the editor now starts with Goes out as: Preliminary | Measured, with a line on what each sends. It is the same switch as the one under the customer's name, so changing either changes both.",
+      "Switching to Measured still adds a Delivery line to each flooring option, and the popup now says how many and how much it added.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "changed",
     title: "Notes pop up instead of pushing the quote down",
     details: [

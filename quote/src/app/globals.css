@@ -3195,3 +3195,12 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 @media (max-width: 640px) { .toasts { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
 @media print { .toasts { display: none; } }
+/* Goes out as in the Send card (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): the
+   header's switch as the card's first row, plainer than the header's quiet line, with what the basis sends under it. */
+.sq-basis { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--fg-dim); }
+.sq-basis .k { color: var(--fg-dim); font-weight: 600; }
+.sq-basis .ed-basis-seg { display: inline-flex; gap: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.sq-basis .ed-basis-seg button { text-decoration: none; padding: 4px 12px; color: var(--fg-dim); }
+.sq-basis .ed-basis-seg button + button { border-left: 1px solid var(--line-strong); }
+.sq-basis .ed-basis-seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sq-basis .ed-basis-what { flex-basis: 100%; color: var(--fg-faint); }

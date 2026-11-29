@@ -585,7 +585,15 @@ export default function Editor({
         if (r.basis === "Measured") {
           const next = withFees(quote, catalogue, true, quote.options.filter((o) => optionScope(o) === "Flooring").map((o) => o.id));
           const added = next !== quote && apply(next);
-          setBasisNote(added ? "Now measured: each flooring option got its Delivery line. The customer can get a breakdown, and the quote has a good-until date." : "Now measured: the customer can get a breakdown, and the quote has a good-until date.");
+          // Say what the Delivery lines did to the price (2026-11-29), so a switch from the Send card never moves it silently.
+          const sum = (q: typeof quote) => q.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, q.discountRate, o.showHst ?? q.showHst).total, 0);
+          const got = added ? next.options.filter((o) => o.lines.length !== (quote.options.find((x) => x.id === o.id)?.lines.length ?? 0)).length : 0;
+          const more = added ? sum(next) - sum(quote) : 0;
+          setBasisNote(
+            added
+              ? `Now measured: Delivery added to ${got} flooring option${got === 1 ? "" : "s"}${more > 0 ? ` (+${money(more)} with HST)` : ""}. The customer can get a breakdown, and the quote has a good-until date.`
+              : "Now measured: the customer can get a breakdown, and the quote has a good-until date.",
+          );
         } else {
           setBasisNote("Now a preliminary: it goes out as one price (or a range), with no good-until date. Delivery lines already on the options stay; remove any you don't want.");
         }
@@ -1049,6 +1057,42 @@ export default function Editor({
     );
   };
 
+  /**
+   * Goes out as: Preliminary | Measured, on a Draft (2026-11-07). One switch drawn twice (Albert, 2026-11-29, "yes build
+   * it"; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): under the name, where it is picked before pricing, and
+   * as the Send card's first row, where a forgotten pick is caught. Both call `switchBasis()`, so they never disagree.
+   */
+  const basisSwitch = (at: "ed" | "sq") => {
+    if (!isDraft || version.change) return null;
+    const what =
+      at === "sq" ? (
+        <span className="sub ed-basis-what">
+          {measured ? "Exact prices, as a lump sum or the breakdown, with a good-until date." : "One price or a range, always a lump sum, with no good-until date."}
+        </span>
+      ) : null;
+    if (version.prelimLocked && measured)
+      return (
+        <div className={`ed-basis${at === "sq" ? " sq-basis" : ""}`}>
+          <span className="k">Goes out as</span>
+          <span className="ed-basis-on" title="Two measured quotes have already gone out on this quote, so it stays measured">Measured</span>
+          {what}
+        </div>
+      );
+    return (
+      <div className={`ed-basis${at === "sq" ? " sq-basis" : ""}`}>
+        <span className="k" id={`${at}-basis-k`}>Goes out as</span>
+        <span className="ed-basis-seg" role="group" aria-labelledby={`${at}-basis-k`}>
+          {basesFor(version).map((b) => (
+            <button key={b} type="button" className={(b === "Preliminary") !== measured ? "on" : ""} aria-pressed={(b === "Preliminary") !== measured} disabled={switchingBasis} onClick={() => switchBasis(b)}>
+              {b}
+            </button>
+          ))}
+        </span>
+        {switchingBasis ? <span className="sub">Switching…</span> : what}
+      </div>
+    );
+  };
+
   return (
     <div className={`page is-editor${version.change ? " is-change" : ""}${readOnly ? " is-readonly" : ""}`}>
       {sheetUp && (
@@ -1090,25 +1134,7 @@ export default function Editor({
           <h1>{quote.quoteRecordId ? quote.customerName || "No customer" : "New quote"}</h1>
           {slots.description}
           {/* Pick it before it goes out (Albert, 2026-11-07): a Draft switches in place; a sent version picks the next draft's beside Save. */}
-          {isDraft && !version.change && version.prelimLocked && measured && (
-            <div className="ed-basis">
-              <span className="k">Goes out as</span>
-              <span className="ed-basis-on" title="Two measured quotes have already gone out on this quote, so it stays measured">Measured</span>
-            </div>
-          )}
-          {isDraft && !version.change && !(version.prelimLocked && measured) && (
-            <div className="ed-basis">
-              <span className="k" id="ed-basis-k">Goes out as</span>
-              <span className="ed-basis-seg" role="group" aria-labelledby="ed-basis-k">
-                {basesFor(version).map((b) => (
-                  <button key={b} type="button" className={(b === "Preliminary") !== measured ? "on" : ""} aria-pressed={(b === "Preliminary") !== measured} disabled={switchingBasis} onClick={() => switchBasis(b)}>
-                    {b}
-                  </button>
-                ))}
-              </span>
-              {switchingBasis && <span className="sub">Switching…</span>}
-            </div>
-          )}
+          {basisSwitch("ed")}
           {!isDraft && (
             <p className="ed-hint">
               {version.agreed || version.change
@@ -2027,7 +2053,7 @@ export default function Editor({
           {/* The Send card (2026-11-06), as on the quote page; off while this screen holds unsaved changes. */}
           {hasSendCard && (
             <div className="ed-send" data-ph="send">
-              <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null }}>{sendCard}</EditorSend.Provider>
+              <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null, basis: basisSwitch("sq") }}>{sendCard}</EditorSend.Provider>
             </div>
           )}
           {slots.acceptance}

@@ -146,6 +146,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Financials as a sequence (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-financials-sequence`): Calculated total, Discount offered (the options' own discount lines), Gross profit, Cost in red; the pinned header slims on scroll.
 - Rooms and Photos pull out from the side (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-rooms-photos-side-tabs`): edge tabs under Conversation, one panel at a time; a phone keeps the Job card.
 - "Just letting you know" notes are popups (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-notices-as-popups`): `Toast`, never a banner that pushes the page; errors and line warnings stay put.
+- Goes out as in the Send card (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): the header's Preliminary | Measured switch is also the Send card's first row.
 
 ## Hard rules
 
