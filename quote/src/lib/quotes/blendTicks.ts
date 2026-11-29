@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { flipTick } from "./blend";
 
 /**
  * Which options are ticked into blended Financials (Albert, 2026-11-29: "Just a view, this device"; vault
@@ -40,7 +41,8 @@ function write(k: string, ids: readonly string[]) {
 }
 
 /** This version's ticked option ids, and a setter for one option. */
-export function useBlendTicks(k: string): [readonly string[], (id: string, on: boolean) => void] {
+/** `rivals` (2026-11-29): the options in the same space, whose ticks a new tick takes off. */
+export function useBlendTicks(k: string): [readonly string[], (id: string, on: boolean, rivals?: readonly string[]) => void] {
   const subscribe = useCallback(
     (f: () => void) => {
       const set = listeners.get(k) ?? new Set();
@@ -51,9 +53,6 @@ export function useBlendTicks(k: string): [readonly string[], (id: string, on: b
     [k],
   );
   const ticked = useSyncExternalStore(subscribe, () => read(k), () => EMPTY);
-  const tick = useCallback((id: string, on: boolean) => {
-    const now = read(k);
-    write(k, on ? (now.includes(id) ? now : [...now, id]) : now.filter((x) => x !== id));
-  }, [k]);
+  const tick = useCallback((id: string, on: boolean, rivals: readonly string[] = []) => write(k, flipTick(read(k), id, on, rivals)), [k]);
   return [ticked, tick];
 }

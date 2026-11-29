@@ -142,6 +142,13 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The editor on a phone like the quote view (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-editor-phone-tabs`): tabs, sticky money strip, Save at the top, a tidier line sheet.
 - One screen for a quote (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen`): `/q/<id>` opens the editor for editable versions; `/edit` forwards; Financials sticky on a computer.
 - Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): tick options to add them up; accepted always in, Not offered never; device only.
+- One screen, step 2 (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-one-screen-step-2`): locked versions open in the editor read-only, lines as rows; the old quote page is gone.
+- Financials as a sequence (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-financials-sequence`): Calculated total, Discount offered (the options' own discount lines), Gross profit, Cost in red; the pinned header slims on scroll.
+- Rooms and Photos pull out from the side (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-rooms-photos-side-tabs`): edge tabs under Conversation, one panel at a time; a phone keeps the Job card.
+- "Just letting you know" notes are popups (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-notices-as-popups`): `Toast`, never a banner that pushes the page; errors and line warnings stay put.
+- Goes out as in the Send card (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): the header's Preliminary | Measured switch is also the Send card's first row.
+- One tick per space (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blend-one-per-space`): Financials ticks switch between options of the same Part; tabs grouped by space.
+- Won and Complete sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`): `nextStep()` groups each job (Act now, Coming up, Nothing to do), one line each; the cards follow the view and filter.
 
 ## Hard rules
 

@@ -10,7 +10,7 @@ import type { CamSource } from "@/lib/sitesheet/source";
 import { SHEET_PROMPT } from "@/lib/sitesheet/prompt";
 import { cleanSheet, parseStored, serializeStored, sheetRaw } from "@/lib/sitesheet/sheet";
 import { attachName } from "@/lib/sitesheet/source";
-import { loadCompanyCam, sheetImages } from "@/lib/quotes/companycam";
+import { loadCompanyCam, sheetImages, type CompanyCamResult } from "@/lib/quotes/companycam";
 import type { CamSheetPhotosResult, SiteSheetResult } from "./types";
 
 /**
@@ -90,6 +90,19 @@ export async function sheetCamPhotos(quoteRecordId: string): Promise<CamSheetPho
   if (!r.ok) return { ok: false, message: r.message };
   const photos = [...r.photos].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
   return { ok: true, more: r.more, photos: photos.map((p) => ({ id: p.id, thumb: p.thumb, web: p.plain.original ?? p.plain.web ?? p.web, pageUrl: p.pageUrl, at: p.at, by: p.by, description: p.description, tags: p.tags, sheet: looksLikeSheet(p) })) };
+}
+
+/**
+ * The job's CompanyCam photos for the Photos drawer (Albert, 2026-11-29: "Can we put the Rooms, Photos be a side pullable
+ * tab like conversation is"): read when the drawer first opens, so CompanyCam never slows a quote opening. As for the
+ * site sheet, the quote's CompanyCam link is read from Airtable, never taken from the browser.
+ */
+export async function jobCamPhotos(quoteRecordId: string): Promise<CompanyCamResult> {
+  await requireQuoter();
+  if (!REC_ID.test(quoteRecordId)) return { ok: false, reason: "error", message: "This quote isn't in Airtable any more." };
+  const now = await current(quoteRecordId);
+  if ("error" in now) return { ok: false, reason: "error", message: now.error };
+  return loadCompanyCam(now.camUrl);
 }
 
 /**

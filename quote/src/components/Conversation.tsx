@@ -47,6 +47,9 @@ const DRAWER = openStore("quote_conv_drawer");
    screen's edge is hidden (globals.css), so nothing floats over the quote. A page with no slot keeps the tab. */
 const noSubscribe = () => () => {};
 const findSlot = () => document.getElementById("conv-slot");
+/* The edge's tab column (2026-11-29): where the page has Rooms and Photos tabs (JobDrawers), the Conversation tab joins
+   them there, first, so they stack instead of overlapping. A page without the column keeps the tab on its own. */
+const findEdge = () => document.getElementById("edge-tabs");
 const noSlot = () => null;
 
 /* ---------- loading ---------- */
@@ -136,6 +139,7 @@ export function ConversationDrawer({ contactId, title, openSignal }: { contactId
   const summary = summarize(result?.ok ? result.messages : []);
   const ghlUrl = (result?.ok && result.ghlUrl) || ghlContactUrl(contactId);
   const slot = useSyncExternalStore(noSubscribe, findSlot, noSlot);
+  const edge = useSyncExternalStore(noSubscribe, findEdge, noSlot);
 
   // A new openSignal opens the panel, set while rendering (React's "adjusting state when a prop changes").
   const [seenSignal, setSeenSignal] = useState(openSignal);
@@ -182,13 +186,17 @@ export function ConversationDrawer({ contactId, title, openSignal }: { contactId
     };
   }, [open]);
 
+  const tab = (
+    <button type="button" className={`conv-tab${open ? " on" : ""}${slot ? " has-slot" : ""}`} onClick={toggle} aria-expanded={open} aria-controls="conv-panel">
+      <span>Conversation</span>
+      {summary.total > 0 && <span className="conv-tab-n">{summary.total}</span>}
+      {summary.photos > 0 && <span className="conv-tab-n photo">{summary.photos} photo{summary.photos === 1 ? "" : "s"}</span>}
+    </button>
+  );
+
   return (
     <>
-      <button type="button" className={`conv-tab${open ? " on" : ""}${slot ? " has-slot" : ""}`} onClick={toggle} aria-expanded={open} aria-controls="conv-panel">
-        <span>Conversation</span>
-        {summary.total > 0 && <span className="conv-tab-n">{summary.total}</span>}
-        {summary.photos > 0 && <span className="conv-tab-n photo">{summary.photos} photo{summary.photos === 1 ? "" : "s"}</span>}
-      </button>
+      {edge ? createPortal(tab, edge) : tab}
       {slot &&
         createPortal(
           <button type="button" className={`conv-slot-btn${open ? " on" : ""}`} onClick={toggle} aria-expanded={open} aria-controls="conv-panel">

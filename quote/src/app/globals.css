@@ -242,6 +242,12 @@ table.items tr.off td { color: var(--fg-faint); }
 .fin .v { font-size: 17px; font-weight: 600; color: var(--accent); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .fin.good .txt { border-left-color: var(--good); } .fin.good .v { color: var(--good); }
 .fin.warn .txt { border-left-color: var(--warn); } .fin.warn .v { color: var(--warn); }
+.fin.bad .txt { border-left-color: var(--bad); } .fin.bad .v { color: var(--bad); }
+/* Cost as one small line under Gross profit (Albert, 2026-11-29: "Should we put cost a smaller font so its out of the way?"). */
+.fin-cost { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; padding: 8px 16px 10px 29px; font-size: 12px; color: var(--bad); font-variant-numeric: tabular-nums; }
+.fin-cost .k { font-weight: 600; }
+.fin-cost .v { font-weight: 600; }
+.fin-cost .s { color: var(--fg-faint); }
 .ring { flex: 0 0 auto; }
 .ring text { font: 600 11px var(--sans); fill: var(--fg); }
 .pay { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -929,6 +935,31 @@ a.chip.accent:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) { .conv-tab { transition: none; } }
 @media print { .conv-tab, .conv-panel { display: none; } }
+/* Rooms and Photos as pull-out tabs (Albert, 2026-11-29: "Can we put the Rooms, Photos be a side pullable tab like
+   conversation is"; JobDrawers): the tabs stack in one column on the right edge, Conversation's first, and the column
+   follows whichever panel is open. Rooms and Photos panels are wider than Conversation's: a table of rooms, a photo grid. */
+.edge-tabs { position: fixed; right: 0; top: 160px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; transition: right .15s; }
+.edge-tabs > * { pointer-events: auto; }
+.edge-tabs .conv-tab { position: static; order: 1; }
+.edge-tabs .conv-tab:not(.side-tab) { order: 0; }
+html[data-conv-open="1"] .edge-tabs { right: min(440px, 100vw); }
+html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
+.side-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100vw); z-index: 40; overflow: auto; overscroll-behavior: contain; background: var(--card); border-left: 1px solid var(--line); box-shadow: -8px 0 28px rgba(20, 30, 45, .10); }
+.side-panel[hidden] { display: none; }
+.side-panel > .card { border: 0; border-radius: 0; box-shadow: none; }
+.side-panel > .card > .card-h { position: sticky; top: 0; z-index: 2; border-radius: 0; padding-right: 48px; }
+.side-close { all: unset; position: fixed; top: 6px; right: 12px; z-index: 41; cursor: pointer; font-size: 20px; line-height: 1; color: var(--fg-faint); padding: 4px 6px; border-radius: 4px; }
+.side-close:hover { color: var(--fg); }
+.side-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 1400px) {
+  html[data-side-open] .page { padding-right: calc(600px + clamp(16px, 2.5vw, 32px)); }
+  html[data-side-open] .buildline { padding-right: calc(600px + clamp(16px, 2.5vw, 32px)); }
+  html[data-side-open] .topbar-in { padding-right: calc(600px + clamp(16px, 2.5vw, 32px)); }
+}
+/* A phone keeps the Job card's links to the Rooms and Photos pages. */
+@media (max-width: 760px) { .side-tab, .side-panel { display: none; } }
+@media (prefers-reduced-motion: reduce) { .edge-tabs { transition: none; } }
+@media print { .edge-tabs, .side-panel { display: none; } }
 .conv-more { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--accent); }
 /* voicemails and photo stepping in the conversation (2026-10-21) */
 .conv-audio { display: block; width: 100%; max-width: 320px; height: 36px; margin-top: 6px; }
@@ -2487,7 +2518,10 @@ body { line-height: 20px; }
 .page { padding-top: 24px; }
 .pagehead h1, .ed-head h1 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; }
 .pagehead p { font-size: 14px; margin-top: 4px; }
-.ed-head > .actions { align-self: flex-start; margin-top: 8px; }
+.ed-head > .ed-head-r { align-self: flex-start; margin-top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+/* A faint divider between the customer's figures and the buttons (Albert, 2026-11-29), like the one left of the figures. */
+@media (min-width: 761px) { .ed-head:has(> .ed-chead) > .ed-head-r { border-left: 1px solid var(--line); padding-left: 16px; } }
+@media (max-width: 760px) { .ed-head > .ed-head-r { display: contents; } }
 .crumb { font-size: 13px; }
 .btn { font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 16px; gap: 8px; border-radius: 8px; border-color: var(--line-strong); transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
 .btn:hover { border-color: var(--line-strong); background: var(--card-2); color: var(--fg); }
@@ -3110,4 +3144,153 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .btick.fixed:not(.on) { opacity: .35; cursor: not-allowed; }
 .tab[aria-current="page"] .btick { border-color: rgba(255, 255, 255, .75); background: transparent; }
 .tab[aria-current="page"] .btick.on { background: #fff; color: var(--accent); }
-.fin-names { margin: 0; padding: 10px 16px 0; font-size: 12.5px; color: var(--fg-dim); line-height: 1.4; }
+/* The blend's options, each with its total and margin, and what they come to together (2026-11-29). */
+.fin-parts { list-style: none; margin: 0; padding: 10px 16px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fin-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+.fin-parts-n { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; color: var(--fg); }
+.fin-parts-v { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
+.fin-parts-v small { min-width: 30px; text-align: right; font-size: 12px; font-weight: 600; color: var(--good); }
+.fin-parts-sum { padding-top: 6px; border-top: 1px dashed var(--line-strong); }
+.fin-parts-sum .fin-parts-n { color: var(--fg-dim); }
+
+/* The customer information in the editor's header on a computer (Albert, 2026-11-29: "Can we move this up to here";
+   vault `05_decisions/2026-11-29-quote-customer-info-in-header`): the figures there are in short pairs, then the chips. */
+.ed-head:has(> .ed-chead) .titles { margin-right: 0; }
+.ed-chead { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; align-self: center; margin-right: auto; padding: 2px 0 2px 16px; border-left: 1px solid var(--line); font-size: 12.5px; }
+/* Faint dividers between the figures (Albert, 2026-11-29): each one carries a left rule, pulled 1px out so the dl's
+   overflow clips the rule at the start of every row; the dl's -9px margin keeps the first figure where it was. */
+.ed-chead-f { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0 0 0 -9px; overflow: hidden; }
+.ed-chead-f > div { display: flex; gap: 6px; min-width: 0; padding: 0 9px; margin-left: -1px; border-left: 1px solid var(--line); }
+.ed-chead-f dt { color: var(--fg-dim); }
+.ed-chead-f dd { margin: 0; font-weight: 500; color: var(--fg); }
+.ed-chead .chips { margin: 0; gap: 4px 6px; }
+.ed-chead .chips .lbl { min-width: 40px; }
+/* The pinned header slims down once the page scrolls (Albert, 2026-11-29: "The top bar is sticky on desktop but lets make
+   it skinnier when scrolling down"; `slimHead` in the editor): one row, the crumb beside the name, the customer's figures
+   on one line, the Links and Terms chips, the description and Goes out as hidden until back at the top. */
+@media (min-width: 641px) {
+  .page:not(.is-change) .ed-head { transition: padding .16s ease; }
+  .page:not(.is-change) .ed-head.slim { flex-wrap: nowrap; padding-top: 6px; padding-bottom: 6px; align-items: center; }
+  .ed-head.slim .ed-head-r > .status, .ed-head.slim .ed-head-r > .actions { flex: 0 0 auto; white-space: nowrap; }
+  .ed-head.slim .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .ed-head.slim .titles > :not(h1, .crumb) { display: none; }
+  .ed-head.slim .crumb { margin: 0; white-space: nowrap; }
+  .ed-head.slim h1 { font-size: 17px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ed-head.slim .ed-chead { gap: 0; padding-top: 0; padding-bottom: 0; }
+  .ed-head.slim .ed-chead .chips { display: none; }
+  /* One line that scrolls sideways instead of squeezing the figures into each other (Albert, 2026-11-29: "top bar is
+     squishing when condensing. Make it left and right scrollable"). */
+  .ed-head.slim .titles { flex: 0 0 auto; max-width: 40%; }
+  .ed-head.slim .ed-chead-f { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .ed-head.slim .ed-chead-f > div { flex: 0 0 auto; white-space: nowrap; }
+  .ed-head.slim > .ed-head-r { margin-top: 0; align-self: center; flex: 0 0 auto; flex-direction: row-reverse; align-items: center; gap: 12px; }
+  .ed-head.slim .btn { padding-top: 5px; padding-bottom: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .page:not(.is-change) .ed-head { transition: none; } }
+@media (max-width: 760px) { .ed-chead { display: none; } }
+
+/* ---------- One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault
+   `05_decisions/2026-11-29-quote-one-screen-step-2`): an accepted, Won or sent-change version in the editor, read-only.
+   The option, its terms and the combined schedule sit in a disabled fieldset; what can't be used is hidden, and boxes
+   read as plain text. Ticks into Combined, the tabs, Send, Make a change and the job pages still work. ---------- */
+fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.page.is-readonly .ed-tabs-add > :not(.ed-jobtabs):not(.ph-sheet-h), .page.is-readonly .ed-opts > .ph-add,
+.page.is-readonly fieldset.ed-lock :is(.iconbtn, .rowbtns, tr.sect-add, .addrow, .ph-foot-x, .btn.small, .linkbtn.ed-offer) { display: none !important; }
+.page.is-readonly fieldset.ed-lock :is(input, select, textarea):disabled { border-color: transparent; background: transparent; color: var(--fg); -webkit-text-fill-color: var(--fg); opacity: 1; box-shadow: none; resize: none; }
+.page.is-readonly fieldset.ed-lock select:disabled { appearance: none; -webkit-appearance: none; background-image: none; }
+.page.is-readonly fieldset.ed-lock input[type="checkbox"]:disabled { opacity: .7; }
+.page.is-readonly fieldset.ed-lock :is(button, label):disabled, .page.is-readonly fieldset.ed-lock :disabled { cursor: default; }
+/* A phone's lines are rows that don't open. */
+.page.is-readonly fieldset.ed-lock .ph-row .ph-row-c { visibility: hidden; }
+.page.is-readonly fieldset.ed-lock .ph-row:disabled { color: var(--fg); opacity: 1; }
+
+/* "Just letting you know" notes as popups (Albert, 2026-11-29; src/components/Toast.tsx): bottom centre on a computer,
+   over the page instead of pushing it; above the pinned bar on a phone. */
+.toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: grid; gap: 8px; width: min(460px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px 11px 14px; background: var(--card); color: var(--fg); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(20, 30, 45, .16); font-size: 13px; line-height: 1.45; animation: toast-in .18s ease-out; }
+.toast.warn { border-left-color: var(--warn); }
+.toast.bad { border-left-color: var(--bad); }
+.toast-t { flex: 1; min-width: 0; }
+.toast-x { all: unset; cursor: pointer; font-size: 18px; line-height: 1; color: var(--fg-faint); padding: 0 2px; }
+.toast-x:hover { color: var(--fg); }
+.toast-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 640px) { .toasts { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
+@media print { .toasts { display: none; } }
+/* Goes out as in the Send card (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): the
+   header's switch as the card's first row, plainer than the header's quiet line, with what the basis sends under it. */
+.sq-basis { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--fg-dim); }
+.sq-basis .k { color: var(--fg-dim); font-weight: 600; }
+.sq-basis .ed-basis-seg { display: inline-flex; gap: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.sq-basis .ed-basis-seg button { text-decoration: none; padding: 4px 12px; color: var(--fg-dim); }
+.sq-basis .ed-basis-seg button + button { border-left: 1px solid var(--line-strong); }
+.sq-basis .ed-basis-seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sq-basis .ed-basis-what { flex-basis: 100%; color: var(--fg-faint); }
+/* A space's alternatives grouped in the tab row (Albert, 2026-11-29: "make a slight visual grouping in the line for easier
+   visibility"): a faint box per Part, its name small on the edge, only when the row holds more than one space. The
+   tab's own Part label is then redundant and hidden. */
+.tab-space { display: grid; gap: 2px; padding: 4px 6px 6px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.tab-space-l { padding: 0 4px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fg-faint); }
+.tab-space-t { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab-space .tab .t-part { display: none; }
+.ed-tabs .tab-grp-t:has(> .tab-space) { gap: 8px; }
+/* The Won and Complete views sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`;
+   ProjectList.tsx): the view's own cards, then one line per job in Act now / Coming up / Nothing to do. */
+.pr-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.pr-cards .pr-read { align-content: start; gap: 6px; }
+.pr-cards .pr-read .btn { justify-self: start; }
+.pr-bar { display: block; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 2px 0; }
+.pr-bar i { display: block; height: 100%; border-radius: 99px; background: var(--good); }
+.pr { list-style: none; margin: 0; padding: 0; --pr-cols: 28px minmax(200px, 1.3fr) minmax(220px, 1.6fr) minmax(110px, .6fr) minmax(170px, 1fr) minmax(110px, .6fr) 236px; }
+.pr-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: var(--pr-cols); gap: 14px; padding: 8px 16px 8px 8px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-dim); white-space: nowrap; }
+.pr-head .r { text-align: right; }
+.pr-sec { border-bottom: 1px solid var(--line); background: var(--card-2); }
+.pr-sec button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 16px 12px 14px; cursor: pointer; }
+.pr-sec button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pr-sec .chev { align-self: center; color: var(--fg-dim); transition: transform .18s ease; }
+.pr-sec button[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.pr-sec h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.pr-sec .n { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 99px; background: var(--head); color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.pr-sec.act .n { background: var(--bad-soft); color: var(--bad); }
+.pr-sec.done .n { background: var(--good-soft); color: var(--good); }
+.pr-sec .rule { font-size: 12.5px; color: var(--fg-dim); }
+.pr-sec .sum { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--bad); font-variant-numeric: tabular-nums; }
+.pr-q { border-bottom: 1px solid var(--line); }
+.pr-row { display: grid; grid-template-columns: var(--pr-cols); align-items: center; gap: 14px; padding: 12px 16px 12px 8px; font-size: 13px; }
+.pr-row:hover { background: var(--card-2); }
+.pr-q.open .ql-tog .chev { transform: rotate(90deg); }
+.pr-row .mt { font-size: 12px; color: var(--fg-dim); }
+.pr-row .cust { color: var(--fg); font-weight: 600; }
+.pr-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pr-who-t { display: grid; gap: 1px; min-width: 0; }
+.pr-who-t .ql-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-next { display: grid; gap: 2px; min-width: 0; }
+.pr-next .s { font-weight: 650; font-size: 13.5px; }
+.pr-next.fix .s { color: var(--warn); }
+.pr-next.done .s { color: var(--good); }
+.pr-date { display: grid; gap: 1px; }
+.pr-date .d { font-weight: 600; }
+.pr-date .d.soon { color: var(--accent); }
+.pr-paid { display: grid; gap: 3px; }
+.pr-paid b { color: var(--fg); font-weight: 600; }
+.pr-due { display: grid; gap: 1px; justify-items: end; text-align: right; }
+.pr-due .a { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--fg); }
+.pr-due .a.now { font-size: 15.5px; font-weight: 700; color: var(--bad); }
+.pr-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pr-acts .pr-fix { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn); }
+.pr-more { margin: 0 16px 14px 44px; display: grid; gap: 10px; }
+.pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 12.5px; color: var(--fg-dim); }
+.pr-meta .ql-seen { display: flex; gap: 6px; }
+@media (max-width: 1100px) {
+  .pr-head { display: none; }
+  .pr-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tog who who" ". next next" ". date due" ". paid paid" ". acts acts"; row-gap: 8px; }
+  .pr-row > .ql-tog { grid-area: tog; }
+  .pr-who { grid-area: who; }
+  .pr-next { grid-area: next; }
+  .pr-date { grid-area: date; }
+  .pr-due { grid-area: due; }
+  .pr-paid { grid-area: paid; }
+  .pr-acts { grid-area: acts; justify-content: flex-start; }
+  .pr-more { margin-left: 16px; }
+}

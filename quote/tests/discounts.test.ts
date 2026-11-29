@@ -29,7 +29,8 @@ import {
   updateLine,
   type EditorQuote,
 } from "../src/lib/editor/model";
-import { CONTRACTOR_LINE, grossOf, isContractorLine, priceForMargin, priceSummary } from "../src/lib/pricing/discounts";
+import { CONTRACTOR_LINE, discountOffered, grossOf, isContractorLine, priceForMargin, priceSummary } from "../src/lib/pricing/discounts";
+import { blendTotals } from "../src/lib/quotes/blend";
 import { SERVICE_LEVELS } from "../src/lib/pricing/service";
 import { cleanEditorQuote } from "../src/lib/quotes/savePlan";
 import type { RateRow } from "../src/lib/quotes/types";
@@ -88,6 +89,33 @@ describe("discount items (Albert, 2026-11-04)", () => {
     r = addDiscount(r, id, "Referral", 50);
     expect(subtotal(r)).toBe(810);
     expect(summary(r).itemsTotal).toBe(150);
+  });
+});
+
+describe("Financials' Discount offered (Albert, 2026-11-29)", () => {
+  const offered = (q: EditorQuote, i = 0) => discountOffered(q.options[i].lines, optionTotals(q.options[i].lines, q.discountRate, q.showHst));
+
+  it("counts the option's own discount lines, not only a version-wide rate", () => {
+    const { q, id } = withWork();
+    expect(offered(q)).toEqual({ amount: 0, before: 1000, pct: 0 });
+    expect(offered(addDiscount(q, id, "Senior", 100))).toEqual({ amount: 100, before: 1000, pct: 10 });
+  });
+
+  it("counts the accepted price discount, and an old version rate on top", () => {
+    const { q, id } = withWork();
+    const r = setAcceptedPrice(addDiscount(q, id, "Senior", 100), id, 850);
+    expect(offered(r)).toMatchObject({ amount: 150, before: 1000, pct: 15 });
+    expect(offered({ ...addDiscount(q, id, "Senior", 100), discountRate: 0.1 })).toMatchObject({ amount: 190, before: 1000 });
+  });
+
+  it("adds up across the options ticked into blended Financials", () => {
+    const { q, id } = withWork();
+    const two = addOption(addDiscount(q, id, "Senior", 100));
+    const id2 = two.options[1].id;
+    const r = addLine(two, id2, { ...manualLine("Install", "Work"), qty: 100, unitPrice: 10, costOverride: 6 });
+    const lines = r.options.flatMap((o) => o.lines);
+    const t = blendTotals(r.options.map((o) => optionTotals(o.lines, r.discountRate, r.showHst)));
+    expect(discountOffered(lines, t)).toEqual({ amount: 100, before: 2000, pct: 5 });
   });
 });
 

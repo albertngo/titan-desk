@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
@@ -79,6 +79,7 @@ import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
 import { MoneyStrip } from "../MoneyStrip";
 import { BlendFinancials, BlendSheet, BlendTick, type BlendFigures } from "../Blend";
+import { Toast, Toasts } from "../Toast";
 import { Ph } from "../Ph";
 import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
@@ -224,6 +225,8 @@ export default function Editor({
   jobTabs = [],
   putOn = null,
   slots = {},
+  readOnly = false,
+  acceptedIds = [],
 }: {
   initial: EditorQuote;
   card: RateCard;
@@ -263,11 +266,19 @@ export default function Editor({
   /** Put on contract (2026-10-30): the contract version and the Parts it covers; an option of one of them can replace it. */
   putOn?: { versionId: string; parts: string[] } | null;
   /** The quote page's cards, drawn on the server (2026-11-29, one screen). Each is null where the page would not show it. */
-  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
+  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; headCustomer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
+  /**
+   * One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault `05_decisions/2026-11-29-quote-one-screen-step-2`):
+   * an accepted, Won or sent-change version opens here read-only. Nothing in the option, its terms or the combined
+   * schedule takes input (a disabled fieldset), lines are rows that don't open, and no change is ever applied.
+   */
+  readOnly?: boolean;
+  /** The options an acceptance stands on: marked "Accepted" on their tabs and always in Combined. */
+  acceptedIds?: string[];
 }) {
   const router = useRouter();
   const key = draftKey(initial);
-  const [boot] = useState(() => loadDraft(key));
+  const [boot] = useState(() => (readOnly ? null : loadDraft(key)));
   // A restored draft keeps the base it was started from, so a save can tell if Airtable moved on since.
   // Each autosave moves it on to what Airtable holds after it (2026-11-05).
   const [base, setBase] = useState<string>(() => (boot ? (boot.base ?? "unknown") : version.base));
@@ -276,9 +287,23 @@ export default function Editor({
   const [basis, setBasis] = useState<string>("Measured");
   const [saving, startSave] = useTransition();
   const [saveError, setSaveError] = useState<{ message: string; conflict: boolean } | null>(null);
+  // The pinned header slims down once the page is scrolled (Albert, 2026-11-29: "The top bar is sticky on desktop but lets
+  // make it skinnier when scrolling down"). Two thresholds, so the header shrinking (which moves the page) can't flip it back.
+  const [slimHead, setSlimHead] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setSlimHead((was) => (was ? y > 16 : y > 140));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const leaving = useRef(false);
   const [quote, setQuote] = useState<EditorQuote>(boot ? withCustomerFrom(boot.quote, initial) : initial);
   const [restoredAt, setRestoredAt] = useState<string | null>(boot?.savedAt ?? null);
+  // The restored note is a popup (2026-11-29); closing it keeps the restored work, Discard still takes it off.
+  const [restoredToast, setRestoredToast] = useState(Boolean(boot?.savedAt));
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
   const [activeId, setActiveId] = useState<string | null>(() => (openOption && quote.options.some((o) => o.id === openOption) ? openOption : (firstOpenOption(quote.options)?.id ?? null)));
   const [picking, setPicking] = useState<AddChoice | null>(null);
@@ -465,6 +490,7 @@ export default function Editor({
 
   // The Contractor level's 10% follows the list price after every change (2026-11-04).
   const apply = (next: EditorQuote): boolean => {
+    if (readOnly) return false;
     // The accepted price is held, firmly (Albert, 2026-11-04): a change that would move it is taken up by
     // the option's accepted discount. Since 2026-11-21 what is held is what the customer pays, and a change
     // that moves the HST or needs the price before HST above the list waits on a confirmation instead of a refusal.
@@ -501,9 +527,10 @@ export default function Editor({
   // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
   // option's figures, so the ticked ones add up as they are edited. Staff only; kept on this device per version.
   const blendKey = customer ? null : version.id;
+  const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
-    [quote],
+    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
+    [quote, acceptedSet],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
   const crews = useMemo(() => (option && !customer ? compareCrews(quote, option.id, pricing) : []), [quote, option, pricing, customer]);
@@ -558,7 +585,15 @@ export default function Editor({
         if (r.basis === "Measured") {
           const next = withFees(quote, catalogue, true, quote.options.filter((o) => optionScope(o) === "Flooring").map((o) => o.id));
           const added = next !== quote && apply(next);
-          setBasisNote(added ? "Now measured: each flooring option got its Delivery line. The customer can get a breakdown, and the quote has a good-until date." : "Now measured: the customer can get a breakdown, and the quote has a good-until date.");
+          // Say what the Delivery lines did to the price (2026-11-29), so a switch from the Send card never moves it silently.
+          const sum = (q: typeof quote) => q.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, q.discountRate, o.showHst ?? q.showHst).total, 0);
+          const got = added ? next.options.filter((o) => o.lines.length !== (quote.options.find((x) => x.id === o.id)?.lines.length ?? 0)).length : 0;
+          const more = added ? sum(next) - sum(quote) : 0;
+          setBasisNote(
+            added
+              ? `Now measured: Delivery added to ${got} flooring option${got === 1 ? "" : "s"}${more > 0 ? ` (+${money(more)} with HST)` : ""}. The customer can get a breakdown, and the quote has a good-until date.`
+              : "Now measured: the customer can get a breakdown, and the quote has a good-until date.",
+          );
         } else {
           setBasisNote("Now a preliminary: it goes out as one price (or a range), with no good-until date. Delivery lines already on the options stay; remove any you don't want.");
         }
@@ -1022,8 +1057,56 @@ export default function Editor({
     );
   };
 
+  /** The tabs of one scope row by space (Part, else scope), in the order each space first appears (2026-11-29). */
+  const spaceGroups = <O extends (typeof quote.options)[number]>(list: O[]) => {
+    const out: { space: string; options: O[] }[] = [];
+    for (const o of list) {
+      const space = partKey(o);
+      const hit = out.find((x) => x.space === space);
+      if (hit) hit.options.push(o);
+      else out.push({ space, options: [o] });
+    }
+    return out;
+  };
+
+  /**
+   * Goes out as: Preliminary | Measured, on a Draft (2026-11-07). One switch drawn twice (Albert, 2026-11-29, "yes build
+   * it"; vault `05_decisions/2026-11-29-quote-basis-in-send-card`): under the name, where it is picked before pricing, and
+   * as the Send card's first row, where a forgotten pick is caught. Both call `switchBasis()`, so they never disagree.
+   */
+  const basisSwitch = (at: "ed" | "sq") => {
+    if (!isDraft || version.change) return null;
+    const what =
+      at === "sq" ? (
+        <span className="sub ed-basis-what">
+          {measured ? "Exact prices, as a lump sum or the breakdown, with a good-until date." : "One price or a range, always a lump sum, with no good-until date."}
+        </span>
+      ) : null;
+    if (version.prelimLocked && measured)
+      return (
+        <div className={`ed-basis${at === "sq" ? " sq-basis" : ""}`}>
+          <span className="k">Goes out as</span>
+          <span className="ed-basis-on" title="Two measured quotes have already gone out on this quote, so it stays measured">Measured</span>
+          {what}
+        </div>
+      );
+    return (
+      <div className={`ed-basis${at === "sq" ? " sq-basis" : ""}`}>
+        <span className="k" id={`${at}-basis-k`}>Goes out as</span>
+        <span className="ed-basis-seg" role="group" aria-labelledby={`${at}-basis-k`}>
+          {basesFor(version).map((b) => (
+            <button key={b} type="button" className={(b === "Preliminary") !== measured ? "on" : ""} aria-pressed={(b === "Preliminary") !== measured} disabled={switchingBasis} onClick={() => switchBasis(b)}>
+              {b}
+            </button>
+          ))}
+        </span>
+        {switchingBasis ? <span className="sub">Switching…</span> : what}
+      </div>
+    );
+  };
+
   return (
-    <div className={`page is-editor${version.change ? " is-change" : ""}`}>
+    <div className={`page is-editor${version.change ? " is-change" : ""}${readOnly ? " is-readonly" : ""}`}>
       {sheetUp && (
         <div
           className="ph-shade"
@@ -1055,7 +1138,7 @@ export default function Editor({
         </div>
       )}
       {/* Option C (Albert, 2026-11-01): a compact header with the status and Save always at the top. */}
-      <div className="pagehead ed-head">
+      <div className={`pagehead ed-head${slimHead ? " slim" : ""}`}>
         <div className="titles">
           <Link href={backHref} className="crumb">
             ← {[version.label ?? (version.version !== null ? `v${version.version}` : null), basisNow].filter(Boolean).join(" · ") || "Back"}
@@ -1063,26 +1146,7 @@ export default function Editor({
           <h1>{quote.quoteRecordId ? quote.customerName || "No customer" : "New quote"}</h1>
           {slots.description}
           {/* Pick it before it goes out (Albert, 2026-11-07): a Draft switches in place; a sent version picks the next draft's beside Save. */}
-          {isDraft && !version.change && version.prelimLocked && measured && (
-            <div className="ed-basis">
-              <span className="k">Goes out as</span>
-              <span className="ed-basis-on" title="Two measured quotes have already gone out on this quote, so it stays measured">Measured</span>
-            </div>
-          )}
-          {isDraft && !version.change && !(version.prelimLocked && measured) && (
-            <div className="ed-basis">
-              <span className="k" id="ed-basis-k">Goes out as</span>
-              <span className="ed-basis-seg" role="group" aria-labelledby="ed-basis-k">
-                {basesFor(version).map((b) => (
-                  <button key={b} type="button" className={(b === "Preliminary") !== measured ? "on" : ""} aria-pressed={(b === "Preliminary") !== measured} disabled={switchingBasis} onClick={() => switchBasis(b)}>
-                    {b}
-                  </button>
-                ))}
-              </span>
-              {switchingBasis && <span className="sub">Switching…</span>}
-              {basisNote && !switchingBasis && <span className="sub" role="status">{basisNote}</span>}
-            </div>
-          )}
+          {basisSwitch("ed")}
           {!isDraft && (
             <p className="ed-hint">
               {version.agreed || version.change
@@ -1097,13 +1161,15 @@ export default function Editor({
             </p>
           )}
         </div>
-        <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
-          {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
-        </span>
+        {/* The customer information in the header on a computer (Albert, 2026-11-29: "Can we move this up to here"). */}
+        {slots.headCustomer}
+        {/* The status sits right under the buttons (Albert, 2026-11-29: "put right under the duplicate, discard and save
+            button directly"); on a narrow screen this box is display: contents and the grid places both as before. */}
+        <div className="ed-head-r">
         <div className={isDraft ? "actions is-draft" : "actions"}>
           {slots.actions}
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
-          <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>
+          {!readOnly && <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>}
           {/* One working quote (2026-10-30): no Save as new version. A sent version saves as the next draft;
               a change, or the agreed quote, is never copied into an ordinary version (2026-10-27): Make a change is the way. */}
           {!isDraft && !version.change && !version.agreed && (
@@ -1118,7 +1184,7 @@ export default function Editor({
               </button>
             </span>
           )}
-          {!isDraft && (version.change || version.agreed) && (
+          {!readOnly && !isDraft && (version.change || version.agreed) && (
             <Link href={backHref} className="btn primary">
               Back to the quote
             </Link>
@@ -1128,6 +1194,10 @@ export default function Editor({
               {saving ? "Saving…" : version.change ? `Save change ${version.change.no}` : "Save"}
             </button>
           )}
+        </div>
+        <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
+          {readOnly ? (version.status ?? "Locked") : statusWords({ changed, autoOn, auto, keptAt: savedAt })}
+        </span>
         </div>
       </div>
       {/* On a phone a draft's Save is the pill at the top, where the quote view has Edit, and Discard a small link beside
@@ -1170,12 +1240,6 @@ export default function Editor({
         </p>
       )}
 
-      {restoredAt && (
-        <p className="card banner warn restored">
-          Restored your unsaved changes from {new Date(restoredAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}.{" "}
-          <button className="linkbtn" onClick={discard}>Discard them</button>
-        </p>
-      )}
 
       <div className={inJob ? "layout ed-layout full" : "layout ed-layout"}>
         <div className="stack">
@@ -1216,9 +1280,11 @@ export default function Editor({
               <div className="tab-grp" key={g.scope}>
                 {all.length > 1 && <span className="tab-scope">{g.scope}</span>}
                 <div className="tab-grp-t">
-                {g.options.map((o) => (
+                {spaceGroups(g.options).map((sp) => {
+                  const tabs = sp.options.map((o) => (
                   <button key={o.id} className={o.notOffered ? "tab off" : "tab"} aria-current={!inJob && option && choicesOf(quote, o).some((x) => x.id === option.id) ? "page" : undefined} onClick={() => pickOption(o.id)} title={o.notOffered ? "Not offered: never sent to the customer" : undefined}>
-                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true }} label={o.name || "this option"} />}
+                    {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted: choicesOf(quote, o).some((x) => acceptedSet.has(x.id)), space: partKey(o) }} label={o.name || "this option"} among={blendFigures} />}
+                    {choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) && <span className="t-acc">✓ Accepted</span>}
                     {o.notOffered && <span className="t-off">Not offered</span>}
                     {o.part && <span className="t-part">{o.part}</span>}
                     <span className="t-name">
@@ -1230,7 +1296,18 @@ export default function Editor({
                       {money(Math.min(...choicesOf(quote, o).map((x) => optionTotals(x.lines, quote.discountRate, x.showHst ?? quote.showHst).total)))}
                     </span>
                   </button>
-                ))}
+                  ));
+                  // A space's alternatives sit together (Albert, 2026-11-29: "make a slight visual grouping in the line for
+                  // easier visibility"), boxed only when the row holds more than one space.
+                  return spaceGroups(g.options).length > 1 ? (
+                    <div className="tab-space" key={sp.space} role="group" aria-label={sp.space}>
+                      <span className="tab-space-l">{sp.space}</span>
+                      <div className="tab-space-t">{tabs}</div>
+                    </div>
+                  ) : (
+                    <Fragment key={sp.space}>{tabs}</Fragment>
+                  );
+                })}
                 </div>
               </div>
             ))}
@@ -1320,8 +1397,6 @@ export default function Editor({
             </Ph>
           )}
 
-          {quickNote && <div className="banner warn" role="status" data-ph="options">{quickNote}</div>}
-          {pastMsg && <div className="banner" role="status" data-ph="options">{pastMsg}</div>}
           {past && !customer && (
             <section className="card ed-past" aria-label="Copy options from a past quote" data-ph="options">
               <div className="card-h">
@@ -1397,9 +1472,16 @@ export default function Editor({
           {inJob ? (
             <Ph tab="customer">{job?.panel}</Ph>
           ) : option && t ? (
+            <>
+            {/* Put on contract (2026-10-30): an option of a Part the contract covers can replace the one there. Outside the
+                read-only lock, so an accepted version still offers it. */}
+            {putOn && !acceptedSet.has(option.id) && putOn.parts.includes(partKey(option)) && (
+              <Ph tab="options">
+                <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />
+              </Ph>
+            )}
+            <fieldset className="ed-lock" disabled={readOnly}>
             <Ph tab="options">
-              {/* Put on contract (2026-10-30): an option of a Part the contract covers can replace the one there. */}
-              {putOn && putOn.parts.includes(partKey(option)) && <PutOnContract contractVersionId={putOn.versionId} optionId={option.id} part={partKey(option)} />}
               {option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered below to send it.</p>}
               {/* The material against the install (2026-11-06): outside 10-15% over, it stops a send until OK'd for these figures. */}
               {!customer &&
@@ -1578,16 +1660,6 @@ export default function Editor({
                       Delete option
                     </button>
                   </div>
-                  {levelNote && !customer && (
-                    <p className="lvl-note" role="status">
-                      {levelNote}
-                    </p>
-                  )}
-                  {crewNote && !customer && (
-                    <p className="lvl-note" role="status">
-                      {crewNote}
-                    </p>
-                  )}
                   {newFor && !customer && (
                     <NewContractorForm
                       forWhat={newFor.kind === "crew" ? `every line of ${option.name || "this option"}` : `"${newFor.label}"`}
@@ -1868,6 +1940,8 @@ export default function Editor({
 
               </div>
             </Ph>
+            </fieldset>
+            </>
           ) : (
             <section className="card ed-empty" data-ph="options">
               <p className="empty">No options. Use “+ Add option” to start one.</p>
@@ -1875,6 +1949,7 @@ export default function Editor({
           )}
 
           {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). Not on a job page. */}
+          <fieldset className="ed-lock" disabled={readOnly}>
           <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer" hidden={inJob}>
             <summary className="card-h">
               Customer and terms <span className="right">{termsLine}</span>
@@ -1946,6 +2021,7 @@ export default function Editor({
             />
             </Ph>
           )}
+          </fieldset>
 
 
 
@@ -1964,7 +2040,8 @@ export default function Editor({
             </Ph>
           )}
           {slots.customer ? (
-            <Ph tab="customer">{slots.customer}</Ph>
+            // With the header's compact copy on a computer, the full card is the phone's Customer tab only.
+            <Ph tab="customer" only={Boolean(slots.headCustomer)}>{slots.customer}</Ph>
           ) : (
           <section className="card ed-cust" data-ph="none">
             <div className="card-h">Customer and terms</div>
@@ -2000,7 +2077,7 @@ export default function Editor({
           {/* The Send card (2026-11-06), as on the quote page; off while this screen holds unsaved changes. */}
           {hasSendCard && (
             <div className="ed-send" data-ph="send">
-              <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null }}>{sendCard}</EditorSend.Provider>
+              <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null, basis: basisSwitch("sq") }}>{sendCard}</EditorSend.Provider>
             </div>
           )}
           {slots.acceptance}
@@ -2034,6 +2111,42 @@ export default function Editor({
         />
       )}
       {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
+      {/* "Just letting you know" notes as popups (Albert, 2026-11-29: "All 'just letting you know' should be a popup"). */}
+      <Toasts>
+        {restoredAt && restoredToast && (
+          <Toast key={`restored-${restoredAt}`} tone="warn" ms={15_000} onDone={() => setRestoredToast(false)}>
+            <>
+              Restored your unsaved changes from {new Date(restoredAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}.{" "}
+              <button className="linkbtn" onClick={discard}>Discard them</button>
+            </>
+          </Toast>
+        )}
+        {basisNote && !switchingBasis && (
+          <Toast key={`basis-${basisNote}`} tone={basisNote.startsWith("Now ") ? "info" : "bad"} onDone={() => setBasisNote(null)}>
+            {basisNote}
+          </Toast>
+        )}
+        {quickNote && (
+          <Toast key={`quick-${quickNote}`} tone="warn" onDone={() => setQuickNote(null)}>
+            {quickNote}
+          </Toast>
+        )}
+        {pastMsg && (
+          <Toast key={`past-${pastMsg}`} onDone={() => setPastMsg(null)}>
+            {pastMsg}
+          </Toast>
+        )}
+        {levelNote && !customer && (
+          <Toast key={`level-${levelNote}`} tone="warn" onDone={() => setLevelNote(null)}>
+            {levelNote}
+          </Toast>
+        )}
+        {crewNote && !customer && (
+          <Toast key={`crew-${crewNote}`} tone="warn" onDone={() => setCrewNote(null)}>
+            {crewNote}
+          </Toast>
+        )}
+      </Toasts>
       <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start={inJob ? "customer" : "options"} />
       {holdAsk && (
         <HoldConfirm
