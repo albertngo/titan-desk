@@ -112,7 +112,7 @@ export default async function QuotePage({
   const jobView = showRooms || showSheet || showPayouts || showPhotos;
   // The phone's option picker (Albert, 2026-11-29: "For sharif, I only see one option"): the same options as the tabs,
   // an option offered in several floorings once (its floorings stay under the switch), its total "from" the cheapest.
-  const tabOptions = tabGroups.groups.flatMap((g) => g.options);
+  const tabOptions = tabGroups.groups.flatMap((g) => g.options.map((o) => ({ ...o, pickScope: g.scope })));
   const picker = tabOptions.map((o) => {
     const grp = choicesOf(quote, o);
     const cheapest = grp.reduce((a, x) => (optTotal(x) < optTotal(a) ? x : a), grp[0]);
@@ -123,6 +123,7 @@ export default async function QuotePage({
       total: `${grp.length > 1 ? "from " : ""}${money(optTotal(cheapest))}`,
       margin: customer || margin === null ? null : pct(margin, 1),
       part: o.part ?? null,
+      scope: o.pickScope,
       accepted: grp.some((x) => acceptedIds.has(x.id)),
       notOffered: o.notOffered === true,
       href: `/q/${quote.id}?opt=${o.id}`,

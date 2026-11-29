@@ -4,7 +4,8 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
 import { PastQuotes } from "@/components/PastQuotes";
@@ -75,6 +76,10 @@ import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
 import { OptionPicker } from "../OptionPicker";
+import { MoneyStrip } from "../MoneyStrip";
+import { Ph } from "../Ph";
+import { QuoteTabs } from "../QuoteTabs";
+import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, choicesOf, isFollower, removeChoice, roundChoices, showFirst, staffName, startChoices, syncChoices } from "@/lib/editor/choices";
@@ -265,6 +270,10 @@ export default function Editor({
   const [lineOpen, setLineOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [optMore, setOptMore] = useState(false);
+  // A line's "Remove line" asks first on a phone (Albert, 2026-11-29): the line waiting for Remove / Keep.
+  const [removing, setRemoving] = useState<string | null>(null);
+  // The phone bar's slot for Save (2026-11-29): Save sits at the top like the quote view's Edit.
+  const pbSlot = useSyncExternalStore(noSubscribe, findPbSlot, noPbSlot);
   const [newExclusion, setNewExclusion] = useState("");
   /** + From quick form (2026-10-31): the preliminary's screen, opened beside the tabs to build one more option. */
   const [quick, setQuick] = useState<{ choices: QuickChoice[]; profiles: QuickProfile[]; work: WorkState } | "loading" | null>(null);
@@ -555,9 +564,15 @@ export default function Editor({
   // The short lines the sidebar and the folded terms show (Option C, 2026-11-01).
   const termsRef = useRef<HTMLDetailsElement>(null);
 
-  // On a phone (2026-11-29): Customer and terms starts folded to its one line (open on a computer, Albert 2026-11-26).
+  // On a phone (2026-11-29): Customer and terms starts folded (open on a computer, Albert 2026-11-26), and opens when the
+  // Customer tab shows it, since there it is the tab's content.
   useEffect(() => {
     if (termsRef.current && window.matchMedia("(max-width: 640px)").matches) termsRef.current.open = false;
+    const onTab = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === "customer" && termsRef.current) termsRef.current.open = true;
+    };
+    window.addEventListener(QTAB_EVENT, onTab);
+    return () => window.removeEventListener(QTAB_EVENT, onTab);
   }, []);
   // A line's sheet or the add sheet: only a line of the option on screen stays open, the page holds still under it,
   // and Escape closes it. Neither can open on a computer (their buttons show on a phone only).
@@ -894,6 +909,36 @@ export default function Editor({
             </span>
           )}
           <button type="button" className="btn primary" onClick={() => setLineOpen(null)}>Done</button>
+          <span className="ph-foot-x">
+            {overridden && l.hasSource && (
+              <button type="button" className="linkbtn" onClick={() => apply(revertLine(quote, option.id, l.id))}>
+                Back to card rate
+              </button>
+            )}
+            {removing === l.id ? (
+              <span className="ph-rm-ask" role="alert">
+                Remove this line?
+                <button
+                  type="button"
+                  className="linkbtn danger"
+                  onClick={() => {
+                    setRemoving(null);
+                    setLineOpen(null);
+                    apply(removeLine(quote, option.id, l.id));
+                  }}
+                >
+                  Remove
+                </button>
+                <button type="button" className="linkbtn" onClick={() => setRemoving(null)}>
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="linkbtn danger ph-rm" onClick={() => setRemoving(l.id)}>
+                Remove line
+              </button>
+            )}
+          </span>
         </td>
       </tr>
     );
@@ -976,7 +1021,7 @@ export default function Editor({
         <span className={`status ${changed ? "Sent" : "Draft"}`} role="status">
           {statusWords({ changed, autoOn, auto, keptAt: savedAt })}
         </span>
-        <div className="actions">
+        <div className={isDraft ? "actions is-draft" : "actions"}>
           {/* On a phone Discard shows only once there is something to discard (2026-11-03). */}
           <button className={`btn ed-discard${!changed && !restoredAt ? " idle" : ""}`} onClick={discard} disabled={!changed && !restoredAt}>Discard</button>
           {/* One working quote (2026-10-30): no Save as new version. A sent version saves as the next draft;
@@ -1003,14 +1048,25 @@ export default function Editor({
               {saving ? "Saving…" : version.change ? `Save change ${version.change.no}` : "Save"}
             </button>
           )}
-          {/* On a phone these buttons are the bar pinned at the bottom (2026-11-29), and Send goes to the Send card. */}
-          {hasSendCard && (
-            <button type="button" className="btn primary ph-send" onClick={() => document.querySelector(".ed-send")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-              Send ▸
-            </button>
-          )}
         </div>
       </div>
+      {/* On a phone a draft's Save is the pill at the top, where the quote view has Edit, and Discard a small link beside
+          it once there is something to discard (Albert, 2026-11-29). The same handlers as the buttons above. */}
+      {pbSlot &&
+        isDraft &&
+        createPortal(
+          <span className="pb-save">
+            {(changed || restoredAt) && (
+              <button type="button" className="pb-discard" onClick={discard}>
+                Discard
+              </button>
+            )}
+            <button type="button" className="pb-savebtn" onClick={save} disabled={saving || auto.state === "saving" || !changed}>
+              {saving ? "Saving…" : version.change ? `Save ${version.change.no}` : "Save"}
+            </button>
+          </span>,
+          pbSlot,
+        )}
       {/* On a phone the Conversation button sits here, in the page, instead of on the screen's edge (2026-11-03). */}
       <div id="conv-slot" className="conv-slot" />
       {/* The send history at the top of the left column (Albert, 2026-11-20): small, scrollable, not sticky, a Pop out. */}
@@ -1041,14 +1097,16 @@ export default function Editor({
         <div className="stack">
           {/* Swap option (2026-10-30): the customer changed their mind on which option; sent for record like any change. */}
           {isDraft && version.change && swap && option && (
+            <Ph tab="options">
             <SwapOption source={swap} quote={quote} option={option} contractTotal={version.change.contractTotal} apply={apply} preselect={swapTo} />
+            </Ph>
           )}
           {/* Options on the left; adding one is a separate column on the right behind a light rule (Albert, 2026-11-01). */}
-          <nav className="ed-tabs" aria-label="Options">
+          <nav className="ed-tabs" aria-label="Options" data-ph="options">
             <div className="ed-opts">
             {/* On a phone the options are a button and a list (Albert, 2026-11-29: "For sharif, I only see one option"). */}
             {(() => {
-              const heads = scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.flatMap((g) => g.options);
+              const heads = scopeGroups(quote.options.filter((o) => !isFollower(quote, o))).groups.flatMap((g) => g.options.map((o) => ({ ...o, pickScope: g.scope })));
               const totalOf = (x: (typeof quote.options)[number]) => optionTotals(x.lines, quote.discountRate, x.showHst ?? quote.showHst);
               const items = heads.map((o) => {
                 const grp = choicesOf(quote, o);
@@ -1060,6 +1118,7 @@ export default function Editor({
                   total: `${grp.length > 1 ? "from " : ""}${money(t.total)}`,
                   margin: customer || t.marginPct === null ? null : pct(t.marginPct, 1),
                   part: o.part ?? null,
+                  scope: o.pickScope,
                   notOffered: o.notOffered === true,
                 };
               });
@@ -1148,24 +1207,20 @@ export default function Editor({
             )}
             </div>
           </nav>
-          {/* The option's total under the switch, on a phone (2026-11-29); margin for staff only. */}
+          {/* The option's money on a phone, pinned under the picker (Albert, 2026-11-29: "I really like the sticky
+              financials… lets adopt that"): the quote view's strip; the full Financials open from it. */}
           {option && t && (
-            <div className="ph-tot">
-              <span className="ph-tot-n">
-                {option.name || "Untitled"}
-                <span>{[measured ? "Measured" : "Preliminary", `${option.lines.filter((l) => isPriced(l)).length} lines`].join(" · ")}</span>
-              </span>
-              <span className="ph-tot-v">
-                {money(t.total)}
-                {!customer && t.marginPct !== null && <span>{pct(t.marginPct, 1)} margin</span>}
-              </span>
-            </div>
+            <Ph tab="options" only>
+              <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+              </MoneyStrip>
+            </Ph>
           )}
 
-          {quickNote && <div className="banner warn" role="status">{quickNote}</div>}
-          {pastMsg && <div className="banner" role="status">{pastMsg}</div>}
+          {quickNote && <div className="banner warn" role="status" data-ph="options">{quickNote}</div>}
+          {pastMsg && <div className="banner" role="status" data-ph="options">{pastMsg}</div>}
           {past && !customer && (
-            <section className="card ed-past" aria-label="Copy options from a past quote">
+            <section className="card ed-past" aria-label="Copy options from a past quote" data-ph="options">
               <div className="card-h">
                 <span>Copy options from a past quote</span>
                 <button type="button" className="linkbtn right" onClick={() => setPast(false)}>Close</button>
@@ -1193,7 +1248,7 @@ export default function Editor({
             const est = estimateWork(quick.choices, quick.profiles, quick.work);
             return (
               // On a phone this is a full-screen sheet with the estimate and Add pinned at the bottom (2026-11-03, globals.css).
-              <section className="card ed-quick" aria-label="New option from the quick form">
+              <section className="card ed-quick" aria-label="New option from the quick form" data-ph="options">
                 <div className="card-h">
                   <button type="button" className="ed-quick-x" onClick={() => setQuick(null)} disabled={addingQuick} aria-label="Close the quick form">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -1237,7 +1292,7 @@ export default function Editor({
           })()}
 
           {option && t ? (
-            <>
+            <Ph tab="options">
               {option.notOffered && <p className="no-offer-banner" role="note"><b>Not offered.</b> This option stays on the quote but is never sent to the customer. Untick Not offered below to send it.</p>}
               {/* The material against the install (2026-11-06): outside 10-15% over, it stops a send until OK'd for these figures. */}
               {!customer &&
@@ -1705,15 +1760,15 @@ export default function Editor({
                 </section>
 
               </div>
-            </>
+            </Ph>
           ) : (
-            <section className="card ed-empty">
+            <section className="card ed-empty" data-ph="options">
               <p className="empty">No options. Use “+ Add option” to start one.</p>
             </section>
           )}
 
           {/* Open from the start (Albert, 2026-11-26: "expand the option one by default"). */}
-          <details className="card ed-terms" ref={termsRef} id="ed-terms" open>
+          <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer">
             <summary className="card-h">
               Customer and terms <span className="right">{termsLine}</span>
             </summary>
@@ -1775,12 +1830,14 @@ export default function Editor({
           {/* The combined schedule (Albert, 2026-11-26: "lets put the combined below the main area"): under the option's
               terms, a dropdown closed until opened, in a dashed card so it never reads as the option's own. */}
           {!customer && quote.options.filter((o) => !o.notOffered).length > 1 && (
+            <Ph tab="customer">
             <CombinedPlan
               options={quote.options.filter((o) => !o.notOffered).map((o) => ({ id: o.id, name: staffName(quote.options, o), recommended: o.recommended, part: o.part, scope: o.scope, lines: o.lines, showHst: o.showHst ?? quote.showHst }))}
               discountRate={quote.discountRate}
               combined={quote.combined ?? null}
               onChange={(next) => apply(setCombinedSchedule(quote, next))}
             />
+            </Ph>
           )}
 
 
@@ -1788,8 +1845,8 @@ export default function Editor({
         </div>
 
         <aside className="ed-side">
-          {option && t && <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />}
-          <section className="card ed-cust">
+          {option && t && <Ph tab="none"><Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule /></Ph>}
+          <section className="card ed-cust" data-ph="none">
             <div className="card-h">Customer and terms</div>
             <div className="card-b">
               <b className="who">{quote.customerName || <span className="faint">No customer</span>}</b>
@@ -1821,7 +1878,7 @@ export default function Editor({
           </section>
           {/* The Send card (2026-11-06), as on the quote page; off while this screen holds unsaved changes. */}
           {hasSendCard && (
-            <div className="ed-send">
+            <div className="ed-send" data-ph="send">
               <EditorSend.Provider value={{ unsavedAt: changed || auto.state === "saving" ? (savedAt ?? "unknown") : null }}>{sendCard}</EditorSend.Provider>
             </div>
           )}
@@ -1853,6 +1910,8 @@ export default function Editor({
           }}
         />
       )}
+      {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
+      <QuoteTabs tabs={tabsFor({ customer, chat: !customer && Boolean(quote.ghlContactId) })} start="options" />
       {holdAsk && (
         <HoldConfirm
           changes={holdAsk.changes}
@@ -1868,6 +1927,11 @@ export default function Editor({
   );
 }
 
+
+/* The phone bar's slot (PhoneBar's #pb-slot), found after the page draws; none on the server. */
+const noSubscribe = () => () => {};
+const findPbSlot = () => document.getElementById("pb-slot");
+const noPbSlot = () => null;
 
 /** A line's one row on a phone (2026-11-29): quantity, waste, the unit price the total uses, and the contractor for staff. */
 function lineMeta(l: EditorLine, total: number | null, customer: boolean): string {

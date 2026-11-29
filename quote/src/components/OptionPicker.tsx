@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { pickerCount } from "@/lib/phone/tabs";
+import { pickerCount, pickerGroups } from "@/lib/phone/tabs";
 import { Sheet } from "./Sheet";
 
 export type PickerItem = {
@@ -12,6 +12,8 @@ export type PickerItem = {
   /** Staff only; null in Customer view. */
   margin: string | null;
   part?: string | null;
+  /** Flooring or Stairs: the list puts a divider between them (Albert, 2026-11-29). */
+  scope?: string | null;
   accepted?: boolean;
   notOffered?: boolean;
   /** The quote page links to each option; the editor switches in place with onPick. */
@@ -40,8 +42,11 @@ export function OptionPicker({ items, currentId, onPick }: { items: PickerItem[]
         </svg>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={`Options (${items.length})`}>
+        {pickerGroups(items).map((g) => (
+        <div className="opick-g" key={g.scope ?? "all"}>
+        {g.scope && <div className="opick-gh">{g.scope}</div>}
         <ul className="opick-l">
-          {items.map((it) => {
+          {g.items.map((it) => {
             const on = it.id === currentId;
             const notes = [it.part, it.accepted ? "✓ Accepted" : null, it.notOffered ? "Not offered" : null].filter(Boolean).join(" · ");
             const body = (
@@ -81,6 +86,8 @@ export function OptionPicker({ items, currentId, onPick }: { items: PickerItem[]
             );
           })}
         </ul>
+        </div>
+        ))}
       </Sheet>
     </>
   );

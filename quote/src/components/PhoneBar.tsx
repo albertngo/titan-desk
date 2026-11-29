@@ -105,6 +105,8 @@ export function PhoneBar({ email, admin, customer, files, bugs, quote = null }: 
         )}
         <span className="pb-title">{heading ?? titleOf(path)}</span>
         <span className="pb-right">
+          {/* The editor puts Save here on a phone (2026-11-29). */}
+          <span id="pb-slot" />
           {quote?.editHref && (
             <Link className="pb-edit" href={quote.editHref}>
               <span>Edit</span>

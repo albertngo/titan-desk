@@ -22,6 +22,17 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "changed",
+    title: "The editor on a phone works like the quote view: tabs, sticky money, Save at the top",
+    details: [
+      "On a phone the editor has the same tabs along the bottom as a quote: Options, Customer, Send and Chat. Save is the blue button at the top (Discard beside it once you've changed something), so the big buttons at the bottom are gone.",
+      "The option's total, margin and profit stay pinned under the option picker while you scroll, as on a quote; tap it for the Financials, now one small row of four figures.",
+      "The option picker puts a divider between flooring and stairs options. Each section's \"+ Add to\" is a small link at its bottom.",
+      "A line opened on a phone reads top to bottom: name, method or glue, contractor, quantity, cost and price, area and note, then the total. \"Back to card rate\" and \"Remove line\" are small links at the bottom, and Remove asks first.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "removed",
     title: "No Analysis button on a phone",
     details: [
