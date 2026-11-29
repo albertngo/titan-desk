@@ -3108,6 +3108,9 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .pj-co-what .mt { font-size: 11.5px; color: var(--fg-faint); }
 .pj-co-form .linkbtn { color: var(--accent); font-size: 12.5px; }
 .pj-co-rate { min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.pj-co-qty { display: flex; gap: 6px; min-width: 0; }
+.pj-co-qty input { flex: 1 1 0; width: 0; min-width: 0; text-align: right; }
+.pj-co-qty select { font: inherit; min-height: 36px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--fg); max-width: 50%; }
 .pj-co-act { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .pj-co-act .linkbtn { margin-right: auto; }
 .pj-co-nums .qw-amt input { width: 100%; box-sizing: border-box; padding: 0 48px 0 10px; text-align: right; }
@@ -3280,6 +3283,7 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .pr-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .pr-acts .pr-fix { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn); }
 .pr-more { margin: 0 16px 14px 44px; display: grid; gap: 10px; }
+.pr-hist { justify-self: start; color: var(--accent); font-size: 12.5px; }
 .pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 12.5px; color: var(--fg-dim); }
 .pr-meta .ql-seen { display: flex; gap: 6px; }
 @media (max-width: 1100px) {

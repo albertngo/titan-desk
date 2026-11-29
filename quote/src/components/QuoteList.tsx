@@ -120,6 +120,23 @@ function Versions({ id, versions, latestId, quoteRecordId, now }: { id: string; 
   );
 }
 
+/**
+ * The versions and their history under a Won or Complete job, folded until asked for (Albert, 2026-11-29: "expanding
+ * shouldnt expand the entire history of all quotes. just keep that unexpanded"). The history is read only once opened.
+ */
+function ProjectVersions({ id, g, now }: { id: string; g: QuoteGroup; now: Date }) {
+  const [shown, setShown] = useState(false);
+  const n = g.versions.length;
+  return (
+    <>
+      <button type="button" className="linkbtn pr-hist" aria-expanded={shown} aria-controls={id} onClick={() => setShown((s) => !s)}>
+        {shown ? "Hide versions and history" : `Show versions and history (${n} version${n === 1 ? "" : "s"})`}
+      </button>
+      {shown && <Versions id={id} versions={g.versions} latestId={g.versions[0].id} quoteRecordId={g.quoteRecordId} now={now} />}
+    </>
+  );
+}
+
 /** A version's status as a quiet dot badge; the colour carries the state, the word stays readable. */
 function Status({ status }: { status: string | null }) {
   if (!status) return null;
@@ -535,7 +552,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                   </span>
                   <LastOpened versions={it.g.versions} now={now} />
                 </div>
-                <Versions id={`v-${it.k}`} versions={it.g.versions} latestId={it.g.versions[0].id} quoteRecordId={it.g.quoteRecordId} now={now} />
+                <ProjectVersions id={`v-${it.k}`} g={it.g} now={now} />
               </>
             )}
           />

@@ -6,6 +6,7 @@ import { paymentDocKindAction, paymentSendAsAction, requestPaymentAction, type P
 import { coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
+import { UOMS } from "@/lib/editor/model";
 import type { CoPick } from "@/lib/quotes/quickChange";
 import { completionFollowUp, lastSendRows, OFFICE, sendAsLabel, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
@@ -222,6 +223,9 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
 }
 
 
+/** How a price reads against its unit: "each", "flat", else "per sqft", "per steps"… */
+const perWords = (u: string) => (u === "each" || u === "flat" ? u : `per ${u}`);
+
 /**
  * +C/O, the quick change order (Albert, 2026-11-27: "make the Change wording to +C/O"; the mockup's card): add work or a
  * credit, line by line, to the project's change. Saved as a draft on the change (the open one, else the next), to review
@@ -234,13 +238,16 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
   const [section, setSection] = useState<string>("Install");
   // Like adding a line in the editor (Albert, 2026-11-29: "almost like the normal material adding options with 'type
   // yourself' manual for a quickie"): search the Rate Card and pick, or type it in yourself. A pick asks only how many;
-  // its price and unit come from the card. A typed line is what it is, a price and how many. A credit is always typed.
+  // its price and unit come from the card. A typed line is what it is, how many in a unit picked from the editor's list
+  // (Albert, 2026-11-29: "units should be a dropdown of options to not have any confusion") and a price. A credit is
+  // always typed.
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<CoPick | null>(null);
   const [typing, setTyping] = useState(false);
   const [item, setItem] = useState("");
   const [qty, setQty] = useState("1");
   const [rate, setRate] = useState("");
+  const [unit, setUnit] = useState<string>("each");
   const [ownPrice, setOwnPrice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; versionId?: string } | null>(null);
@@ -254,6 +261,7 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
     setItem("");
     setQty("1");
     setRate("");
+    setUnit("each");
     setOwnPrice(false);
   };
   const kind = (c: boolean) => {
@@ -280,7 +288,7 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
   const found = words.length === 0 ? [] : (picks ?? []).filter((p) => words.every((w) => p.label.toLowerCase().includes(w))).slice(0, 30);
   const n = (s: string) => Number(s.replace(/[$,\s]/g, ""));
   const open = credit || typing || pick !== null;
-  const draft: CoLine = { section, entryKey: !credit && pick ? pick.key : null, description: item.trim(), qty: n(qty), uom: pick?.uom ?? null, rate: n(rate), credit };
+  const draft: CoLine = { section, entryKey: !credit && pick ? pick.key : null, description: item.trim(), qty: n(qty), uom: pick ? pick.uom : unit, rate: n(rate), credit };
   const draftOk = open && !!draft.description && draft.qty > 0 && draft.rate > 0;
   const add = () => {
     if (!draftOk) return;
@@ -367,13 +375,27 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
             )}
             {open && (
               <div className="pj-co-nums">
-                <label className="pj-req-as">
-                  <span className="k">How many</span>
-                  <span className="qw-amt">
-                    <input inputMode="decimal" autoFocus={!!pick} value={qty} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setQty(e.target.value)} />
-                    <span>{pick?.uom ?? "each"}</span>
-                  </span>
-                </label>
+                {pick ? (
+                  <label className="pj-req-as">
+                    <span className="k">How many</span>
+                    <span className="qw-amt">
+                      <input inputMode="decimal" autoFocus value={qty} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setQty(e.target.value)} />
+                      <span>{pick.uom ?? "unit"}</span>
+                    </span>
+                  </label>
+                ) : (
+                  <div className="pj-req-as">
+                    <span className="k">How many</span>
+                    <span className="pj-co-qty">
+                      <input inputMode="decimal" aria-label="How many" value={qty} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setQty(e.target.value)} />
+                      <select aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+                        {UOMS.map((u) => (
+                          <option key={u} value={u}>{u}</option>
+                        ))}
+                      </select>
+                    </span>
+                  </div>
+                )}
                 {pick && !ownPrice ? (
                   <div className="pj-req-as">
                     <span className="k">Price</span>
@@ -384,7 +406,7 @@ export function ChangeOrder({ id, versionId, name, paid }: { id: string; version
                   </div>
                 ) : (
                   <label className="pj-req-as">
-                    <span className="k">{credit ? "Credit each, before HST" : `Price${pick ? ` per ${pick.uom ?? "unit"}` : " each"}, before HST`}</span>
+                    <span className="k">{`${credit ? "Credit" : "Price"} ${perWords(pick ? (pick.uom ?? "unit") : unit)}, before HST`}</span>
                     <span className="qw-amt pre">
                       <span>$</span>
                       <input inputMode="decimal" autoFocus={!!pick} value={rate} placeholder="0.00" onChange={(e) => setRate(e.target.value)} />
