@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { optionTotals, type LineInput } from "@/lib/calc";
 import { money } from "@/lib/format";
-import { acceptStages, autoFromFacts, PRESETS, ruleBreaks, scheduleFacts, type PaymentSchedule, type PresetKey } from "@/lib/pricing/schedule";
+import { acceptStages, autoFromFacts, cashFromFacts, payFollowsHst, PRESETS, ruleBreaks, scheduleFacts, type PaymentSchedule, type PresetKey } from "@/lib/pricing/schedule";
 import { partKey, scheduleLines } from "@/lib/quotes/scope";
 import type { Part, Scope } from "@/lib/quotes/types";
 import type { EditorLine } from "@/lib/editor/model";
@@ -57,7 +57,7 @@ export function CombinedPlan({
   const marginAt = (s: number) => (s > 0 ? ((s - cost) / s) * 100 : null);
   const material = facts.reduce((a, f) => a + f.material, 0);
   const auto = autoFromFacts(facts);
-  const plan = combined ?? auto;
+  const plan = payFollowsHst(combined ?? auto, cashFromFacts(facts));
   const amounts = chosen.length > 1 ? acceptStages(chosen.map((o, i) => ({ plan, planFacts: facts[i], stages: [] })), plan, null, total).stages : [];
   const flags = chosen.length > 1 ? ruleBreaks(plan, chosen.map((o) => ({ name: o.name, lines: scheduleLines(o), showHst: o.showHst, discountRate }))) : [];
 
@@ -123,6 +123,7 @@ export function CombinedPlan({
               pickIsOverride
               schedule={combined}
               auto={auto}
+              cash={cashFromFacts(facts)}
               flags={flags}
               onChange={onChange}
               amounts={amounts}

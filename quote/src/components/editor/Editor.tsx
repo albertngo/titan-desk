@@ -92,7 +92,7 @@ const keepsQty = new WeakSet<object>();
 const keepQty = <T extends object>(q: T): T => (keepsQty.add(q), q);
 import { SwapOption } from "./SwapOption";
 import type { SwapSource } from "@/lib/change/swap";
-import { autoSchedule, ruleBreaks, shownStage } from "@/lib/pricing/schedule";
+import { autoSchedule, ruleBreaks, shownStage, isCash } from "@/lib/pricing/schedule";
 import { SAND_DISCLAIMER, sandFlag, sandRole } from "@/lib/editor/sandRule";
 import { syncStairWording } from "@/lib/quick/stairs";
 import { EditorSend } from "@/components/editor/EditorSend";
@@ -2001,6 +2001,7 @@ export default function Editor({
                 title={<>Payment schedule for option: <b>{option.name || "Unnamed option"}</b></>}
                 schedule={ownPlan}
                 auto={autoPlan}
+                cash={isCash([{ lines: planLines, showHst: hstOn }])}
                 flags={scheduleWarnings}
                 onChange={(next) => apply(setOptionSchedule(quote, option.id, next))}
                 amounts={option && t ? stageAmounts(schedule, planLines, quote.discountRate, hstOn, t.total) : []}

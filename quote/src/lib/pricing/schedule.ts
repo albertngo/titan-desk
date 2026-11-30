@@ -186,6 +186,14 @@ export const PRESETS: Record<Exclude<PresetKey, "custom">, { name: string; sched
   },
 };
 
+/**
+ * The presets the editor offers (Albert, 2026-11-30: "Can we get rid: 35/35/30 (cash), 25/25/25/25, 50/50, 100% paid in
+ * full"; vault 05_decisions/2026-11-30-quote-schedule-presets-trimmed-cash-automatic). The others stay in PRESETS only so a
+ * schedule saved with one still reads; the editor names it "no longer offered". Cash is no preset of its own any more:
+ * `payFollowsHst()` puts the cash words on whichever schedule a cash option has.
+ */
+export const OFFERED_PRESETS: readonly Exclude<PresetKey, "custom">[] = ["35-35-30", "materials", "completion"];
+
 /** What is paid before the final on the material deposit (2026-11-26): the final is held at 20%. */
 export const FINAL_AT = 80;
 
@@ -225,6 +233,51 @@ export function materialFirstSchedule(cash: boolean): PaymentSchedule {
     })),
   };
 }
+
+/**
+ * Whether options are paid in cash (2026-11-05, the HST rule): something is priced and nothing priced carries HST.
+ * With no HST "the suggested payment method should never be e-transfer. and only cash".
+ */
+export function isCash(options: { lines: LineInput[]; showHst: boolean }[]): boolean {
+  const priced = options.map((o) => ({ showHst: o.showHst, lines: o.lines.filter((l) => isPriced(l) && l.include) }));
+  return priced.some((o) => o.lines.length > 0) && !priced.some((o) => o.lines.some((l) => chargesHst(l, o.showHst)));
+}
+
+/** The same from the facts frozen on a copy (2026-11-26), for the combined schedule at acceptance. */
+export const cashFromFacts = (facts: Pick<ScheduleFacts, "priced" | "taxed">[]): boolean => facts.some((f) => f.priced) && !facts.some((f) => f.taxed);
+
+/**
+ * How each payment is paid follows the option (Albert, 2026-11-30: "Cash wording selections should be auto applied when
+ * the option is already cash/or not"). On a cash option: the deposit (the first payment and its top-ups) in cash at the
+ * showroom, every later payment in cash to the PM on site; a payment said to be in store stays in store after the
+ * deposit. On any other option the cash words go back to the preset's own for that payment, else e-transfer for the
+ * deposit and the PM on site after it. A lone payment on completion counts as a later one. A schedule kept against the
+ * HST rule on purpose (`override`) is left as it is. A schedule saved as the old Cash preset reads as 35 / 35 / 30.
+ * Every reader of a schedule goes through this: `optionPlan()`, `combinedPlan()`, `acceptPlan()` and `scheduleFor()`.
+ */
+export function payFollowsHst(s: PaymentSchedule, cash: boolean): PaymentSchedule {
+  if (s.override) return s;
+  const preset: PresetKey = s.preset === "cash" ? "35-35-30" : s.preset;
+  const own = preset !== "custom" ? PRESETS[preset].schedule().stages : [];
+  // The first payment is the deposit, unless it is the one payment and it is due on completion.
+  let depositEnd = s.stages.length === 1 && s.stages[0].when === WHEN.completion ? -1 : 0;
+  while (depositEnd >= 0 && s.stages[depositEnd + 1]?.part.kind === "topUp") depositEnd++;
+  const stages = s.stages.map((x, i): ScheduleStage => {
+    const deposit = i <= depositEnd;
+    let pay: PayHow = x.pay;
+    if (cash) pay = deposit ? "cash" : x.pay === "instore" || x.pay === "cash" ? x.pay : "cashOnsite";
+    else if (x.pay === "cash" || x.pay === "cashOnsite") {
+      const mine = own[i] && own[i].part.kind === x.part.kind ? own[i].pay : undefined;
+      pay = mine !== undefined && mine !== "cash" && mine !== "cashOnsite" ? mine : deposit ? "etransfer" : "onsite";
+    }
+    return pay === x.pay ? x : { ...x, pay };
+  });
+  const same = preset === s.preset && stages.every((x, i) => x === s.stages[i]);
+  return same ? s : { ...s, preset, stages };
+}
+
+/** The pay choices a stage may take on an option (2026-11-30): cash ones on a cash option, the others otherwise. */
+export const payChoices = (cash: boolean): Exclude<PayHow, null>[] => (cash ? ["cash", "cashOnsite", "instore"] : ["etransfer", "onsite", "instore"]);
 
 /**
  * Whether the material on any option costs at least the 35% deposit (2026-11-06): `materialsDeposit()` (the material,
@@ -274,10 +327,8 @@ export function suggestsMaterialDeposit(lines: LineInput[], showHst: boolean): b
 
 /** The schedule the HST rules alone give (2026-11-05), before the material-first rule; what `scheduleFlags()` checks. */
 function hstSchedule(options: { lines: LineInput[]; showHst: boolean }[]): PaymentSchedule {
-  const priced = options.map((o) => ({ showHst: o.showHst, lines: o.lines.filter((l) => isPriced(l) && l.include) }));
-  const anything = priced.some((o) => o.lines.length > 0);
-  const taxed = priced.some((o) => o.lines.some((l) => chargesHst(l, o.showHst)));
-  if (anything && !taxed) return PRESETS.cash.schedule();
+  // No HST: 35 / 35 / 30 with the cash words (2026-11-30; the Cash preset until then).
+  if (isCash(options)) return payFollowsHst(defaultSchedule(), true);
   if (options.some((o) => suggestsMaterialDeposit(o.lines, o.showHst))) return PRESETS.materials.schedule();
   return defaultSchedule();
 }
@@ -292,7 +343,7 @@ function hstSchedule(options: { lines: LineInput[]; showHst: boolean }[]): Payme
  */
 export function autoSchedule(options: { lines: LineInput[]; showHst: boolean; discountRate?: number }[]): PaymentSchedule {
   const byHst = hstSchedule(options);
-  if (materialFirst(options)) return materialFirstSchedule(byHst.preset === "cash");
+  if (materialFirst(options)) return materialFirstSchedule(isCash(options));
   return byHst;
 }
 
@@ -302,7 +353,7 @@ export function autoReason(auto: PaymentSchedule): string {
     return auto.stages[0].pay === "cash"
       ? "The material costs the 35% deposit or more, so purchasing it is required first, in cash: nothing on this quote carries HST."
       : "The material costs the 35% deposit or more, so purchasing it is required first, by e-transfer, then the rest of a 35% deposit in store if it falls short. The final payment is 20%.";
-  if (auto.preset === "cash") return "Nothing on this quote carries HST, so it is paid in cash: the deposit at the showroom, the rest to the PM on site.";
+  if (auto.stages[0]?.pay === "cash") return "Nothing on this quote carries HST, so it is paid in cash: the deposit at the showroom, the rest to the PM on site.";
   if (auto.preset === "materials") return "HST is on the material only, so the material comes first by e-transfer, then the rest of a 35% deposit in store. The final payment is 20%.";
   return "Automatic: 35 / 35 / 30, the deposit by e-transfer.";
 }
@@ -330,7 +381,7 @@ export function ruleBreaks(s: PaymentSchedule, options: { name: string; lines: L
   const auto = hstSchedule(options);
   const out: string[] = [];
   const named = (os: typeof options) => nameList(os.map((o) => `"${o.name || "an option"}"`));
-  if (auto.preset === "cash") {
+  if (isCash(options)) {
     const et = s.stages.filter((x) => x.pay === "etransfer").map((x) => x.label || "a payment");
     if (et.length)
       out.push(`${named(options)}: nothing carries HST, so the rule is to be paid in cash, but ${et.join(" and ")} ${et.length === 1 ? "is" : "are"} set to e-transfer.`);
@@ -386,7 +437,7 @@ export function autoFromFacts(facts: ScheduleFacts[]): PaymentSchedule {
   const material = facts.reduce((a, f) => a + f.material, 0);
   const total = facts.reduce((a, f) => a + f.total, 0);
   if (total > 0 && material > 0 && material >= total * PAYMENT_SPLIT - 0.005) return materialFirstSchedule(cash);
-  if (cash) return PRESETS.cash.schedule();
+  if (cash) return payFollowsHst(defaultSchedule(), true);
   if (facts.some((f) => f.materialHst)) return PRESETS.materials.schedule();
   return defaultSchedule();
 }
@@ -397,11 +448,11 @@ export function autoFromFacts(facts: ScheduleFacts[]): PaymentSchedule {
  * automatic one for that option alone.
  */
 export const optionPlan = (version: PaymentSchedule | null | undefined, own: PaymentSchedule | null | undefined, o: { lines: LineInput[]; showHst: boolean; discountRate?: number }): PaymentSchedule =>
-  own ?? version ?? autoSchedule([o]);
+  payFollowsHst(own ?? version ?? autoSchedule([o]), isCash([o]));
 
 /** The combined schedule (2026-11-26) for options taken together: the version's own combined one, else automatic on them. */
 export const combinedPlan = (combined: PaymentSchedule | null | undefined, options: { lines: LineInput[]; showHst: boolean; discountRate?: number }[]): PaymentSchedule =>
-  combined ?? autoFromFacts(options.map(scheduleFacts));
+  payFollowsHst(combined ?? autoFromFacts(options.map(scheduleFacts)), isCash(options));
 
 /**
  * The schedule a customer pays when accepting (2026-11-26), and its stages as frozen for `restageAmounts()`. One option:
@@ -417,7 +468,8 @@ export function acceptPlan<S extends { amount: number | null; when?: string }>(
   const fresh = picks.length > 0 && picks.every((p) => p.plan && p.planFacts);
   if (fresh && picks.length === 1) return { schedule: picks[0].plan!, frozen: picks[0].stages };
   if (fresh) {
-    const schedule = combined ?? autoFromFacts(picks.map((p) => p.planFacts!));
+    const facts = picks.map((p) => p.planFacts!);
+    const schedule = payFollowsHst(combined ?? autoFromFacts(facts), cashFromFacts(facts));
     const material = Math.round(picks.reduce((a, p) => a + p.planFacts!.material, 0) * 100) / 100;
     return { schedule, frozen: schedule.stages.map((s) => ({ amount: s.part.kind === "materials" ? material : null, when: s.when })) };
   }
@@ -447,7 +499,7 @@ export function acceptStages<S extends { amount: number | null; when?: string }>
 
 /** The schedule that applies: the version's own, else the automatic one. */
 export const scheduleFor = (schedule: PaymentSchedule | null | undefined, options: { lines: LineInput[]; showHst: boolean; discountRate?: number }[]): PaymentSchedule =>
-  schedule ?? autoSchedule(options);
+  payFollowsHst(schedule ?? autoSchedule(options), isCash(options));
 
 /**
  * Whether a stage is shown to anyone (2026-11-05): a top-up the material already covered, or a material deposit on an

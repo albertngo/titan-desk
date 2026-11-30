@@ -84,7 +84,9 @@ describe("the combined schedule (2026-11-26)", () => {
   it("is automatic on the options together: the material together against the total together", () => {
     const flooring = scheduleFacts({ lines: [install, floor], showHst: false }); // material 2,260 of 5,260
     const stairsOnly = scheduleFacts({ lines: [stairs], showHst: false }); // nothing carries HST
-    expect(autoFromFacts([stairsOnly]).preset).toBe("cash");
+    // Nothing carries HST: 35 / 35 / 30 with the cash words (2026-11-30; the Cash preset before then).
+    expect(autoFromFacts([stairsOnly]).preset).toBe("35-35-30");
+    expect(autoFromFacts([stairsOnly]).stages.map((x) => x.pay)).toEqual(["cash", "cashOnsite", "cashOnsite"]);
     expect(autoFromFacts([flooring, stairsOnly]).preset).toBe("materials");
   });
 });

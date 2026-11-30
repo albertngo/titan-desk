@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "Fewer payment schedules, and cash is automatic",
+    details: [
+      "The payment schedule list now has 35 / 35 / 30, Material deposit and Paid on completion. Cash (35 / 35 / 30), 25 / 25 / 25 / 25, 50 / 50 and 100% are gone. A quote already saved with one of the last three keeps it and shows it as no longer offered.",
+      "How each payment is paid now follows the option. With nothing on it charging HST it is paid in cash: the deposit at the showroom, the rest to the PM on site. Turn HST on and it goes back to e-transfer for the deposit. Each payment only offers the ways that fit. A schedule you kept against the HST rule on purpose stays as you set it.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "fixed",
     title: "An accepted quote with two options shows every discount",
     details: [
