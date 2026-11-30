@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "Cash jobs: the last payment is due upon project completion",
+    details: [
+      "On an option with no HST (paid in cash), the last payment now reads \"Upon project completion\" instead of \"Within 48 hours of completion\". It is still paid in cash to the PM on site. Turn HST on and it goes back to the 48 hours. Wording you typed yourself is kept.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "fixed",
     title: "Won jobs with no payment plan no longer hide under Nothing to do",
     details: [

@@ -1226,7 +1226,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (something priced, nothing priced carrying HST; `cashFromFacts()` on a copy's frozen facts): cash = the deposit (first
   payment and its top-ups) in cash at the showroom, every later payment in cash to the PM on site, "in store" kept after the
   deposit; not cash = the cash words back to the preset's own for that payment, else e-transfer for the deposit and the PM
-  on site after it. A lone payment due on completion counts as a later one. An `override` schedule is left alone. A saved
+  on site after it. A lone payment due on completion counts as a later one. **The last payment in cash is due "Upon project
+  completion"** (`CASH_FINAL_WHEN`; Albert, same day: "The last payment wording 'if cash' should be 'upon project
+  completion'"; vault `05_decisions/2026-11-30-quote-cash-final-upon-completion`), swapped back to "Within 48 hours of
+  completion" when the option isn't cash; a typed "when" is kept. An `override` schedule is left alone. A saved
   `preset: "cash"` reads as 35 / 35 / 30. Every reader goes through it (`optionPlan()`, `combinedPlan()`, `acceptPlan()`,
   `scheduleFor()`), so the editor, page, PDF, email and acceptance agree; the automatic no-HST schedule is 35 / 35 / 30 with
   the cash words. `ScheduleEditor` takes `cash` and offers each payment only `payChoices(cash)`. Copies already frozen are
