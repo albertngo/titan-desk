@@ -76,6 +76,7 @@ import { PutOnContract } from "@/components/AcceptStaff";
 import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { CombinedPlan } from "./CombinedPlan";
+import { BundleCard } from "./BundleCard";
 import { OptionPicker } from "../OptionPicker";
 import { MoneyStrip } from "../MoneyStrip";
 import { BlendFinancials, BlendSheet, BlendTick, type BlendFigures } from "../Blend";
@@ -2021,7 +2022,18 @@ export default function Editor({
               onChange={(next) => apply(setCombinedSchedule(quote, next))}
               bundle={quote.bundle ?? null}
               measured={measured}
-              onBundle={(next) => apply(setBundle(quote, next))}
+            />
+            </Ph>
+          )}
+          {/* The bundle discount, a card of its own (Albert, 2026-11-30: "put the combination discount as a separate card"). */}
+          {!customer && !inJob && quote.options.filter((o) => !o.notOffered).length > 1 && (
+            <Ph tab="customer">
+            <BundleCard
+              options={quote.options.filter((o) => !o.notOffered).map((o) => ({ id: o.id, name: staffName(quote.options, o), recommended: o.recommended, part: o.part, scope: o.scope, lines: o.lines, showHst: o.showHst ?? quote.showHst }))}
+              discountRate={quote.discountRate}
+              bundle={quote.bundle ?? null}
+              measured={measured}
+              onChange={(next) => apply(setBundle(quote, next))}
             />
             </Ph>
           )}

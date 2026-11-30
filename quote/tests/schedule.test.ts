@@ -485,13 +485,20 @@ describe("fewer presets, and the cash words follow the option (Albert, 2026-11-3
     const { payFollowsHst, payChoices } = await import("../src/lib/pricing/schedule");
     const cash = payFollowsHst(defaultSchedule(), true);
     expect(cash.stages.map((x) => x.pay)).toEqual(["cash", "cashOnsite", "cashOnsite"]);
+    // The last payment in cash is due "Upon project completion" (2026-11-30); a typed "when" is kept.
+    expect(cash.stages.map((x) => x.when).at(-1)).toBe("Upon project completion");
+    const typed = { ...defaultSchedule(), stages: defaultSchedule().stages.map((x, i) => (i === 2 ? { ...x, when: "When the floor is done" } : x)) };
+    expect(payFollowsHst(typed, true).stages[2].when).toBe("When the floor is done");
     expect(payFollowsHst(cash, false)).toEqual(defaultSchedule());
     // The material deposit: the deposit and its top-up in cash, then the PM on site in cash; and back.
     const m = payFollowsHst(PRESETS.materials.schedule(), true);
     expect(m.stages.map((x) => x.pay)).toEqual(["cash", "cash", "cashOnsite", "cashOnsite"]);
     expect(payFollowsHst(m, false)).toEqual(PRESETS.materials.schedule());
-    // Paid on completion is one later payment, to the PM on site.
-    expect(payFollowsHst(PRESETS.completion.schedule(), true).stages[0].pay).toBe("cashOnsite");
+    // Paid on completion is one later payment, to the PM on site, and it stays one later payment once its words change.
+    const done = payFollowsHst(PRESETS.completion.schedule(), true);
+    expect(done.stages[0]).toMatchObject({ pay: "cashOnsite", when: "Upon project completion" });
+    expect(payFollowsHst(done, true)).toBe(done);
+    expect(payFollowsHst(done, false)).toEqual(PRESETS.completion.schedule());
     // A schedule saved as the old Cash preset reads as 35 / 35 / 30 either way.
     expect(payFollowsHst(PRESETS.cash.schedule(), true)).toEqual(cash);
     expect(payFollowsHst(PRESETS.cash.schedule(), false)).toEqual(defaultSchedule());

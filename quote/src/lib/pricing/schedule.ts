@@ -82,6 +82,13 @@ export const WHEN = {
 
 const stage = (label: string, when: string, part: StagePart, pay: PayHow = null): ScheduleStage => ({ label, when, part, pay });
 
+/**
+ * The last payment's "when" on a cash option (Albert, 2026-11-30: "The last payment wording 'if cash' should be 'upon
+ * project completion'"; vault 05_decisions/2026-11-30-quote-cash-final-upon-completion): handed to the PM on site when the
+ * job is done, so no 48-hour window. `payFollowsHst()` swaps it for WHEN.completion and back; a typed "when" is kept.
+ */
+export const CASH_FINAL_WHEN = "Upon project completion";
+
 export const PRESETS: Record<Exclude<PresetKey, "custom">, { name: string; schedule: () => PaymentSchedule }> = {
   "35-35-30": {
     name: "35 / 35 / 30",
@@ -260,17 +267,20 @@ export function payFollowsHst(s: PaymentSchedule, cash: boolean): PaymentSchedul
   const preset: PresetKey = s.preset === "cash" ? "35-35-30" : s.preset;
   const own = preset !== "custom" ? PRESETS[preset].schedule().stages : [];
   // The first payment is the deposit, unless it is the one payment and it is due on completion.
-  let depositEnd = s.stages.length === 1 && s.stages[0].when === WHEN.completion ? -1 : 0;
+  let depositEnd = s.stages.length === 1 && (s.stages[0].when === WHEN.completion || s.stages[0].when === CASH_FINAL_WHEN) ? -1 : 0;
   while (depositEnd >= 0 && s.stages[depositEnd + 1]?.part.kind === "topUp") depositEnd++;
+  const last = s.stages.length - 1;
   const stages = s.stages.map((x, i): ScheduleStage => {
     const deposit = i <= depositEnd;
+    // The last payment's words (2026-11-30): "Upon project completion" in cash, the 48-hour window otherwise.
+    const when = i !== last ? x.when : cash && x.when === WHEN.completion ? CASH_FINAL_WHEN : !cash && x.when === CASH_FINAL_WHEN ? WHEN.completion : x.when;
     let pay: PayHow = x.pay;
     if (cash) pay = deposit ? "cash" : x.pay === "instore" || x.pay === "cash" ? x.pay : "cashOnsite";
     else if (x.pay === "cash" || x.pay === "cashOnsite") {
       const mine = own[i] && own[i].part.kind === x.part.kind ? own[i].pay : undefined;
       pay = mine !== undefined && mine !== "cash" && mine !== "cashOnsite" ? mine : deposit ? "etransfer" : "onsite";
     }
-    return pay === x.pay ? x : { ...x, pay };
+    return pay === x.pay && when === x.when ? x : { ...x, pay, when };
   });
   const same = preset === s.preset && stages.every((x, i) => x === s.stages[i]);
   return same ? s : { ...s, preset, stages };

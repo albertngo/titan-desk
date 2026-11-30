@@ -1198,9 +1198,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Parts, and `rules`, specific combinations of two or more Parts, each optionally locked to one option per Part (`pins`,
   Part to option id). Dollars only, typed by hand, blank = no rule. **Exactly one applies, never stacked** (`bundleFor()`):
   the rule covering the most Parts the picks fully cover, a locked one before an unlocked one, then the larger; a specific
-  rule wins even when smaller than the default, $0 included; nothing fits = the default. Set in the editor's **Combined
-  options** card (`BundleRules.tsx`), shown with two or more Parts, previewed on that card's ticks with the margin before
-  and after; the blended Financials take it off when the ticks span two or more spaces. A locked option's id follows an
+  rule wins even when smaller than the default, $0 included; nothing fits = the default. Set in its own **Bundle discount**
+  card (`BundleCard.tsx` with `BundleRules.tsx`; Albert, same day: "put the combination discount as a separate card", vault
+  `05_decisions/2026-11-30-quote-bundle-discount-own-card`), right under Combined options, shown with two or more Parts, an
+  orange frame and a header saying what is set, previewed on its own ticks (`PartPicks`, shared with Combined options) with
+  the margin before and after. Combined options' total and schedule still take it off; the blended Financials take it off when the ticks span two or more spaces. A locked option's id follows an
   autosave or a new version (`renameBundle()` in `renameIds()`, and `carryOut()` after new options are made). **The copy**
   freezes it (`copyBundle()`, `CustomerCopy.bundle`) on a measured quote only, with two or more Parts sent, keeping only the
   rules whose Parts and locked options were sent and the locked options' names. **The money** is calc.ts's `bundleMoney()`:
@@ -1224,7 +1226,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (something priced, nothing priced carrying HST; `cashFromFacts()` on a copy's frozen facts): cash = the deposit (first
   payment and its top-ups) in cash at the showroom, every later payment in cash to the PM on site, "in store" kept after the
   deposit; not cash = the cash words back to the preset's own for that payment, else e-transfer for the deposit and the PM
-  on site after it. A lone payment due on completion counts as a later one. An `override` schedule is left alone. A saved
+  on site after it. A lone payment due on completion counts as a later one. **The last payment in cash is due "Upon project
+  completion"** (`CASH_FINAL_WHEN`; Albert, same day: "The last payment wording 'if cash' should be 'upon project
+  completion'"; vault `05_decisions/2026-11-30-quote-cash-final-upon-completion`), swapped back to "Within 48 hours of
+  completion" when the option isn't cash; a typed "when" is kept. An `override` schedule is left alone. A saved
   `preset: "cash"` reads as 35 / 35 / 30. Every reader goes through it (`optionPlan()`, `combinedPlan()`, `acceptPlan()`,
   `scheduleFor()`), so the editor, page, PDF, email and acceptance agree; the automatic no-HST schedule is 35 / 35 / 30 with
   the cash words. `ScheduleEditor` takes `cash` and offers each payment only `payChoices(cash)`. Copies already frozen are

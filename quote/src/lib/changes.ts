@@ -22,11 +22,27 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "Cash jobs: the last payment is due upon project completion",
+    details: [
+      "On an option with no HST (paid in cash), the last payment now reads \"Upon project completion\" instead of \"Within 48 hours of completion\". It is still paid in cash to the PM on site. Turn HST on and it goes back to the 48 hours. Wording you typed yourself is kept.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "fixed",
     title: "Won jobs with no payment plan no longer hide under Nothing to do",
     details: [
       "A job won outside the app (in the store or in GHL) has no contract on its quote, so the Won list had no stages to check and called it Paid up to date, folded away under Nothing to do.",
       "It now reads No payment plan with the balance owing against Notion's Value Approx: in Act now once it is on site or starts this week, otherwise in Coming up. Once it is paid in full it goes to Nothing to do as before.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "The bundle discount has its own card",
+    details: [
+      "The bundle discount is no longer inside Combined options. It has its own orange Bundle discount card right under it in the editor, and its header shows what is set. Open it to type the amounts, then tick a combination to see which discount applies, the total after it and the margin. Combined options is back to the combined payment schedule only, and its total still takes the bundle off.",
     ],
   },
   {
