@@ -1,6 +1,7 @@
 import { LINE, OPTION, VERSION } from "@/lib/airtable/fields";
 import { sectionOf } from "@/lib/calc";
 import { cleanSchedule, sameSchedule, scheduleField, versionScheduleField } from "@/lib/pricing/schedule";
+import { bundleField, cleanBundle, sameBundle } from "@/lib/pricing/bundle";
 import { levelOf } from "@/lib/pricing/service";
 import { partValue, scopeValue } from "./scope";
 import type { EditorLine, EditorOption, EditorQuote } from "@/lib/editor/model";
@@ -131,6 +132,7 @@ export function cleanEditorQuote(raw: unknown): EditorQuote {
     showHst: r.showHst !== false,
     schedule: cleanSchedule(r.schedule),
     ...(cleanSchedule(r.combined) ? { combined: cleanSchedule(r.combined) } : {}),
+    ...(cleanBundle(r.bundle) ? { bundle: cleanBundle(r.bundle) } : {}),
     options,
   };
 }
@@ -220,6 +222,9 @@ export function planSave(original: EditorQuote | null, edited: EditorQuote): Sav
   // Since 2026-11-26 the same field also holds the combined schedule.
   const versionField = versionScheduleField(edited.schedule, edited.combined);
   if (original ? !sameSchedule(original.schedule, edited.schedule) || !sameSchedule(original.combined, edited.combined) : versionField !== null) plan.version[VERSION.paymentSchedule] = versionField;
+  // The bundle discount (2026-11-30), its own field; blank when there is none. Locked option ids are renamed in carryOut().
+  const bundle = bundleField(edited.bundle);
+  if (original ? !sameBundle(original.bundle, edited.bundle) : bundle !== null) plan.version[VERSION.bundle] = bundle;
 
   const oldOptions = new Map((original?.options ?? []).map((o, i) => [o.id, { o, i }]));
   const oldLines = new Map((original?.options ?? []).flatMap((o) => o.lines.map((l, i) => [l.id, { l, i, option: o.id }] as const)));
@@ -299,7 +304,9 @@ export function fingerprint(q: EditorQuote): string {
   // A schedule joins the fingerprint only when it isn't the default, so versions saved before it existed keep theirs (2026-10-27).
   const sched = scheduleField(q.schedule);
   const combined = scheduleField(q.combined);
-  const s = JSON.stringify({ d: q.discountRate, h: q.showHst, r: q.discountReason ?? null, i: !!q.itemised, ...(sched ? { s: sched } : {}), ...(combined ? { c: combined } : {}), o: q.options });
+  // The bundle discount (2026-11-30) joins only when set, so versions saved before it keep their fingerprint.
+  const bundle = bundleField(q.bundle);
+  const s = JSON.stringify({ d: q.discountRate, h: q.showHst, r: q.discountReason ?? null, i: !!q.itemised, ...(sched ? { s: sched } : {}), ...(combined ? { c: combined } : {}), ...(bundle ? { b: bundle } : {}), o: q.options });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

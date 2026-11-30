@@ -5,7 +5,8 @@ import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
 import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed, useViewReport } from "@/components/ViewedOptions";
-import { hstOn, hstWhere, leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
+import { BUNDLE_LABEL, bundleTaken } from "@/lib/pricing/bundle";
+import { offeredBundle, hstOn, hstWhere, leadPrice, optionNo, optionTitle, partKeys, partOf, partWords, rangeText, stageNote, stagesOf, type CopyOption, type CustomerCopy } from "@/lib/send/copy";
 
 /**
  * The payment schedule once, at the end of the customer's page (Albert, 2026-11-26: "The payment option on the customer
@@ -35,7 +36,9 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
   });
   const chosen = options.filter((x) => picks.includes(x.index));
   const ranged = chosen.some((x) => x.o.range);
-  const total = chosen.reduce((a, x) => a + x.o.totals.total, 0);
+  // The bundle discount on what is chosen (2026-11-30); a preliminary's copy never has one.
+  const taken = ranged ? null : bundleTaken(offeredBundle(copy), chosen.map((x) => ({ part: x.part, ref: x.o.ref ?? null, subtotal: x.o.totals.subtotal, hst: x.o.totals.hst, hstAll: hstOn(copy, x.o.totals) === "all" })));
+  const total = chosen.reduce((a, x) => a + x.o.totals.total, 0) - (taken ? taken.money.amount + taken.money.hstOff : 0);
   const lines = useMemo((): { label: string; note: string; bare: string; figure: string; kind: string; pay: PayHow; amount: number | null }[] => {
     const picked = chosen.map((x) => ({ plan: x.o.plan, planFacts: x.o.planFacts, stages: stagesOf(x.o) }));
     if (!picked.length) return [];
@@ -59,7 +62,7 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
   // Each option's price beside its name, as on its tab, and what the chosen ones add up to before the schedule (Albert,
   // 2026-11-28: "add in the dollar cost next to the option names… show the addition of both -> total").
   const price = (o: CopyOption) => (o.range ? rangeText(o.range.low, o.range.high) : `${money(leadPrice(copy, o.totals).amount)} ${leadPrice(copy, o.totals).tag}`);
-  const hst = chosen.reduce((a, x) => a + x.o.totals.hst, 0);
+  const hst = chosen.reduce((a, x) => a + x.o.totals.hst, 0) - (taken?.money.hstOff ?? 0);
   // Which option the HST is on, and whether only on its materials (2026-11-28).
   const hstNote = hstWhere(chosen.map((x) => ({ no: optionNo(copy, x.index), on: hstOn(copy, x.o.totals) })));
   const sumRange = (k: "lowWithHst" | "highWithHst") => chosen.reduce((a, x) => a + (x.o.range ? x.o.range[k] : x.o.totals.total), 0);
@@ -106,6 +109,12 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
               <dd>{x.o.range ? rangeText(x.o.range.low, x.o.range.high) : money(x.o.totals.subtotal)}</dd>
             </div>
           ))}
+          {taken && (
+            <div className="acc-bundle">
+              <dt>{BUNDLE_LABEL}</dt>
+              <dd>&minus;{money(taken.money.amount)}</dd>
+            </div>
+          )}
           {!ranged && (
             <div>
               <dt>

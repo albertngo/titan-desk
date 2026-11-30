@@ -183,7 +183,7 @@ describe("payment schedule: the money (calc.ts)", () => {
   it("picks the schedule by HST when the version has none (2026-11-05)", () => {
     // Nothing taxed anywhere: cash, never e-transfer.
     const cash = autoSchedule([{ lines: [install, untaxedFloor], showHst: false }]);
-    expect(cash.preset).toBe("cash");
+    expect(cash.preset).toBe("35-35-30");
     expect(cash.stages.map((x) => x.pay)).toEqual(["cash", "cashOnsite", "cashOnsite"]);
     // HST on the material only: the material first.
     expect(autoSchedule([{ lines: [install, floor], showHst: false }]).preset).toBe("materials");
@@ -471,5 +471,43 @@ describe("where the HST is, under the HST line (2026-11-28)", () => {
     expect(hstWhere([{ no: 2, on: "part" }])).toBe("on part of Option 2 only");
     expect(hstWhere([{ no: 1, on: "all" }, { no: 3, on: "all" }])).toBeNull();
     expect(hstWhere([{ no: 1, on: null }])).toBeNull();
+  });
+});
+
+describe("fewer presets, and the cash words follow the option (Albert, 2026-11-30)", () => {
+  it("offers 35 / 35 / 30, the material deposit and paid on completion; the rest only still read", async () => {
+    const { OFFERED_PRESETS } = await import("../src/lib/pricing/schedule");
+    expect(OFFERED_PRESETS).toEqual(["35-35-30", "materials", "completion"]);
+    expect(cleanSchedule(JSON.stringify(PRESETS["50-50"].schedule()))?.preset).toBe("50-50");
+  });
+
+  it("on a cash option every payment is in cash; on any other the cash words go back to the preset's own", async () => {
+    const { payFollowsHst, payChoices } = await import("../src/lib/pricing/schedule");
+    const cash = payFollowsHst(defaultSchedule(), true);
+    expect(cash.stages.map((x) => x.pay)).toEqual(["cash", "cashOnsite", "cashOnsite"]);
+    expect(payFollowsHst(cash, false)).toEqual(defaultSchedule());
+    // The material deposit: the deposit and its top-up in cash, then the PM on site in cash; and back.
+    const m = payFollowsHst(PRESETS.materials.schedule(), true);
+    expect(m.stages.map((x) => x.pay)).toEqual(["cash", "cash", "cashOnsite", "cashOnsite"]);
+    expect(payFollowsHst(m, false)).toEqual(PRESETS.materials.schedule());
+    // Paid on completion is one later payment, to the PM on site.
+    expect(payFollowsHst(PRESETS.completion.schedule(), true).stages[0].pay).toBe("cashOnsite");
+    // A schedule saved as the old Cash preset reads as 35 / 35 / 30 either way.
+    expect(payFollowsHst(PRESETS.cash.schedule(), true)).toEqual(cash);
+    expect(payFollowsHst(PRESETS.cash.schedule(), false)).toEqual(defaultSchedule());
+    // Kept against the rule on purpose: left as it is.
+    const kept = { ...defaultSchedule(), override: true };
+    expect(payFollowsHst(kept, true)).toBe(kept);
+    // A custom one with nothing of its own to go back to: e-transfer for the deposit, the PM on site after it.
+    expect(payFollowsHst({ ...cash, preset: "custom" }, false).stages.map((x) => x.pay)).toEqual(["etransfer", "onsite", "onsite"]);
+    expect(payChoices(true)).toEqual(["cash", "cashOnsite", "instore"]);
+    expect(payChoices(false)).toEqual(["etransfer", "onsite", "instore"]);
+  });
+
+  it("an option's own schedule follows its HST wherever it is read", async () => {
+    const { optionPlan } = await import("../src/lib/pricing/schedule");
+    const picked = PRESETS.materials.schedule();
+    expect(optionPlan(null, picked, { lines: [install, untaxedFloor], showHst: false }).stages[0].pay).toBe("cash");
+    expect(optionPlan(null, picked, { lines: [install, floor], showHst: true })).toEqual(picked);
   });
 });

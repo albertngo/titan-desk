@@ -180,13 +180,14 @@ describe("before sending", () => {
   });
 
   it("refuses a schedule that goes against the HST rules (2026-11-05: \"flag and block the send\")", () => {
-    // Nothing taxed: an e-transfer schedule picked by hand is refused; the automatic (cash) one goes.
+    // Nothing taxed: an e-transfer schedule picked by hand takes the cash words on its own (2026-11-30), so it goes, as does
+    // the automatic one. Only one kept against the rule on purpose keeps its e-transfer, and that goes too.
     const noHst = (schedule: Quote["schedule"]) => {
       const opt = q.options.map((o) => option(o.name, o.lines, 0.1, false));
       const v = quote({ showHst: false, options: opt, schedule });
       return sendProblems(v, { ...ok, base: fingerprint(fromQuote(v)) }, { ...ctx, fingerprint: fingerprint(fromQuote(v)) });
     };
-    expect(noHst(defaultSchedule()).join(" ")).toMatch(/nothing carries HST, so the rule is to be paid in cash, but Deposit is set to e-transfer/);
+    expect(noHst(defaultSchedule())).toEqual([]);
     expect(noHst(null)).toEqual([]);
     expect(noHst(PRESETS.cash.schedule())).toEqual([]);
     // Kept anyway (2026-11-26): the send goes.

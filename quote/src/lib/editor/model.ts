@@ -6,6 +6,7 @@
 import { HST_RATE, lineTotal, optionHst, optionTotals, PRIVATE_SECTION, round2, sectionOf, SECTIONS, type LineInput } from "@/lib/calc";
 import { ACCEPTED_LINE, CONTRACTOR_LINE, contractorAmount, DISCOUNTS_SECTION, grossOf, isAcceptedLine, isAdjustmentLine, isContractorLine, isDiscountLine, PRICE_ADJUSTMENT, priceAtMargin, priceAtTotalDiscount } from "@/lib/pricing/discounts";
 import type { PaymentSchedule } from "@/lib/pricing/schedule";
+import { renameBundle, type BundleDiscount } from "@/lib/pricing/bundle";
 import { levelApplies, levelOf, levelPrice, type ServiceLevel } from "@/lib/pricing/service";
 import { partKey } from "@/lib/quotes/scope";
 import { STAIR_UNITS } from "./stairGroups";
@@ -105,6 +106,8 @@ export type EditorQuote = {
   schedule?: PaymentSchedule | null;
   /** The combined schedule (2026-11-26): for two or more options accepted together; null or absent = automatic on them. */
   combined?: PaymentSchedule | null;
+  /** The bundle discount (2026-11-30): dollars off two or more Parts taken together; null or absent = none. */
+  bundle?: BundleDiscount | null;
   options: EditorOption[];
 };
 
@@ -985,6 +988,13 @@ export function setCombinedSchedule(q: EditorQuote, combined: PaymentSchedule | 
   return { ...q, combined };
 }
 
+/** The bundle discount (2026-11-30): null clears it. Changes no option. */
+export function setBundle(q: EditorQuote, bundle: BundleDiscount | null): EditorQuote {
+  const { bundle: _old, ...rest } = q;
+  void _old;
+  return bundle ? { ...rest, bundle } : rest;
+}
+
 /**
  * The private line the accepted price adds when it is above the list price (2026-10-22). Known by
  * its words: rename it and it is an ordinary private line the accepted price no longer touches.
@@ -1401,7 +1411,12 @@ export const draftKey = (q: Pick<EditorQuote, "quoteRecordId">) => `titan-quote-
  */
 export function renameIds(q: EditorQuote, ids: Readonly<Record<string, string>>): EditorQuote {
   if (Object.keys(ids).length === 0) return q;
-  return { ...q, options: q.options.map((o) => ({ ...o, id: ids[o.id] ?? o.id, lines: o.lines.map((l) => (ids[l.id] ? { ...l, id: ids[l.id] } : l)) })) };
+  // The options a bundle rule is locked to follow their ids (2026-11-30).
+  return {
+    ...q,
+    ...(q.bundle ? { bundle: renameBundle(q.bundle, ids) } : {}),
+    options: q.options.map((o) => ({ ...o, id: ids[o.id] ?? o.id, lines: o.lines.map((l) => (ids[l.id] ? { ...l, id: ids[l.id] } : l)) })),
+  };
 }
 
 /** `ids` the other way round: Airtable's record back to the editor's own id. */
@@ -1473,6 +1488,7 @@ export function fromQuote(quote: Quote): EditorQuote {
     itemised: quote.itemised ?? false,
     schedule: quote.schedule ?? null,
     ...(quote.combined ? { combined: quote.combined } : {}),
+    ...(quote.bundle ? { bundle: quote.bundle } : {}),
     options: quote.options.map((o) => ({
       id: o.id,
       name: o.name,

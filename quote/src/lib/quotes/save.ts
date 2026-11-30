@@ -3,9 +3,10 @@ import { optionHst } from "@/lib/calc";
 import { requireQuoterPerson } from "@/lib/auth";
 import { AirtableError, createRecord, createRecords, getRecord, listByIds, updateRecord, updateRecords } from "@/lib/airtable/client";
 import { LINE, OPTION, QUOTE, T, VERSION } from "@/lib/airtable/fields";
-import { fromQuote, type EditorQuote } from "@/lib/editor/model";
+import { discountLine, fromQuote, type EditorQuote } from "@/lib/editor/model";
 import { versionLabel } from "@/lib/link/identity";
 import { restagedSchedule, scheduleProblems } from "@/lib/pricing/schedule";
+import { BUNDLE_LABEL, bundleField, cleanBundle, renameBundle } from "@/lib/pricing/bundle";
 import { parseAcceptance } from "@/lib/accept/plan";
 import { contractVersions } from "@/lib/contract/model";
 import type { Quote, QuoteOption } from "./types";
@@ -225,6 +226,12 @@ export async function makeChange(versionId: string): Promise<SaveResult> {
     return [own(it.ref ? v?.options.find((o) => o.id === it.ref) : v?.options.length === 1 ? v.options[0] : undefined)];
   });
   const parts0 = taken;
+  // Each option's share of the bundle discount (2026-11-30), in the same order: on the change it is a discount line.
+  const shares = contract.items.flatMap((it) => {
+    const v = sources.get(it.versionId);
+    if (it.via === "change" && v && v.options.filter((o) => !o.notOffered).length > 1) return v.options.filter((o) => !o.notOffered).map(() => 0);
+    return [it.bundle ?? 0];
+  });
   if (taken.length === 0 || taken.some((o) => !o)) return { ok: false, message: "The accepted option isn't on this version any more, so a change can't start from it." };
   // Each option the customer has stays its own option on the change (Albert, 2026-10-31: "all options should stay
   // separate"), so the customer can tell which work is for which part of the home; one schedule on the whole.
@@ -236,7 +243,11 @@ export async function makeChange(versionId: string): Promise<SaveResult> {
   // Ticked add-ons are part of the work now; the ones the customer didn't take are gone.
   const took = new Set(contract.items.flatMap((i) => i.addOns).map((a) => a.description.replace(/\s+/g, " ").trim().toLowerCase()));
   const kept = (o: QuoteOption) => o.lines.flatMap((l) => (l.include ? [l] : took.has((l.description ?? "").replace(/\s+/g, " ").trim().toLowerCase()) ? [{ ...l, include: true }] : []));
-  const edited = cleanEditorQuote({ ...fromQuote({ ...from, options: parts.map((o) => ({ ...o, lines: kept(o) })) }), schedule: restagedSchedule(stages) });
+  // The bundle discount the customer was given stays as a "Bundle discount" line on each option, and the change carries
+  // no bundle rules of its own (2026-11-30): it is the project as agreed, so nothing is taken off twice.
+  const opened = fromQuote({ ...from, bundle: null, options: parts.map((o) => ({ ...o, lines: kept(o) })) });
+  const withShares = { ...opened, options: opened.options.map((o, i) => (shares[i] > 0 ? { ...o, lines: [...o.lines, discountLine(BUNDLE_LABEL, shares[i])] } : o)) };
+  const edited = cleanEditorQuote({ ...withShares, schedule: restagedSchedule(stages) });
 
   const quote = await getRecord(T.quotes, from.link.quoteRecordId);
   const siblings = await listByIds(T.versions, ids(quote.fields[QUOTE.versions]), [VERSION.version, VERSION.changeNo, VERSION.status, VERSION.sentAt]);
@@ -306,6 +317,15 @@ async function carryOut(versionId: string, plan: SavePlan): Promise<SaveResult> 
       if (o.client) ids[o.client] = made[i].id;
     });
     const resolve = (ref: string) => optionId.get(ref) ?? ref;
+    // A bundle rule locked to an option made just now (2026-11-30) names its new record, not the editor's id.
+    const bundle = plan.version[VERSION.bundle];
+    if (typeof bundle === "string" && plan.createOptions.length) {
+      const renamed = bundleField(renameBundle(cleanBundle(bundle)!, ids));
+      if (renamed !== bundle) {
+        await updateRecord(T.versions, versionId, { [VERSION.bundle]: renamed });
+        count(1);
+      }
+    }
 
     await updateRecords(T.options, plan.updateOptions, count);
     const lines = await createRecords(

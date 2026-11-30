@@ -1190,6 +1190,45 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (layout A):** on the customer's page, a first stage followed by top-ups (`depositSplit()`) shows as one outlined
   Deposit with its total and each part's payment method (`DepositParts`), in the bottom schedule card, the Accept panel
   and an option's own schedule.
+- **The bundle discount (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-bundle-discount`: "if the client
+  picks the two options, what bulk discount can be applied to the overall project"; "something more granular and
+  assignable; like specifics, and anything falling out of that is to the default option"; "Set dollar amount but manually
+  set. never auto set"; "No combined discount for Preliminaries"; "Bundle Discount is good").** Quote Versions → **Bundle
+  Discount** (JSON, `bundleField()` / `cleanBundle()` in `src/lib/pricing/bundle.ts`): `any`, the default for any two or more
+  Parts, and `rules`, specific combinations of two or more Parts, each optionally locked to one option per Part (`pins`,
+  Part to option id). Dollars only, typed by hand, blank = no rule. **Exactly one applies, never stacked** (`bundleFor()`):
+  the rule covering the most Parts the picks fully cover, a locked one before an unlocked one, then the larger; a specific
+  rule wins even when smaller than the default, $0 included; nothing fits = the default. Set in the editor's **Combined
+  options** card (`BundleRules.tsx`), shown with two or more Parts, previewed on that card's ticks with the margin before
+  and after; the blended Financials take it off when the ticks span two or more spaces. A locked option's id follows an
+  autosave or a new version (`renameBundle()` in `renameIds()`, and `carryOut()` after new options are made). **The copy**
+  freezes it (`copyBundle()`, `CustomerCopy.bundle`) on a measured quote only, with two or more Parts sent, keeping only the
+  rules whose Parts and locked options were sent and the locked options' names. **The money** is calc.ts's `bundleMoney()`:
+  shared over the options taken by price before HST, the last priced one taking the rounding, each share working as a
+  discount item (13% off the HST on an option charging HST on everything, nothing off materials-only HST); `withBundle()`
+  puts it in `AcceptedTotals.bundle`. **On acceptance** `buildAcceptance()` takes it from the copy (`copyBundleOn()`), each
+  pick keeps its share (`AcceptedPick.bundle` → `ContractItem.bundle`) and the schedule is worked out on the lower total.
+  The contract's view (`contractView()`) shows it as a "Bundle discount" discount row (every option's own discount rows are
+  kept too, where only the first option's were before) and drops the rules; **Make a change** turns each share into a
+  "Bundle discount" line in that option's Discounts section and clears the change's rules, so nothing comes off twice.
+  **The customer** (`offeredBundle()`: a measured copy still choosing, two or more Parts): a note above the options
+  (`bundleNote()`), "Save $X when you add …" under each price (`nextStep()` / `optionStepWords()`), the Bundle discount row
+  and "Add … and save $X" in the Accept panel and the schedule at the end, the note on the PDF, one line under the email's
+  cards (`bundleEmailLine()`); the text says nothing. Tested in `tests/bundle.test.ts`.
+- **Fewer presets; cash follows the option (Albert, 2026-11-30; vault
+  `05_decisions/2026-11-30-quote-schedule-presets-trimmed-cash-automatic`: "Can we get rid: 35/35/30 (cash), 25/25/25/25,
+  50/50, 100% paid in full. Cash wording selections should be auto applied when the option is already cash/or not").** The
+  editor offers `OFFERED_PRESETS` only: 35 / 35 / 30, Material deposit, Paid on completion (and Custom). The retired presets
+  stay in `PRESETS` so a saved schedule still reads; the dropdown names one "no longer offered". **Cash is no preset**:
+  `payFollowsHst()` in `src/lib/pricing/schedule.ts` puts the pay words on whatever schedule an option has, from `isCash()`
+  (something priced, nothing priced carrying HST; `cashFromFacts()` on a copy's frozen facts): cash = the deposit (first
+  payment and its top-ups) in cash at the showroom, every later payment in cash to the PM on site, "in store" kept after the
+  deposit; not cash = the cash words back to the preset's own for that payment, else e-transfer for the deposit and the PM
+  on site after it. A lone payment due on completion counts as a later one. An `override` schedule is left alone. A saved
+  `preset: "cash"` reads as 35 / 35 / 30. Every reader goes through it (`optionPlan()`, `combinedPlan()`, `acceptPlan()`,
+  `scheduleFor()`), so the editor, page, PDF, email and acceptance agree; the automatic no-HST schedule is 35 / 35 / 30 with
+  the cash words. `ScheduleEditor` takes `cash` and offers each payment only `payChoices(cash)`. Copies already frozen are
+  unchanged. Tested in `tests/schedule.test.ts`.
 - **A schedule per option, the combined schedule, and a final 20% (Albert, 2026-11-26; vault
   `05_decisions/2026-11-26-quote-schedule-per-option-and-combined`).** Each option has its own schedule (Quote Options →
   **Payment Schedule**, JSON; blank = the version's Payment Schedule, which a version saved before then holds for every

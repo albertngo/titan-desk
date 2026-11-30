@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { LineInput, OptionTotals } from "@/lib/calc";
+import { totalsWithBundle, type LineInput, type OptionTotals } from "@/lib/calc";
+import { bundleTaken, BUNDLE_LABEL, type BundleDiscount } from "@/lib/pricing/bundle";
 import { money, pct } from "@/lib/format";
 import { blendDiscountRate, blendedIds, blendTitle, blendTotals, canTick, heldBy, rivalsOf, type BlendOption } from "@/lib/quotes/blend";
 import { useBlendTicks } from "@/lib/quotes/blendTicks";
@@ -62,23 +63,33 @@ export function BlendTick({ blendKey, option, label, among = [] }: { blendKey: s
 }
 
 /** One option's figures, enough to add it into a blend. */
-export type BlendFigures = BlendOption & { name: string; totals: OptionTotals; lines: LineInput[] };
+export type BlendFigures = BlendOption & { name: string; totals: OptionTotals; lines: LineInput[]; hstAll?: boolean };
 
-/** The ticked options' sum, or null when nothing is ticked. */
-export function useBlend(blendKey: string, options: BlendFigures[]) {
+/**
+ * The ticked options' sum, or null when nothing is ticked. Ticked across two or more spaces, the bundle discount that
+ * fits them comes off (2026-11-30), so Financials shows what the customer would pay for them together.
+ */
+export function useBlend(blendKey: string, options: BlendFigures[], bundle: BundleDiscount | null = null) {
   const [ticked] = useBlendTicks(blendKey);
   const ids = blendedIds(options, ticked);
   if (ids.length === 0) return null;
   const picked = options.filter((o) => ids.includes(o.id));
-  const t = blendTotals(picked.map((o) => o.totals));
-  return { t, picked, lines: picked.flatMap((o) => o.lines), title: blendTitle(picked.length) };
+  const taken = bundleTaken(bundle, picked.map((o) => ({ part: o.space ?? o.id, ref: o.id, subtotal: o.totals.subtotal, hst: o.totals.hst, hstAll: o.hstAll ?? true })));
+  const t = totalsWithBundle(blendTotals(picked.map((o) => o.totals)), taken?.money ?? null);
+  return { t, picked, bundle: taken?.money.amount ?? 0, lines: picked.flatMap((o) => o.lines), title: blendTitle(picked.length) };
 }
 
+/** Each ticked option's total, and the bundle discount as its own row when one comes off. */
+const blendParts = (b: NonNullable<ReturnType<typeof useBlend>>) => [
+  ...b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct })),
+  ...(b.bundle > 0 ? [{ name: BUNDLE_LABEL, total: -b.bundle, margin: null }] : []),
+];
+
 /** Financials for the ticked options; the open option's own (children) when nothing is ticked. */
-export function BlendFinancials({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
-  const b = useBlend(blendKey, options);
+export function BlendFinancials({ blendKey, options, customer, bundle = null, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; bundle?: BundleDiscount | null; children: ReactNode }) {
+  const b = useBlend(blendKey, options, bundle);
   if (!b) return <>{children}</>;
-  return <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
+  return <Financials title={b.title} parts={blendParts(b)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />;
 }
 
 /**
@@ -86,10 +97,10 @@ export function BlendFinancials({ blendKey, options, customer, children }: { ble
  * want to see"; vault `05_decisions/2026-11-29-quote-phone-combined-financials`): the strip always shows the option on
  * screen; its sheet has "This option" (children) and "Combined", every option with a checkbox and the blend on top.
  */
-export function BlendSheet({ blendKey, options, customer, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; children: ReactNode }) {
+export function BlendSheet({ blendKey, options, customer, bundle = null, children }: { blendKey: string; options: BlendFigures[]; customer: boolean; bundle?: BundleDiscount | null; children: ReactNode }) {
   const [tab, setTab] = useState<"one" | "combined">("one");
   const [ticked, tick] = useBlendTicks(blendKey);
-  const b = useBlend(blendKey, options);
+  const b = useBlend(blendKey, options, bundle);
   return (
     <>
       <div className="bsheet-seg" role="tablist" aria-label="Which figures">
@@ -154,7 +165,7 @@ export function BlendSheet({ blendKey, options, customer, children }: { blendKey
               );
             })}
           </ul>
-          {b && <Financials title={b.title} parts={b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct }))} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
+          {b && <Financials title={b.title} parts={blendParts(b)} t={b.t} lines={b.lines} discountRate={blendDiscountRate(b.t)} showHst agrees={null} customer={customer} hideSchedule />}
         </div>
       )}
     </>

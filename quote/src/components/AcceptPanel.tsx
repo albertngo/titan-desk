@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { acceptAction } from "@/app/c/[token]/actions";
-import { acceptedTotals } from "@/lib/calc";
+import { acceptedTotals, withBundle } from "@/lib/calc";
+import { BUNDLE_LABEL, bundleTaken, nextStep, stepWords, type CopyBundle } from "@/lib/pricing/bundle";
 import { money } from "@/lib/format";
 import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed, useViewReport } from "@/components/ViewedOptions";
@@ -34,6 +35,9 @@ export type AcceptOption = {
   addOns: { key: string; description: string; amount: number; taxed: boolean }[];
   /** The frozen stages' amounts, so a material deposit keeps its dollars when add-ons are ticked. */
   frozen: { amount: number | null; when?: string }[];
+  /** Its Quote Options record and whether it charges HST on everything (2026-11-30), for the bundle discount. */
+  ref?: string | null;
+  hstAll?: boolean;
   /** Its own schedule, and what the combined one needs (2026-11-26). Absent on a copy frozen before then. */
   plan?: PaymentSchedule;
   planFacts?: ScheduleFacts;
@@ -45,6 +49,7 @@ export function AcceptPanel({
   options,
   schedule,
   combined = null,
+  bundle = null,
   terms,
   defaultPicks,
 }: {
@@ -55,6 +60,8 @@ export function AcceptPanel({
   schedule: PaymentSchedule;
   /** The version's combined schedule (2026-11-26), for two or more options taken together; null = automatic on them. */
   combined?: PaymentSchedule | null;
+  /** The copy's bundle discount (2026-11-30), on two or more Parts taken together; null = none. */
+  bundle?: CopyBundle | null;
   /** The Project Expectations shown: its Terms Versions row goes back with the Accept, so a newer one since is caught. */
   terms: { id: string; label: string; href: string };
   /** What starts chosen: an option index per Part. */
@@ -73,10 +80,13 @@ export function AcceptPanel({
   const chosen = useMemo(() => options.filter((x) => picks.includes(x.index)), [options, picks]);
   const addOns = chosen.flatMap((x) => x.addOns);
 
+  // The bundle discount (2026-11-30), exactly as buildAcceptance() will take it from the same copy.
+  const taken = useMemo(() => bundleTaken(bundle, chosen.map((x) => ({ part: x.part, ref: x.ref ?? null, subtotal: x.subtotal, hst: x.hst, hstAll: x.hstAll ?? false }))), [bundle, chosen]);
+  const step = useMemo(() => nextStep(bundle, chosen.map((x) => ({ part: x.part, ref: x.ref ?? null })), options.map((x) => ({ part: x.part, ref: x.ref ?? null, name: x.name }))), [bundle, chosen, options]);
   const totals = useMemo(() => {
     const sent = { subtotal: chosen.reduce((a, x) => a + x.subtotal, 0), hst: chosen.reduce((a, x) => a + x.hst, 0) };
-    return acceptedTotals(sent, addOns.filter((a) => ticked.includes(a.key)));
-  }, [chosen, addOns, ticked]);
+    return withBundle(acceptedTotals(sent, addOns.filter((a) => ticked.includes(a.key))), taken?.money ?? null);
+  }, [chosen, addOns, ticked, taken]);
   // The schedule follows what is chosen (Albert, 2026-11-26): one option's own, or the combined one on two or more.
   const stages = useMemo(() => acceptStages(chosen.map((x) => ({ plan: x.plan, planFacts: x.planFacts, stages: x.frozen })), combined, schedule, totals.total).stages, [chosen, combined, schedule, totals.total]);
   // Which option the HST is on (2026-11-28); a taxed add-on ticked on an option otherwise without full HST makes it "part".
@@ -166,7 +176,14 @@ export function AcceptPanel({
           ))}
         </fieldset>
       )}
+      {step && chosen.length > 0 && <p className="acc-bundle-step">{stepWords(step, taken?.match.amount ?? 0)}</p>}
       <dl className="acc-sum">
+        {taken && (
+          <div className="acc-bundle">
+            <dt>{BUNDLE_LABEL}</dt>
+            <dd>&minus;{money(taken.money.amount)}</dd>
+          </div>
+        )}
         <div>
           <dt>Price before HST</dt>
           <dd>{money(totals.subtotal)}</dd>
