@@ -10,6 +10,7 @@ import { buildCatalogue, materialWords, rankProducts } from "@/lib/editor/model"
 import { stairLineUom } from "@/lib/editor/stairGroups";
 import { parseAcceptance } from "@/lib/accept/plan";
 import { cleanCombined, cleanSchedule } from "@/lib/pricing/schedule";
+import { cleanBundle } from "@/lib/pricing/bundle";
 import { isStairMethod, isStairType } from "@/lib/quick/stairs";
 import { roomsRaw } from "@/lib/rooms/log";
 import { floorSheetRaw } from "@/lib/floorsheet/sheet";
@@ -305,6 +306,7 @@ export async function getQuote(id: string): Promise<Quote | null> {
     itemised: bool(f[VERSION.itemised]),
     schedule: cleanSchedule(str(f[VERSION.paymentSchedule])),
     combined: cleanCombined(str(f[VERSION.paymentSchedule])),
+    bundle: cleanBundle(str(f[VERSION.bundle])),
     acceptance: parseAcceptance(str(f[VERSION.acceptance])),
     changeNo: num(f[VERSION.changeNo]),
     fromVersion: source[0] ? num(source[0].fields[VERSION.version]) : null,

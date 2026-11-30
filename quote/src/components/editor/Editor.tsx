@@ -49,7 +49,7 @@ import { manualLine,
   setServiceLevel,
   settleContractor,
   holdAccepted,
-  setCombinedSchedule,
+  setBundle, setCombinedSchedule,
   setOptionSchedule,
   setAllHst,
   setOptionHst,
@@ -529,7 +529,7 @@ export default function Editor({
   const blendKey = customer ? null : version.id;
   const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines })),
+    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines, hstAll: o.showHst ?? quote.showHst })),
     [quote, acceptedSet],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
@@ -1387,7 +1387,7 @@ export default function Editor({
               {/* The strip is always the option on screen; its sheet's Combined tab adds options up (2026-11-29). */}
               <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
                 {blendKey ? (
-                  <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer}>
+                  <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
                     <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
                   </BlendSheet>
                 ) : (
@@ -2018,6 +2018,9 @@ export default function Editor({
               discountRate={quote.discountRate}
               combined={quote.combined ?? null}
               onChange={(next) => apply(setCombinedSchedule(quote, next))}
+              bundle={quote.bundle ?? null}
+              measured={measured}
+              onBundle={(next) => apply(setBundle(quote, next))}
             />
             </Ph>
           )}
@@ -2031,7 +2034,7 @@ export default function Editor({
           {option && t && (
             <Ph tab="none">
               {blendKey ? (
-                <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer}>
+                <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
                   <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
                 </BlendFinancials>
               ) : (

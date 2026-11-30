@@ -10,7 +10,7 @@ import { termsHref, termsLabel } from "@/lib/accept/terms";
 import { defaultSchedule } from "@/lib/pricing/schedule";
 import { acceptConfigured } from "@/lib/quotes/acceptClient";
 import { customerQuote } from "@/lib/quotes/customer";
-import { acceptedPdfName, offersPdf, hstOn, partKeys, partOf, pdfName, stagesOf, optionNo, optionTitle } from "@/lib/send/copy";
+import { acceptedPdfName, offersPdf, offeredBundle, hstOn, partKeys, partOf, pdfName, stagesOf, optionNo, optionTitle } from "@/lib/send/copy";
 
 /** A customer's quote, opened from the link in their email or text. Customer deployment only. */
 
@@ -72,6 +72,8 @@ export default async function CustomerQuotePage({ params, searchParams }: { para
     subtotal: o.totals.subtotal,
     hst: o.totals.hst,
     hstOn: hstOn(copy, o.totals),
+    ref: o.ref ?? null,
+    hstAll: hstOn(copy, o.totals) === "all",
     part: partOf(o),
     addOns: addOnsOf(copy, index),
     frozen: stagesOf(o).map((s) => ({ amount: s.amount, when: s.when })),
@@ -104,6 +106,7 @@ export default async function CustomerQuotePage({ params, searchParams }: { para
               options={options}
               schedule={copy.paymentSchedule ?? defaultSchedule()}
               combined={copy.combinedPlan ?? null}
+              bundle={offeredBundle(copy)}
               terms={{ id: terms.id, label: termsLabel(terms.on), href: termsHref(token) }}
               defaultPicks={defaults}
             />

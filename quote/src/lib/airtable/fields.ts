@@ -151,6 +151,8 @@ export const VERSION = {
   editLog: "fldvoKc0aiv9xktcg",
   /** 2026-10-27: the payment schedule as JSON (src/lib/pricing/schedule.ts); blank = 35 / 35 / balance. */
   paymentSchedule: "fldz0pG0gxLgzIs7p",
+  /** 2026-11-30: the bundle discount as JSON (src/lib/pricing/bundle.ts); blank = none. */
+  bundle: "fldMKi5vwMXZekxhq",
   /**
    * Acceptance (2026-10-27): the record of the customer's yes, as JSON (src/lib/accept/plan.ts), the
    * option it was for, and the day. Written once, by the app, when the version becomes Accepted.

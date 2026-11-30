@@ -5,7 +5,8 @@ import { changeWords, paidLeft, signedMoney } from "@/lib/change/diff";
 import type { Payment } from "@/lib/billing/doc";
 import { round2 } from "@/lib/calc";
 import { PAGE, PdfDoc, textWidth, wrap, type Rgb } from "./pdfDoc";
-import { discountRows, optionEntries, optionNo, optionTitle, hstOf, hstRow, isLump, isSplit, scopeOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyText, type CustomerCopy } from "./copy";
+import { bundleNote } from "@/lib/pricing/bundle";
+import { offeredBundle, discountRows, optionEntries, optionNo, optionTitle, hstOf, hstRow, isLump, isSplit, scopeOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyText, type CustomerCopy } from "./copy";
 
 /**
  * The quote as a PDF, drawn from the customer copy only (never from live lines), so the file
@@ -200,9 +201,13 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
   }
 
   const lumpNote = "Priced as one sum for the project. The items listed show what it includes.";
+  // The bundle discount (2026-11-30), as the link says it above the options; never on an invoice or a contract.
+  const bundle = bill ? null : bundleNote(offeredBundle(copy));
+  const bundleText = bundle ? `${bundle.title} ${bundle.body}${bundle.list.length ? ` ${bundle.list.join(". ")}.` : ""} The bundle discount comes off when you accept the areas together.` : null;
   for (const note of [
     copy.basis === "Preliminary" ? prelimNote(copy) : null,
     isLump(copy) ? lumpNote : null,
+    bundleText,
   ]) {
     if (!note) continue;
     const lines = wrap(note, "R", 9, RIGHT - M - 24);

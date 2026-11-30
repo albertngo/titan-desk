@@ -301,7 +301,62 @@ export function stageAmountProblems(stages: StageAmount[], optionName: string): 
 /** An add-on the customer ticks when accepting: the price it was shown at (before HST) and whether HST is charged on it. */
 export type AddOnInput = { amount: number; taxed: boolean };
 
-export type AcceptedTotals = { subtotal: number; hst: number; total: number };
+/**
+ * `bundle` (Albert, 2026-11-30): the bundle discount taken off, in dollars (positive), when two or more Parts were
+ * accepted together; already out of `subtotal`, `hst` and `total`. Absent = none, as on every record before then.
+ */
+export type AcceptedTotals = { subtotal: number; hst: number; total: number; bundle?: number };
+
+/* ---------- the bundle discount (Albert, 2026-11-30; vault 05_decisions/2026-11-30-quote-bundle-discount) ---------- */
+
+/** One option taken in a bundle, as it was sent: its price before HST and its HST, and whether it charges HST on everything. */
+export type BundleTake = { subtotal: number; hst: number; hstAll: boolean };
+
+/** The bundle discount's money: what comes off, each option's share of it (in the order given), and the HST that goes with it. */
+export type BundleMoney = { amount: number; shares: number[]; hstOff: number };
+
+/**
+ * The bundle discount spread over the options taken (2026-11-30): in proportion to each one's price before HST, the
+ * last priced one taking the rounding, never more than they come to. Each share works as a discount item on its option:
+ * on an option that charges HST on everything it lowers the HST at 13%; on one with HST on its materials only, or none,
+ * it lowers nothing, as a discount line never did there. Null when there is nothing to take off, or fewer than two.
+ */
+export function bundleMoney(amount: number, options: BundleTake[]): BundleMoney | null {
+  if (options.length < 2) return null;
+  const weights = options.map((o) => Math.max(0, o.subtotal));
+  const base = round2(weights.reduce((a, b) => a + b, 0));
+  const off = round2(Math.min(Math.max(0, amount), base));
+  if (!(off > 0)) return null;
+  const shares = weights.map((w) => round2((off * w) / base));
+  const last = weights.map((w, i) => (w > 0 ? i : -1)).filter((i) => i >= 0).at(-1)!;
+  shares[last] = round2(shares[last] + round2(off - shares.reduce((a, b) => a + b, 0)));
+  const hstOff = round2(options.reduce((a, o, i) => a + (o.hstAll ? round2(o.hst - round2((o.subtotal - shares[i]) * HST_RATE)) : 0), 0));
+  return { amount: off, shares, hstOff };
+}
+
+/** Option totals (a blend of them, in Financials) with the bundle discount taken off as one more discount (2026-11-30). */
+export function totalsWithBundle(t: OptionTotals, b: BundleMoney | null): OptionTotals {
+  if (!b) return t;
+  const subtotal = round2(t.subtotal - b.amount);
+  const hst = round2(t.hst - b.hstOff);
+  return {
+    ...t,
+    discount: round2(t.discount - b.amount),
+    subtotal,
+    profit: round2(subtotal - t.cost),
+    marginPct: subtotal > 0 ? round(((subtotal - t.cost) / subtotal) * 100, 1) : null,
+    hst,
+    total: round2(subtotal + hst),
+  };
+}
+
+/** Accepted totals with the bundle discount taken off (2026-11-30). The same totals when there is none. */
+export function withBundle(t: AcceptedTotals, b: BundleMoney | null): AcceptedTotals {
+  if (!b) return t;
+  const subtotal = round2(t.subtotal - b.amount);
+  const hst = round2(t.hst - b.hstOff);
+  return { subtotal, hst, total: round2(subtotal + hst), bundle: b.amount };
+}
 
 /**
  * What the customer agrees to when accepting an option (Albert, 2026-10-27: "tick to add"): the

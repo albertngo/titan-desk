@@ -1147,6 +1147,22 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .ed-combined-picks legend { font-size: 12px; font-weight: 600; color: var(--fg-dim); padding: 0 4px; }
 .ed-combined-picks label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .ed-combined-sum { margin: 0; font-size: 13.5px; }
+/* The bundle discount's rules (2026-11-30), in the Combined options card. */
+.ed-bundle { display: grid; gap: 8px; border-top: 1px solid var(--combo-line); padding-top: 10px; }
+.ed-bundle h4 { margin: 0; font-size: 13.5px; }
+.ed-bundle .note { margin: 0; }
+.ed-bundle-warn { color: var(--bad) !important; font-style: normal !important; }
+.ed-bundle-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.ed-bundle-row.rule { grid-template-columns: 1fr auto auto; }
+.ed-bundle-parts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ed-bundle-parts > span { display: inline-flex; gap: 6px; align-items: center; }
+.ed-bundle-parts > span:not(.on) { color: var(--fg-dim); }
+.ed-bundle-parts select { font: inherit; font-size: 12px; padding: 2px 4px; max-width: 180px; }
+.ed-bundle-amt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.ed-bundle-amt input { width: 92px; font: inherit; padding: 4px 6px; text-align: right; }
+.ed-bundle-add { justify-self: start; }
+.ed-bundle-sum { margin: 0; font-size: 13.5px; }
+@media (max-width: 560px) { .ed-bundle-row.rule { grid-template-columns: 1fr auto; } .ed-bundle-row.rule .ed-bundle-parts { grid-column: 1 / -1; } }
 .cq-plan h2 { margin: 0; font-size: 20px; }
 .cq-plan fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cq-plan legend { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-faint); margin-bottom: 4px; }
@@ -3298,3 +3314,14 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
   .pr-acts { grid-area: acts; justify-content: flex-start; }
   .pr-more { margin-left: 16px; }
 }
+
+/* The bundle discount on the customer page (Albert, 2026-11-30): a note above the options, one line under each price. */
+.cq .cq-bundle { display: grid; gap: 8px; padding: 20px 24px; background: #fbf1ea; border-color: rgba(182, 83, 42, .35); }
+.cq .cq-bundle h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.cq .cq-bundle p { margin: 0; font-size: 16px; }
+.cq .cq-bundle ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }
+.cq .cq-bundle .cq-bundle-how { font-size: 14px; color: var(--fg-dim); }
+.cq .cq-bundle-step { margin: -8px 24px 24px; font-size: 15px; font-weight: 500; color: var(--orange-fill, #b6532a); }
+@media (max-width: 560px) { .cq .cq-bundle { padding: 16px; } .cq .cq-bundle-step { margin-left: 16px; margin-right: 16px; } }
+.cq .acc-bundle dt, .cq .acc-bundle dd { color: var(--orange-fill) !important; font-weight: 500; }
+.cq .acc-bundle-step { margin: 0; font-size: 15px; font-weight: 500; color: var(--orange-fill); }

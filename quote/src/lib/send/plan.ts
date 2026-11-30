@@ -5,7 +5,8 @@ import { sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
 import { MATERIAL_PURPOSE, paidOnCompletion, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
 import type { Acceptance } from "@/lib/accept/plan";
 import { CHANGE_ACCEPTED_WORDS, changeWords as changeLine, paidLeft } from "@/lib/change/diff";
-import { addDays, dollars, hstOf, hstRow, isIsoDate, isRange, isSplit, scopeLeads, scopeOf, leadPrice, longDate, offersPdf, optionSchedule, rangeText, rangeWhy, stageNote, stagesOf, type CopyOption, type CopyStage, type CustomerCopy, optionEntries } from "./copy";
+import { bundleEmailLine } from "@/lib/pricing/bundle";
+import { offeredBundle, addDays, dollars, hstOf, hstRow, isIsoDate, isRange, isSplit, scopeLeads, scopeOf, leadPrice, longDate, offersPdf, optionSchedule, rangeText, rangeWhy, stageNote, stagesOf, type CopyOption, type CopyStage, type CustomerCopy, optionEntries } from "./copy";
 import { copyKind, kindPhrase } from "./summary";
 
 /**
@@ -563,6 +564,8 @@ export function emailMessage(
   // Albert, 2026-10-31: the email gives the price and sends them to the page for the rest. Several options:
   // one list of names and prices (from three since 2026-10-24, from two since 2026-10-31); one option: its price.
   const cards = row(several ? optionList(copy) : optionCard(copy.options[0], copy), "0 40px 16px");
+  // The bundle discount's one line under the cards (Albert, 2026-11-30: "Yes"); the text message carries none.
+  const bundleLine = prelim ? null : bundleEmailLine(offeredBundle(sent));
   // The PDF is never attached (Albert, 2026-10-27): an attachment is a copy we can never see opened. When the
   // sender offers it, it is downloaded from the quote page; otherwise the page has no PDF and the email says nothing.
   const under = [
@@ -607,6 +610,7 @@ export function emailMessage(
       "40px 40px 24px",
     ) +
     cards +
+    (bundleLine ? row(para(`<b style="color:${C.ink};font-weight:600;">${esc(bundleLine)}</b>`, 15, C.body, "0"), "0 40px 16px") : "") +
     row(button(online ? (several ? "Compare and accept" : `View and accept your ${noun}`) : several ? `View and compare your ${noun}` : `View your ${noun}`, to.link), "12px 40px 10px") +
     row(para(under, 13, C.muted, "0", "text-align:center;"), "0 40px 8px") +
     // No payment schedule in the email (Albert, 2026-11-26: "Emails should not show any payment plans on sent quotes...
