@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-30",
+    kind: "fixed",
+    title: "Won jobs with no payment plan no longer hide under Nothing to do",
+    details: [
+      "A job won outside the app (in the store or in GHL) has no contract on its quote, so the Won list had no stages to check and called it Paid up to date, folded away under Nothing to do.",
+      "It now reads No payment plan with the balance owing against Notion's Value Approx: in Act now once it is on site or starts this week, otherwise in Coming up. Once it is paid in full it goes to Nothing to do as before.",
+    ],
+  },
+  {
     date: "2026-11-29",
     kind: "new",
     title: "A won job's address goes onto the GHL contact too",

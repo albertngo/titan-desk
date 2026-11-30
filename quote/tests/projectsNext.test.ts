@@ -42,6 +42,15 @@ describe("Won: the next step", () => {
     expect(nextStep({ view: "won", p: project({ start: "2027-01-10" }), plan: plan(350), today: TODAY })).toMatchObject({ group: "soon", step: "Starts Jan 10", dueWhen: "on day one" });
     expect(nextStep({ view: "won", p: project({ start: "2026-11-20" }), plan: plan(700), today: TODAY })).toMatchObject({ group: "done", step: "Paid up to date" });
   });
+  it("never reads a job with no payment plan as paid up to date while money is owing (2026-11-30)", () => {
+    // Won outside the app: no contract on the quote, so no stages and Notion's Value Approx as the total.
+    const none = (paid: number) => planProgress([], 1000, paid);
+    expect(nextStep({ view: "won", p: project({ start: "2026-11-29" }), plan: none(400), today: TODAY })).toMatchObject({ group: "act", step: "No payment plan", due: 600, dueWhen: "balance", action: null, tags: [] });
+    expect(nextStep({ view: "won", p: project({ start: "2026-12-02" }), plan: none(0), today: TODAY })).toMatchObject({ group: "act", step: "No payment plan", tags: ["week"] });
+    expect(nextStep({ view: "won", p: project({ start: "2027-01-10" }), plan: none(0), today: TODAY })).toMatchObject({ group: "soon", step: "No payment plan", sub: "Starts Jan 10. No contract on the quote, $1,000.00 owing" });
+    expect(nextStep({ view: "won", p: project(), plan: none(0), today: TODAY })).toMatchObject({ group: "soon", sub: expect.stringMatching(/^No start date yet\./) });
+    expect(nextStep({ view: "won", p: project({ start: "2026-11-20" }), plan: none(1000), today: TODAY })).toMatchObject({ group: "done", step: "Paid up to date" });
+  });
   it("waits when Notion has no row or the payments couldn't be read", () => {
     expect(nextStep({ view: "won", p: null, plan: null, today: TODAY }).group).toBe("soon");
     expect(nextStep({ view: "won", p: project({ payments: null }), plan: null, today: TODAY }).step).toBe("Payments couldn't be read");
