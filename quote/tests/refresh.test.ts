@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonOutside } from "../src/lib/link/refresh";
+import { customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonOutside, wonSiteRefresh } from "../src/lib/link/refresh";
 
 // INVENTED people and addresses only: this repo is public.
 const copy = (o: Partial<CustomerCopy> = {}): CustomerCopy => ({
@@ -98,5 +98,35 @@ describe("a quote won outside the app picks up its project too (2026-11-26)", ()
     expect(wonOutside(false, null, 1)).toBe(false);
     // Accepted in the app goes the usual way.
     expect(wonOutside(true, { status: "won" }, 1)).toBe(false);
+  });
+});
+
+describe("a won job's address follows its Notion project (2026-11-29)", () => {
+  const won = (o: Partial<CustomerCopy> = {}) => copy({ projectNumber: "PP-900", ...o });
+
+  it("takes Notion's street and city and says Confirmed", () => {
+    expect(wonSiteRefresh(won(), { address: "9 New Crt", city: "Newtown" })).toEqual({ siteAddress: "9 New Crt", siteCity: "Newtown", addressStatus: "Confirmed" });
+  });
+
+  it("drops the line break Notion leaves after the street", () => {
+    expect(wonSiteRefresh(won(), { address: "9 New Crt\n", city: "Newtown" }).siteAddress).toBe("9 New Crt");
+  });
+
+  it("only confirms when the address already matches, however it is written", () => {
+    expect(wonSiteRefresh(won(), { address: " 1 old rd ", city: "OLDTOWN" })).toEqual({ addressStatus: "Confirmed" });
+    expect(wonSiteRefresh(won({ addressStatus: "Confirmed" }), { address: "1 Old Rd", city: "Oldtown" })).toEqual({});
+  });
+
+  it("keeps the city when Notion has none", () => {
+    expect(wonSiteRefresh(won(), { address: "9 New Crt", city: null })).toEqual({ siteAddress: "9 New Crt", addressStatus: "Confirmed" });
+  });
+
+  it("changes nothing when Notion has no street, or couldn't be read", () => {
+    expect(wonSiteRefresh(won(), { address: "  ", city: "Newtown" })).toEqual({});
+    expect(wonSiteRefresh(won(), null)).toEqual({});
+  });
+
+  it("leaves a quote that isn't won to GHL", () => {
+    expect(wonSiteRefresh(copy(), { address: "9 New Crt", city: "Newtown" })).toEqual({});
   });
 });

@@ -28,6 +28,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Linking (2026-10-15).
 - Confirm address (Albert, 2026-10-15).
 - Fix address (Albert, 2026-10-21).
+- A won job's address follows Notion (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-address-from-notion`): Street Address and City from the Notion project, marked Confirmed, read when the quote opens.
 - Address arrived (Albert, 2026-10-27: "filled auto").
 - Two ways to start a quote (Albert, 2026-10-18).
 - Copy options from a past quote (Albert, 2026-11-16).

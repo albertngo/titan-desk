@@ -97,6 +97,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   changes it); a won job's on the Notion project. **Fix address** beside the address chip on the quote
   page, and in the editor's customer strip, opens the right one, and the quote follows it the next
   time it opens. Rule: `fixAddressLink()` in `src/lib/link/linkJob.ts`, tested in `tests/linkJob.test.ts`.
+- **A won job's address follows Notion (Albert, 2026-11-29: "do both"; vault
+  `05_decisions/2026-11-29-quote-won-address-from-notion`).** A quote won outside the app kept the contact's old
+  address marked Unconfirmed: Confirm address is hidden on a won job and the refresh above leaves a won job's address
+  alone, so fixing it on the Notion project, as Fix address says, never reached the quote. Now, when a won quote opens
+  (a PP number and a Notion page), `refreshFromGhl()` also reads the Titan Projects page's **Street Address** and **City**
+  (`projectSite()` in `src/lib/notion/projectStatus.ts`, the one page read it already had) and `wonSiteRefresh()` in
+  `src/lib/link/refresh.ts` copies them onto the quote and marks it **Confirmed**. A blank Street Address changes
+  nothing; Notion being slow or down only skips this. The GHL contact is not changed. Tested in `tests/refresh.test.ts`.
 - **Address arrived (Albert, 2026-10-27: "filled auto").** A quote booked before anyone had the
   address says No address yet; the booking workflow then texts "Just to make sure we have the right
   address, could you send it to me here if you haven't already?" (`ADDRESS_ASK`), a person asks in

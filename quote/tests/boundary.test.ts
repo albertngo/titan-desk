@@ -646,7 +646,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(text).not.toMatch(/appendBlocks|uploadJpeg|childrenOf|"PATCH"|"DELETE"|"POST"/);
     expect([...text.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1]).sort()).toEqual(["DS.titanProjects", "DS.titanTeam"]);
     expect([...text.matchAll(/notionPayout\("(\w+)", `([^`]+)`/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["GET /pages/${id}"]);
-    expect(all.filter((f) => /from ["']@\/lib\/notion\/projectStatus["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/paymentRequest.ts", "lib/quotes/projects.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/notion\/projectStatus["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/paymentRequest.ts", "lib/quotes/projects.ts", "lib/quotes/refresh.ts"]);
     const loader = code(all.find((f) => f.rel === "lib/quotes/projects.ts")!.text);
     expect(loader).toMatch(/await requireQuoter\(\);/);
     expect(loader).not.toMatch(/createRecords?\(|updateRecords?\(|notionPayout|\bfetch\(/);
