@@ -3,15 +3,18 @@ import { requireQuoter } from "@/lib/auth";
 import { listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunityProject, opportunitySite } from "@/lib/ghl/client";
-import { customerRefresh, projectPickup, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
+import { after } from "next/server";
+import { customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
 import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
+import { syncWonContact } from "./wonContact";
 import type { Quote } from "./types";
 
 /**
  * GHL owns the customer, so a quote's name, phone, email and address are copies. Each time a
  * quote is opened this reads GHL and brings the copy up to date (rules: src/lib/link/refresh.ts). A won job's
- * address is read from its Notion project instead (2026-11-29, `wonSiteRefresh()`).
+ * address is read from its Notion project instead (2026-11-29, `wonSiteRefresh()`), and put on the GHL contact when
+ * the contact has another (`syncWonContact()` in ./wonContact.ts, after the page has drawn).
  * GHL being slow or down never stops the quote opening: the copy is shown as it was.
  */
 
@@ -63,6 +66,11 @@ export async function refreshFromGhl(quote: Quote): Promise<Quote> {
     ]);
     const copy = { ...link, siteAddress: quote.siteAddress, siteCity: quote.siteCity };
     patch = { ...customerRefresh(copy, contact, site), ...wonSiteRefresh(copy, notionSite) };
+    // And the GHL contact follows it (2026-11-29), once the page has drawn, so the write never holds the quote up.
+    if (notionSite && wonContactFix(link.projectNumber, contact, notionSite)) {
+      const q = { quoteRecordId: link.quoteRecordId, contactId: link.ghlContactId, opportunityId: link.ghlOpportunityId, quoteNumber: link.quoteNumber, projectNumber: link.projectNumber };
+      after(() => syncWonContact(q, notionSite).catch((e) => console.error("syncWonContact", q.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error")));
+    }
     // The PP number and Notion page belong to an accepted quote, or one won outside the app (wonOutside()); the CompanyCam
     // link to any linked one.
     const sharing = live && !accepted && live.status === "won" && live.projectNumber ? await quotesOnOpportunity(link.ghlOpportunityId!) : 0;

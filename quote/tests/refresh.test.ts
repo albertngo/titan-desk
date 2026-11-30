@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonOutside, wonSiteRefresh } from "../src/lib/link/refresh";
+import { customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonContactFix, wonOutside, wonSiteRefresh } from "../src/lib/link/refresh";
 
 // INVENTED people and addresses only: this repo is public.
 const copy = (o: Partial<CustomerCopy> = {}): CustomerCopy => ({
@@ -128,5 +128,34 @@ describe("a won job's address follows its Notion project (2026-11-29)", () => {
 
   it("leaves a quote that isn't won to GHL", () => {
     expect(wonSiteRefresh(copy(), { address: "9 New Crt", city: "Newtown" })).toEqual({});
+  });
+});
+
+describe("the GHL contact follows a won job's Notion address (2026-11-29)", () => {
+  const live = (o: Partial<{ address: string | null; city: string | null; postalCode: string | null }> = {}) => ({ address: "1 Old Rd", city: "Oldtown", postalCode: "A1A 1A1", ...o });
+
+  it("sends Notion's street and city when the contact has another, and says what it had", () => {
+    expect(wonContactFix("PP-900", live(), { address: "9 New Crt\n", city: "Newtown" })).toEqual({ line1: "9 New Crt", city: "Newtown", was: "1 Old Rd, Oldtown", postalCode: "A1A 1A1" });
+  });
+
+  it("sends nothing when they already agree, read loosely", () => {
+    expect(wonContactFix("PP-900", live({ address: "9 new court", city: "NEWTOWN" }), { address: "9 New Crt", city: "Newtown" })).toBeNull();
+    expect(wonContactFix("PP-900", live({ address: "9 New Crt" }), { address: "9 New Crt", city: null })).toBeNull();
+  });
+
+  it("sends when only the city or the unit differs", () => {
+    expect(wonContactFix("PP-900", live({ address: "9 New Crt" }), { address: "9 New Crt", city: "Newtown" })?.city).toBe("Newtown");
+    expect(wonContactFix("PP-900", live({ address: "9 New Crt", city: "Newtown" }), { address: "9 New Crt #2", city: "Newtown" })?.line1).toBe("9 New Crt #2");
+  });
+
+  it("fills a contact with no address", () => {
+    expect(wonContactFix("PP-900", live({ address: null, city: null, postalCode: null }), { address: "9 New Crt", city: "Newtown" })).toEqual({ line1: "9 New Crt", city: "Newtown", was: null, postalCode: null });
+  });
+
+  it("sends nothing for a quote that isn't won, a blank Notion street, or a contact it couldn't read", () => {
+    expect(wonContactFix(null, live(), { address: "9 New Crt", city: "Newtown" })).toBeNull();
+    expect(wonContactFix("PP-900", live(), { address: " ", city: "Newtown" })).toBeNull();
+    expect(wonContactFix("PP-900", live(), null)).toBeNull();
+    expect(wonContactFix("PP-900", null, { address: "9 New Crt", city: "Newtown" })).toBeNull();
   });
 });

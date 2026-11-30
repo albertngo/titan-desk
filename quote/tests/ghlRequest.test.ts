@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTACT_ORIGIN_FIELD, CONTACT_TIMING_FIELD, GHL_LOCATION_ID, LEAD_STAGE_IDS, LEADS_PIPELINE_ID, MEETING_SCHEDULED_STAGE_ID, OPP_FIELDS, SALES_PIPELINE_ID } from "../src/lib/ghl/ids";
-import { buildBookingOpportunity, buildContactAddress, buildGhlRequest, buildNewJob, buildValue, CONTACT_ID_SLOT, type GhlRequestInput } from "../src/lib/link/ghlRequest";
+import { buildBookingOpportunity, buildContactAddress, buildGhlRequest, buildWonContactAddress, buildNewJob, buildValue, CONTACT_ID_SLOT, type GhlRequestInput } from "../src/lib/link/ghlRequest";
 
 // INVENTED customer and ids only: this repo is public.
 const base: GhlRequestInput = {
@@ -150,6 +150,20 @@ describe("Address arrived (2026-10-27): the address from their messages goes on 
     expect(parse(kept.contactBody)).toEqual({ address1: "55 Elm Cres #4" });
     const bare = buildContactAddress({ contactId: "abcDEF123456", opportunityId: "oppXYZ987654", quoteNumber: "Q-1234", address: { line1: "55 Elm Cres", city: null, postalCode: null }, contact: { city: null } });
     expect(parse(bare.contactBody)).toEqual({ address1: "55 Elm Cres" });
+  });
+});
+
+describe("a won job's Notion address onto its GHL contact (2026-11-29)", () => {
+  it("replaces the contact's street and city, keeps its postal code, and gives the opportunity no site", () => {
+    const r = buildWonContactAddress({ contactId: "abcDEF123456", opportunityId: "oppXYZ987654", quoteNumber: "Q-1234", address: { line1: "9 New Crt", city: "Newtown" } });
+    expect(r).toMatchObject({ mode: "link", contactId: "abcDEF123456", opportunityId: "oppXYZ987654" });
+    expect(parse(r.contactBody)).toEqual({ address1: "9 New Crt", city: "Newtown" });
+    expect(parse(r.oppBody)).toEqual({ customFields: [{ id: OPP_FIELDS.quoteNumber, field_value: "Q-1234" }] });
+  });
+
+  it("never sends a blank city", () => {
+    const r = buildWonContactAddress({ contactId: "abcDEF123456", opportunityId: "oppXYZ987654", quoteNumber: "Q-1234", address: { line1: "9 New Crt", city: null } });
+    expect(parse(r.contactBody)).toEqual({ address1: "9 New Crt" });
   });
 });
 

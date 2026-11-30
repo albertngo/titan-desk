@@ -105,6 +105,17 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (`projectSite()` in `src/lib/notion/projectStatus.ts`, the one page read it already had) and `wonSiteRefresh()` in
   `src/lib/link/refresh.ts` copies them onto the quote and marks it **Confirmed**. A blank Street Address changes
   nothing; Notion being slow or down only skips this. The GHL contact is not changed. Tested in `tests/refresh.test.ts`.
+- **The GHL contact follows a won job's Notion address (Albert, 2026-11-29: "build the contact address sync too"; vault
+  `05_decisions/2026-11-29-quote-won-address-to-ghl-contact`).** Amends the bullet above, which left the contact alone:
+  the contact's address is where the next appointment is and what the booking texts read. When a won quote opens and
+  the Notion street isn't the contact's (`sameStreet()`: case, punctuation and Crt/Court don't matter, a unit does) or
+  the city differs (`wonContactFix()` in `src/lib/link/refresh.ts`), `refreshFromGhl()` schedules `syncWonContact()`
+  (`src/lib/quotes/wonContact.ts`) with Next's `after()`, so the quote never waits on it. It reads the contact again,
+  sends the street and city through Make's link route (`buildWonContactAddress()` in `src/lib/link/ghlRequest.ts`:
+  street and city replaced, the opportunity gets its quote number only, never a Project Address), then adds a dated
+  Notes line with the old address. The postal code is never sent (Notion has none); when the contact has one the note
+  says it was kept, to check. Once they agree, opening the quote sends nothing. Needs the quote linked (the link route
+  needs the opportunity). Tested in `tests/refresh.test.ts`, `tests/ghlRequest.test.ts` and `tests/boundary.test.ts`.
 - **Address arrived (Albert, 2026-10-27: "filled auto").** A quote booked before anyone had the
   address says No address yet; the booking workflow then texts "Just to make sure we have the right
   address, could you send it to me here if you haven't already?" (`ADDRESS_ASK`), a person asks in
