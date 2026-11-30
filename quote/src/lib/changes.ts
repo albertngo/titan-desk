@@ -31,6 +31,22 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
     kind: "changed",
+    title: "+C/O: the unit is a dropdown",
+    details: [
+      "A line you type yourself on +C/O now picks its unit from a list (sqft, linear ft, each, hour, flat, steps and the rest), the same list as the editor. A Rate Card item keeps its own unit.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
+    title: "Won and Complete: versions stay folded",
+    details: [
+      "Opening a job on Won or Complete now shows the project and the quote's line only. The list of versions and their history waits behind Show versions and history.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    kind: "changed",
     title: "+C/O adds a line the way the editor does",
     details: [
       "On Won and Complete, +C/O now starts with a search of the Rate Card. Pick an item and you only type how many: its unit and price come from the card, with Different price if you need one.",
