@@ -87,6 +87,13 @@ export function nextStep({ view, p, plan, today, address, needsLinking, requests
   const dayOne = !onCompletion && plan.secondOwing > 0 ? { due: plan.secondOwing, dueWhen: started ? "due now" : "on day one" } : {};
   if (address === "Unconfirmed" || address === "No address")
     return step("act", "fix", "Confirm the site address", address === "No address" ? "No site address on the quote yet" : "The address isn't confirmed", { ...dayOne, action: "address", tags: ["fix", ...week] });
+  // No payment plan (Albert, 2026-11-30, "yes build the fix"): a job won outside the app has no contract on its quote, so
+  // its total is Notion's Value Approx and there are no stages to say what is due. Its balance is shown, and it is never
+  // "Paid up to date": Act now once on site or starting this week, else Coming up. Not in Due now: nothing says how much.
+  if (plan.stages.length === 0 && plan.balance > 0) {
+    const when = started ? "On site" : p.start ? `Starts ${day(p.start)}` : "No start date yet";
+    return step(started || thisWeek ? "act" : "soon", "wait", "No payment plan", `${when}. No contract on the quote, ${cad(plan.balance)} owing`, { due: plan.balance, dueWhen: "balance", tags: week });
+  }
   if (onCompletion) return step(started || plan.balance <= 0 ? "done" : "soon", "done", "Paid on completion", "Nothing due until the work is done", { tags: week });
   if (started && plan.secondOwing > 0) {
     const asked = lastAsked(requests, "second");
