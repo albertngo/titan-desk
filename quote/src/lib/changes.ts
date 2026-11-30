@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
     kind: "changed",
+    title: "The bundle discount has its own card",
+    details: [
+      "The bundle discount is no longer inside Combined options. It has its own orange Bundle discount card right under it in the editor, and its header shows what is set. Open it to type the amounts, then tick a combination to see which discount applies, the total after it and the margin. Combined options is back to the combined payment schedule only, and its total still takes the bundle off.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
     title: "Fewer payment schedules, and cash is automatic",
     details: [
       "The payment schedule list now has 35 / 35 / 30, Material deposit and Paid on completion. Cash (35 / 35 / 30), 25 / 25 / 25 / 25, 50 / 50 and 100% are gone. A quote already saved with one of the last three keeps it and shows it as no longer offered.",

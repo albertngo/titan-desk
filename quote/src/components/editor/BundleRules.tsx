@@ -9,7 +9,8 @@ type RuleOption = { id: string; name: string; part: string };
  * The bundle discount's rules (Albert, 2026-11-30; vault 05_decisions/2026-11-30-quote-bundle-discount), in the Combined
  * options card: a default for any two or more Parts, and specific combinations of Parts, each of which may be locked to
  * one option. Every amount is typed by hand ("never auto set"), in dollars; a blank one is no rule. One applies, never
- * stacked: `bundleFor()` in src/lib/pricing/bundle.ts. The preview under it is the picks above it.
+ * stacked: `bundleFor()` in src/lib/pricing/bundle.ts. Its own card since 2026-11-30 (BundleCard.tsx), whose ticks go
+ * in as `children`, right above the preview of what they get.
  */
 export function BundleRules({
   parts,
@@ -18,6 +19,7 @@ export function BundleRules({
   measured,
   preview,
   onChange,
+  children,
 }: {
   parts: string[];
   options: RuleOption[];
@@ -26,6 +28,8 @@ export function BundleRules({
   /** What the picks above get: the bundle that fits, and the money before and after it; null = fewer than two Parts picked. */
   preview: { match: BundleMatch | null; total: number; after: number; margin: number | null; marginAfter: number | null } | null;
   onChange: (next: BundleDiscount | null) => void;
+  /** Above the preview: the card's ticks (2026-11-30, BundleCard.tsx). */
+  children?: React.ReactNode;
 }) {
   const b: BundleDiscount = bundle ?? { any: null, rules: [] };
   const put = (next: BundleDiscount) => onChange(next.any === null && next.rules.length === 0 ? null : next);
@@ -56,7 +60,6 @@ export function BundleRules({
 
   return (
     <div className="ed-bundle">
-      <h4>Bundle discount</h4>
       <p className="note">
         Dollars off when the customer takes two or more of these together. Typed by hand, nothing is filled in. Exactly one applies, never stacked: the combination below that fits best, else the default. Blank means none.
       </p>
@@ -111,6 +114,7 @@ export function BundleRules({
           + Add a combination
         </button>
       ) : null}
+      {children}
       {preview === null ? (
         <p className="note">Pick two or more areas above to see which bundle discount they get.</p>
       ) : preview.match ? (

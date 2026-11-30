@@ -8,10 +8,9 @@ import { partKey, scheduleLines } from "@/lib/quotes/scope";
 import type { Part, Scope } from "@/lib/quotes/types";
 import type { EditorLine } from "@/lib/editor/model";
 import { ScheduleEditor } from "./ScheduleEditor";
-import { BundleRules } from "./BundleRules";
 import { bundleTaken, type BundleDiscount } from "@/lib/pricing/bundle";
 
-type PlanOption = { id: string; name: string; recommended: boolean; part?: Part; scope?: Scope | null; lines: (LineInput & { sourceKind: EditorLine["sourceKind"] })[]; showHst: boolean };
+export type PlanOption = { id: string; name: string; recommended: boolean; part?: Part; scope?: Scope | null; lines: (LineInput & { sourceKind: EditorLine["sourceKind"] })[]; showHst: boolean };
 
 /**
  * The combined schedule (Albert, 2026-11-26: "preview this with a panel below the customer terms. Where it will let me
@@ -28,22 +27,17 @@ export function CombinedPlan({
   onChange,
   bundle = null,
   measured = true,
-  onBundle,
 }: {
   options: PlanOption[];
   discountRate: number;
   combined: PaymentSchedule | null;
   onChange: (next: PaymentSchedule | null) => void;
-  /** The bundle discount (2026-11-30), worked out on the same picks. */
+  /** The bundle discount (2026-11-30): set in its own card (BundleCard.tsx), taken off this total and schedule too. */
   bundle?: BundleDiscount | null;
   measured?: boolean;
-  onBundle?: (next: BundleDiscount | null) => void;
 }) {
   const parts = useMemo(() => [...new Set(options.map((o) => partKey(o)))], [options]);
-  const [picks, setPicks] = useState<string[]>(() => parts.flatMap((p) => {
-    const mine = options.filter((o) => partKey(o) === p);
-    return (mine.find((o) => o.recommended) ?? mine[0]) ? [(mine.find((o) => o.recommended) ?? mine[0]).id] : [];
-  }));
+  const [picks, setPicks] = useState<string[]>(() => firstPicks(options, parts));
   const chosen = options.filter((o) => picks.includes(o.id));
   // Stairs never count as material (2026-11-26).
   const facts = chosen.map((o) => scheduleFacts({ lines: scheduleLines(o), showHst: o.showHst, discountRate }));
@@ -52,9 +46,6 @@ export function CombinedPlan({
   // The bundle discount on these picks (2026-11-30), exactly as the customer's Accept would take it; never on a preliminary.
   const taken = measured ? bundleTaken(bundle, chosen.map((o) => ({ part: partKey(o), ref: o.id, subtotal: totalsOf(o).subtotal, hst: totalsOf(o).hst, hstAll: o.showHst }))) : null;
   const total = taken ? listTotal - taken.money.amount - taken.money.hstOff : listTotal;
-  const sub0 = chosen.reduce((a, o) => a + totalsOf(o).subtotal, 0);
-  const cost = chosen.reduce((a, o) => a + totalsOf(o).cost, 0);
-  const marginAt = (s: number) => (s > 0 ? ((s - cost) / s) * 100 : null);
   const material = facts.reduce((a, f) => a + f.material, 0);
   const auto = autoFromFacts(facts);
   const plan = payFollowsHst(combined ?? auto, cashFromFacts(facts));
@@ -69,48 +60,13 @@ export function CombinedPlan({
           Combined options
           <span className="faint">
             {combined ? `${PRESETS[combined.preset as Exclude<PresetKey, "custom">]?.name ?? "Custom"}, picked by hand` : "Automatic on what they choose"}
-            {bundle && parts.length > 1 ? `; bundle discount set${measured ? "" : " (not on a preliminary)"}` : ""}
           </span>
         </span>
         <span className="ed-combined-note">Not for one option</span>
       </summary>
       <div className="card-b">
         <p className="note">Tick the options as if the customer is accepting them together. The schedule below is what they would pay for that combination.</p>
-        <div className="ed-combined-picks">
-          {parts.map((p) => {
-            const mine = options.filter((o) => partKey(o) === p);
-            const current = mine.find((o) => picks.includes(o.id))?.id ?? null;
-            const choose = (id: string | null) => setPicks([...picks.filter((x) => !mine.some((o) => o.id === x)), ...(id ? [id] : [])]);
-            return (
-              <fieldset key={p}>
-                <legend>{p}</legend>
-                {mine.map((o) => (
-                  <label key={o.id} className="check-in">
-                    <input type="radio" name={`combined-${p}`} checked={current === o.id} onChange={() => choose(o.id)} />
-                    <span>{o.name || "Unnamed option"}</span>
-                    <span className="faint">{money(optionTotals(o.lines, discountRate, o.showHst).total)}</span>
-                  </label>
-                ))}
-                {parts.length > 1 && (
-                  <label className="check-in">
-                    <input type="radio" name={`combined-${p}`} checked={current === null} onChange={() => choose(null)} />
-                    <span className="faint">None</span>
-                  </label>
-                )}
-              </fieldset>
-            );
-          })}
-        </div>
-        {onBundle && parts.length > 1 && (
-          <BundleRules
-            parts={parts}
-            options={options.map((o) => ({ id: o.id, name: o.name, part: partKey(o) }))}
-            bundle={bundle}
-            measured={measured}
-            preview={new Set(chosen.map((o) => partKey(o))).size < 2 ? null : { match: taken?.match ?? null, total: listTotal, after: total, margin: marginAt(sub0), marginAfter: marginAt(sub0 - (taken?.money.amount ?? 0)) }}
-            onChange={onBundle}
-          />
-        )}
+        <PartPicks name="combined" options={options} parts={parts} picks={picks} onPicks={setPicks} discountRate={discountRate} />
         {chosen.length < 2 ? (
           <p className="note">Pick two or more options to see their combined schedule. One option alone pays by its own.</p>
         ) : (
@@ -133,5 +89,45 @@ export function CombinedPlan({
         )}
       </div>
     </details>
+  );
+}
+
+/** What starts ticked: the recommended option of each Part, else its first. */
+export function firstPicks(options: PlanOption[], parts: string[]): string[] {
+  return parts.flatMap((p) => {
+    const mine = options.filter((o) => partKey(o) === p);
+    const first = mine.find((o) => o.recommended) ?? mine[0];
+    return first ? [first.id] : [];
+  });
+}
+
+/** One option per Part, as the customer would pick them, or None for a Part (2026-11-26; shared with BundleCard, 2026-11-30). */
+export function PartPicks({ name, options, parts, picks, onPicks, discountRate }: { name: string; options: PlanOption[]; parts: string[]; picks: string[]; onPicks: (next: string[]) => void; discountRate: number }) {
+  return (
+    <div className="ed-combined-picks">
+      {parts.map((p) => {
+        const mine = options.filter((o) => partKey(o) === p);
+        const current = mine.find((o) => picks.includes(o.id))?.id ?? null;
+        const choose = (id: string | null) => onPicks([...picks.filter((x) => !mine.some((o) => o.id === x)), ...(id ? [id] : [])]);
+        return (
+          <fieldset key={p}>
+            <legend>{p}</legend>
+            {mine.map((o) => (
+              <label key={o.id} className="check-in">
+                <input type="radio" name={`${name}-${p}`} checked={current === o.id} onChange={() => choose(o.id)} />
+                <span>{o.name || "Unnamed option"}</span>
+                <span className="faint">{money(optionTotals(o.lines, discountRate, o.showHst).total)}</span>
+              </label>
+            ))}
+            {parts.length > 1 && (
+              <label className="check-in">
+                <input type="radio" name={`${name}-${p}`} checked={current === null} onChange={() => choose(null)} />
+                <span className="faint">None</span>
+              </label>
+            )}
+          </fieldset>
+        );
+      })}
+    </div>
   );
 }
