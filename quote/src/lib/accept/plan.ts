@@ -1,4 +1,5 @@
-import { acceptedTotals, round2, type AcceptedTotals } from "@/lib/calc";
+import { acceptedTotals, round2, withBundle, type AcceptedTotals } from "@/lib/calc";
+import { bundleTaken } from "@/lib/pricing/bundle";
 import { acceptStages } from "@/lib/pricing/schedule";
 import type { Part, Scope } from "@/lib/quotes/types";
 import { copyStage, hstOf, partOf, scopeOf, stagesOf, type CopyItem, type CopyStage, type CopyState, type CopyTotals, type CustomerCopy } from "@/lib/send/copy";
@@ -32,7 +33,8 @@ export type AcceptMethod = "link" | "store" | "staff";
 export type AcceptedAddOn = { key: string; description: string; amount: number };
 
 /** One option the customer took (2026-10-28): its place in the copy, its name, its Quote Options record and its scope. */
-export type AcceptedPick = { index: number; name: string; ref: string | null; scope: Scope; part?: Part };
+/** `bundle` (2026-11-30): this option's share of the bundle discount, in dollars; absent = none. */
+export type AcceptedPick = { index: number; name: string; ref: string | null; scope: Scope; part?: Part; bundle?: number };
 
 /** What happened after the yes, kept on the record so staff can see it and retry: GHL Won, and the messages. */
 export type Handoff = { at: string; ghl: "done" | "failed" | "off"; ghlMessage: string | null; told: string[]; tellFailed: string | null };
@@ -127,6 +129,15 @@ export function pickProblem(copy: Pick<CustomerCopy, "options">, indexes: number
   return null;
 }
 
+/** The bundle discount on these options of a copy taken together (2026-11-30), or null; the copy's own rules, in its order. */
+export function copyBundleOn(copy: Pick<CustomerCopy, "options" | "showHst" | "bundle" | "basis">, indexes: number[]) {
+  if (copy.basis === "Preliminary") return null;
+  return bundleTaken(
+    copy.bundle,
+    indexes.map((i) => ({ part: partOf(copy.options[i]), ref: copy.options[i].ref ?? null, subtotal: copy.options[i].totals.subtotal, hst: copy.options[i].totals.hst, hstAll: hstOf(copy, copy.options[i].totals) })),
+  );
+}
+
 /** The picks in the order the contract lists them: flooring first. */
 const ordered = (copy: Pick<CustomerCopy, "options">, indexes: number[]) =>
   [...indexes].sort((a, b) => (scopeOf(copy.options[a]) === scopeOf(copy.options[b]) ? a - b : scopeOf(copy.options[a]) === "Flooring" ? -1 : 1));
@@ -208,7 +219,9 @@ export function buildAcceptance(
   const parts = indexes.map((i) => copy.options[i]);
   const offered = indexes.flatMap((i) => addOnsOf(copy, i));
   const chosen = offered.filter((a) => input.addOns.includes(a.key));
-  const totals = acceptedTotals(sumTotals(parts.map((o) => o.totals)), chosen);
+  // The bundle discount (2026-11-30): two or more Parts taken together, as the copy froze it; never on a change.
+  const bundle = copy.change ? null : copyBundleOn(copy, indexes);
+  const totals = withBundle(acceptedTotals(sumTotals(parts.map((o) => o.totals)), chosen), bundle?.money ?? null);
   // One option: its own schedule; two or more: the combined one on the options chosen (2026-11-26). See acceptPlan().
   const { stages: restaged, frozen } = acceptStages(parts.map((o) => ({ plan: o.plan, planFacts: o.planFacts, stages: stagesOf(o) })), copy.combinedPlan, copy.paymentSchedule, totals.total);
   const stages: CopyStage[] = restaged.map((s, i) => copyStage({ ...s, when: s.when || frozen[i]?.when || "" }));
@@ -219,7 +232,7 @@ export function buildAcceptance(
     method: ctx.method,
     name: input.name,
     option: { index: indexes[0], name: parts.map((o) => o.name).join(" + "), ref: parts[0].ref ?? null },
-    picks: indexes.map((i) => ({ index: i, name: copy.options[i].name, ref: copy.options[i].ref ?? null, scope: scopeOf(copy.options[i]), ...(copy.options[i].part ? { part: copy.options[i].part } : {}) })),
+    picks: indexes.map((i, k) => ({ index: i, name: copy.options[i].name, ref: copy.options[i].ref ?? null, scope: scopeOf(copy.options[i]), ...(copy.options[i].part ? { part: copy.options[i].part } : {}), ...(bundle?.money.shares[k] ? { bundle: bundle.money.shares[k] } : {}) })),
     addOns: chosen.map(({ key, description, amount }) => ({ key, description, amount })),
     totals,
     stages,

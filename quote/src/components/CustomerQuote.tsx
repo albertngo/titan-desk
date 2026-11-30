@@ -9,7 +9,8 @@ import { PlanAtEnd } from "@/components/PlanAtEnd";
 import { FlooringChoices } from "@/components/FlooringChoices";
 import { ViewedOptions } from "@/components/ViewedOptions";
 import { TimeBeacon } from "@/components/TimeBeacon";
-import { discountRows, dollars, hstRow, isLump, optionEntries, type OptionEntry, partOf, isSplit, scopeHeading, scopeOf, scopesOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyState, type CopyText, type CustomerCopy } from "@/lib/send/copy";
+import { bundleNote, nextStep, optionStepWords } from "@/lib/pricing/bundle";
+import { bundleOffers, offeredBundle, discountRows, dollars, hstRow, isLump, optionEntries, type OptionEntry, partOf, isSplit, scopeHeading, scopeOf, scopesOf, itemHstNote, leadPrice, longDate, partGroups, prelimNote, rangeText, stageFigure, stageNote, stagesOf, type CopyItem, type CopyOption, type CopyState, type CopyText, type CustomerCopy } from "@/lib/send/copy";
 
 /** The customer page's display face (2026-11-07, brand guide): Cysan, for the customer's name, the option
  *  prices and the total only. PT Serif comes from the root layout. Scoped to .cq. */
@@ -297,8 +298,36 @@ function OptionBlock({ o, i, copy, end = false }: { o: CopyOption; i: number | n
       <section className="cq-card cq-block cq-price" aria-label="Price and payment">
         <h3 className="cq-bh">Price and payment</h3>
         <Totals o={o} copy={copy} end={end} />
+        <BundleStep o={o} copy={copy} />
       </section>
     </div>
+  );
+}
+
+/** Under an option's price (2026-11-30): what adding another area to it would save, when the quote has a bundle discount. */
+function BundleStep({ o, copy }: { o: CopyOption; copy: CustomerCopy }) {
+  const b = offeredBundle(copy);
+  const step = b ? nextStep(b, [{ part: partOf(o), ref: o.ref ?? null }], bundleOffers(copy)) : null;
+  return step ? <p className="cq-bundle-step">{optionStepWords(step)}</p> : null;
+}
+
+/** Above the options (Albert, 2026-11-30): "the wording that allows for them to know there are combo discounts when they do more than one with us". */
+function BundleNote({ copy }: { copy: CustomerCopy }) {
+  const note = bundleNote(offeredBundle(copy));
+  if (!note) return null;
+  return (
+    <section className="cq-card cq-bundle" aria-labelledby="bundle-h">
+      <h2 id="bundle-h">{note.title}</h2>
+      <p>{note.body}</p>
+      {note.list.length > 0 && (
+        <ul>
+          {note.list.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      <p className="cq-bundle-how">The bundle discount comes off when you accept the areas together.</p>
+    </section>
   );
 }
 
@@ -399,6 +428,8 @@ export function CustomerQuote({
         </section>
 
         {copy.change && copy.options[0] && <ChangeBox c={copy.change} o={copy.options[0]} lump={isLump(copy)} />}
+
+        <BundleNote copy={copy} />
 
         {several ? (
           // Options side by side (Albert, 2026-10-31): pick one and its details show right here, no scrolling

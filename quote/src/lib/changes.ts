@@ -21,6 +21,33 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Fewer payment schedules, and cash is automatic",
+    details: [
+      "The payment schedule list now has 35 / 35 / 30, Material deposit and Paid on completion. Cash (35 / 35 / 30), 25 / 25 / 25 / 25, 50 / 50 and 100% are gone. A quote already saved with one of the last three keeps it and shows it as no longer offered.",
+      "How each payment is paid now follows the option. With nothing on it charging HST it is paid in cash: the deposit at the showroom, the rest to the PM on site. Turn HST on and it goes back to e-transfer for the deposit. Each payment only offers the ways that fit. A schedule you kept against the HST rule on purpose stays as you set it.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "fixed",
+    title: "An accepted quote with two options shows every discount",
+    details: [
+      "When a customer accepted two options together (say the main floor and the stairs), the accepted quote, its PDF and the invoices listed only the first option's discount rows, so the rows didn't add up to the price. Every option's discounts are listed now.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "new",
+    title: "Bundle discount: money off when a customer does more than one area",
+    details: [
+      "On a quote with two or more areas (Main floor, Upstairs, Main stairs and so on), open Combined options under the terms. Under Bundle discount, type a default amount for any two or more areas, and add specific combinations with their own amounts. A combination can be locked to one option, for example only the vinyl. Every amount is typed by you; nothing is filled in.",
+      "Only one bundle discount applies, never two. The combination that fits best wins, even when it is smaller than the default; anything else gets the default. Tick options in the card to see which one applies, the total after it, and the margin.",
+      "The customer sees a note above the options (\"Doing more than one area with us?\"), a line under each price saying what adding another area saves, and the Bundle discount row in the Accept panel as they pick. The email carries one line about it; the text doesn't. The accepted quote, the PDF and the invoices show it as a Bundle discount row. Never on a preliminary.",
+    ],
+  },
+  {
     date: "2026-11-29",
     kind: "new",
     title: "A won job's address goes onto the GHL contact too",

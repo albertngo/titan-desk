@@ -84,6 +84,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Site sheets from CompanyCam, and the Flooring Site Sheet (Albert, 2026-11-03: "build the sheets from companycam into rooms and flooring l…
 - The payment schedule (Albert, 2026-10-27: "update the payment structure to be editable").
 - A schedule per option, the combined schedule, and a final 20% (Albert, 2026-11-26; vault `05_decisions/2026-11-26-quote-schedule-per-option-and-combined`).
+- Fewer presets; cash follows the option (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-schedule-presets-trimmed-cash-automatic`): 35 / 35 / 30, Material deposit, Paid on completion; cash words from the option's HST, `payFollowsHst()`.
+- The bundle discount (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-bundle-discount`): dollars off two or more Parts taken together, a default and specific combinations, one applies, typed by hand, never on a preliminary.
 - Acceptance (Albert, 2026-10-27: "it is always best to have an accept step").
 - Scopes: flooring and stairs on one quote (Albert, 2026-10-28: "For stair quotes, generally I like to keep them separate from the flooring…
 - Won (2026-10-27).

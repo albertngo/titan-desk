@@ -1,5 +1,6 @@
 import { restageAmounts, round2, type AcceptedTotals } from "@/lib/calc";
 import { defaultSchedule } from "@/lib/pricing/schedule";
+import { BUNDLE_LABEL } from "@/lib/pricing/bundle";
 import type { Acceptance, AcceptedAddOn } from "@/lib/accept/plan";
 import type { Part, Scope } from "@/lib/quotes/types";
 import { copyStage, hstOf, scopeOf, stagesOf, type CopyItem, type CopyText, type CopyOption, type CopyPart, type CopySection, type CopyStage, type CopyTotals, type CustomerCopy } from "@/lib/send/copy";
@@ -34,6 +35,8 @@ export type ContractItem = {
   part?: Part;
   /** Keys "option.section.line" on that copy. */
   addOns: AcceptedAddOn[];
+  /** Its share of the bundle discount (2026-11-30), in dollars; absent = none. Make a change turns it into a discount line. */
+  bundle?: number;
   /** How it got onto the contract, and the day (Toronto). */
   via: "accepted" | "change";
   on: string;
@@ -66,6 +69,7 @@ export function fromAcceptance(versionId: string, a: Acceptance): Contract {
       scope: p.scope,
       ...("part" in p && p.part ? { part: p.part } : {}),
       addOns: keyed.filter((x) => x.key.startsWith(`${p.index}.`)),
+      ...("bundle" in p && p.bundle ? { bundle: p.bundle } : {}),
       via: "accepted",
       on: a.on,
     })),
@@ -204,6 +208,9 @@ export function contractView(c: Contract, copies: Record<string, CustomerCopy | 
   const extra = round2(c.items.reduce((sum, it) => sum + it.addOns.reduce((a, x) => a + x.amount, 0), 0));
   const sent = sumTotals(options.map((o) => o.totals));
   const pay = (i: number) => c.stages[i]?.amount ?? 0;
+  // The bundle discount (2026-11-30) is a discount row of its own, under every option's own discount items.
+  const bundle = c.totals.bundle ?? 0;
+  const discounts = [...options.flatMap((o) => o.discounts ?? []), ...(bundle > 0 ? [{ label: BUNDLE_LABEL, amount: -bundle }] : [])];
   const option: CopyOption = {
     ...options[0],
     name: options.map((o) => o.name).join(" + "),
@@ -213,9 +220,11 @@ export function contractView(c: Contract, copies: Record<string, CustomerCopy | 
     ...(several ? { parts: kept } : {}),
     exclusions: [...new Set(options.flatMap((o) => o.exclusions))],
     recommended: false,
+    ...(discounts.length ? { discounts } : {}),
     totals: {
       ...sent,
-      preDiscount: round2(sent.preDiscount + extra),
+      // As if the bundle were one more discount line, so the rows still add up to the price.
+      preDiscount: round2(sent.preDiscount + extra - bundle),
       subtotal: c.totals.subtotal,
       hst: c.totals.hst,
       total: c.totals.total,
@@ -228,7 +237,10 @@ export function contractView(c: Contract, copies: Record<string, CustomerCopy | 
   };
   delete option.range;
   if (new Set(options.map(scopeOf)).size > 1) delete option.scope;
-  return { ...base, options: [option] };
+  // The bundle's rules are for choosing (2026-11-30); the contract carries what it took off as a discount row.
+  const { bundle: _rules, ...rest } = base;
+  void _rules;
+  return { ...rest, options: [option] };
 }
 
 /** A line's HST words said against another HST setting: what it carries stays the same, only how it is said changes. */

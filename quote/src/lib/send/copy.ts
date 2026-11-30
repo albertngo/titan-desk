@@ -1,4 +1,5 @@
 import { acceptedLabel, DISCOUNTS_SECTION, isAcceptedLine, isDiscountLine } from "@/lib/pricing/discounts";
+import { cleanCopyBundle, copyBundle, type BundleOffer, type CopyBundle } from "@/lib/pricing/bundle";
 import { DEFAULT_PRIVATE_LABEL, optionHst, PRIVATE_SECTION, SECTIONS, chargesHst, isPriced, lineTotal, optionTotals, priceUsed, privateRollup, round2, sectionOf, stageAmounts, type LineInput } from "@/lib/calc";
 import type { CopyChange } from "@/lib/change/diff";
 import { combinedPlan, defaultSchedule, MATERIAL_PURPOSE, MATERIAL_WHEN, optionPlan, payWords, sameSchedule, scheduleFacts, scheduleFor, type PayHow, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
@@ -201,6 +202,11 @@ export type CustomerCopy = {
   paymentSchedule?: PaymentSchedule;
   /** The combined schedule set on the version (2026-11-26), for two or more options accepted together. Absent = automatic on them. */
   combinedPlan?: PaymentSchedule;
+  /**
+   * The bundle discount (2026-11-30): dollars off when two or more Parts are accepted together, only the rules that can
+   * apply to what was sent. Never on a preliminary. Absent = none, as on every copy frozen before then.
+   */
+  bundle?: CopyBundle;
   /**
    * A change after acceptance (2026-10-27): what changed since the contract it updates. Sent for the
    * customer's records; there is nothing to accept. Absent on every other copy.
@@ -517,7 +523,17 @@ export const scopeOf = (o: Pick<CopyOption, "scope">): Scope => (o.scope === "St
 /** What a frozen option is an alternative within (2026-10-30): its Part, else its scope. */
 export const partOf = (o: Pick<CopyOption, "scope" | "part">): string => o.part ?? scopeOf(o);
 
-/** The Parts a set of options offers, in the order they first appear. */
+/** Every option of a copy as the bundle discount reads it (2026-11-30): its Part, its record and its name. */
+export const bundleOffers = (copy: Pick<CustomerCopy, "options">): BundleOffer[] => copy.options.map((o, i) => ({ part: partOf(o), ref: o.ref ?? null, name: optionTitle(copy, i) }));
+
+/**
+ * The bundle discount a copy offers its customer (2026-11-30), or null: a measured quote still to accept, with two or
+ * more Parts, never a change or an accepted contract (whose one option already carries what was taken off).
+ */
+export function offeredBundle(copy: Pick<CustomerCopy, "options" | "bundle" | "basis" | "change">): CopyBundle | null {
+  if (!copy.bundle || copy.change || copy.basis === "Preliminary") return null;
+  return new Set(copy.options.map(partOf)).size > 1 ? copy.bundle : null;
+}
 export const partKeys = (options: { part: string }[]): string[] => [...new Set(options.map((o) => o.part))];
 
 /** The words for choosing within one Part: "Which flooring option?" / "Which option for the basement?", and "No … for now". */
@@ -618,6 +634,11 @@ export function customerCopy(quote: Quote, at: { sentOn: string; validUntil: str
   // price inside the range. Only a measured quote can go with the breakdown.
   const lump = prelim || quote.itemised !== true;
   const name = clean([quote.link?.firstName, quote.link?.lastName].filter(Boolean).join(" ")) ?? clean(quote.customerName);
+  // Flooring options first, then stairs (2026-10-28), so each scope reads as one group; order within a scope is kept.
+  const options = [...quote.options]
+    .sort((a, b) => (optionScope(a) === optionScope(b) ? 0 : optionScope(a) === "Flooring" ? -1 : 1))
+    .map((o) => copyOption(o, quote.discountRate, optionHst(quote, o), lump, prelim && at.range !== false, optionSchedule(quote, o), prelim, at.stairsLowMargin ?? null));
+  const bundle = copyBundle(quote.bundle, quote.basis, bundleOffers({ options }));
   return {
     v: COPY_VERSION,
     quoteNumber: quote.link?.quoteNumber ?? quote.quoteId ?? "Quote",
@@ -637,10 +658,8 @@ export function customerCopy(quote: Quote, at: { sentOn: string; validUntil: str
     // Frozen whenever it is not the plain 35 / 35 / 30 (2026-11-05: an automatic schedule is frozen like a picked one).
     ...(!sameSchedule(quoteSchedule(quote), defaultSchedule()) ? { paymentSchedule: quoteSchedule(quote) } : {}),
     ...(quote.combined ? { combinedPlan: quote.combined } : {}),
-    // Flooring options first, then stairs (2026-10-28), so each scope reads as one group; order within a scope is kept.
-    options: [...quote.options]
-      .sort((a, b) => (optionScope(a) === optionScope(b) ? 0 : optionScope(a) === "Flooring" ? -1 : 1))
-      .map((o) => copyOption(o, quote.discountRate, optionHst(quote, o), lump, prelim && at.range !== false, optionSchedule(quote, o), prelim, at.stairsLowMargin ?? null)),
+    ...(bundle ? { bundle } : {}),
+    options,
   };
 }
 
@@ -737,6 +756,11 @@ export function parseCopy(raw: string | null): CustomerCopy | null {
   try {
     const c = JSON.parse(raw) as CustomerCopy;
     if (c?.v !== COPY_VERSION || typeof c.quoteNumber !== "string" || !Array.isArray(c.options) || !c.company) return null;
+    if (c.bundle) {
+      const b = cleanCopyBundle(c.bundle);
+      if (b) c.bundle = b;
+      else delete c.bundle;
+    }
     return c;
   } catch {
     return null;

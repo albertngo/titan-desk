@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { StageAmount } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { PAYMENT_ROUND } from "@/lib/calc";
-import { autoReason, depositSplit, MAX_STAGES, PAY_HOWS, PAY_LABELS, PRESETS, sameSchedule, scheduleProblems, shareOfRest, withAddedStage, type PayHow, type PaymentSchedule, type PresetKey, type ScheduleStage, type StagePart } from "@/lib/pricing/schedule";
+import { autoReason, depositSplit, MAX_STAGES, OFFERED_PRESETS, PAY_HOWS, PAY_LABELS, payChoices, payFollowsHst, PRESETS, sameSchedule, scheduleProblems, shareOfRest, withAddedStage, type PayHow, type PaymentSchedule, type PresetKey, type ScheduleStage, type StagePart } from "@/lib/pricing/schedule";
 
 /**
  * The payment schedule in the editor's terms (Albert, 2026-10-27): pick a preset, then change any
@@ -17,8 +17,9 @@ import { autoReason, depositSplit, MAX_STAGES, PAY_HOWS, PAY_LABELS, PRESETS, sa
  * already is keeps it automatic; picking anything else stores that one.
  */
 export function ScheduleEditor({
-  schedule,
+  schedule: stored,
   auto,
+  cash,
   flags = [],
   onChange,
   amounts,
@@ -29,6 +30,11 @@ export function ScheduleEditor({
   schedule: PaymentSchedule | null;
   /** What the version gets with no schedule of its own (2026-11-05). */
   auto: PaymentSchedule;
+  /**
+   * Whether the option (or the options together) is paid in cash (2026-11-30): the pay words follow it (`payFollowsHst()`),
+   * and each payment offers only the ways that fit. Absent = every way, as before.
+   */
+  cash?: boolean;
   /**
    * Where it goes against the HST rules (2026-11-05; `ruleBreaks()`): shown here, and the send is refused until it is
    * fixed or kept anyway with the override (2026-11-26).
@@ -48,7 +54,13 @@ export function ScheduleEditor({
   pickIsOverride?: boolean;
 }) {
   const hid = useId();
+  // The cash words follow the option (Albert, 2026-11-30), so what is shown is what the customer gets.
+  const follow = (x: PaymentSchedule) => (cash === undefined ? x : payFollowsHst(x, cash));
+  const schedule = stored ? follow(stored) : null;
   const s = schedule ?? auto;
+  const ways = cash === undefined ? PAY_HOWS : payChoices(cash);
+  // A schedule saved with a preset that is no longer offered (2026-11-30) still shows under its own name.
+  const retired = s.preset !== "custom" && !OFFERED_PRESETS.includes(s.preset) ? s.preset : null;
   const problems = scheduleProblems(s);
   const depN = depositSplit(s.stages.map((x) => ({ kind: x.part.kind })));
   // An override stays with the schedule through stage edits (2026-11-26); picking a preset starts fresh without it.
@@ -69,7 +81,7 @@ export function ScheduleEditor({
   const pick = (key: PresetKey) => {
     if (key === "custom") return;
     // The automatic one is stored as nothing at all, so it keeps following the quote's HST.
-    const next = PRESETS[key].schedule();
+    const next = follow(PRESETS[key].schedule());
     onChange(key === auto.preset || sameSchedule(next, auto) ? null : next);
   };
   // On a "paid so far" schedule the added payment is one too (2026-11-28): `withAddedStage()`.
@@ -81,12 +93,17 @@ export function ScheduleEditor({
       <div className="sched-h">
         <span id={hid}>{title}</span>
         <select aria-label="Payment schedule preset" value={s.preset} onChange={(e) => pick(e.target.value as PresetKey)}>
-          {(Object.keys(PRESETS) as Exclude<PresetKey, "custom">[]).map((k) => (
+          {OFFERED_PRESETS.map((k) => (
             <option key={k} value={k}>
               {PRESETS[k].name}
               {k === auto.preset ? " (automatic)" : ""}
             </option>
           ))}
+          {retired && (
+            <option value={retired} disabled>
+              {PRESETS[retired].name} (no longer offered)
+            </option>
+          )}
           {s.preset === "custom" && <option value="custom">Custom</option>}
         </select>
       </div>
@@ -207,8 +224,8 @@ export function ScheduleEditor({
               </span>
               <input className="cell-in sched-when" aria-label="When it is due" placeholder="When" defaultValue={x.when} onBlur={(e) => e.currentTarget.value !== x.when && patch(i, { when: e.currentTarget.value })} />
               <select aria-label="How it is paid" value={x.pay ?? ""} onChange={(e) => patch(i, { pay: (e.target.value || null) as PayHow })}>
-                <option value="">Not said</option>
-                {PAY_HOWS.map((p) => (
+                {!cash && <option value="">Not said</option>}
+                {(ways.includes(x.pay as Exclude<PayHow, null>) || x.pay === null ? ways : [...ways, x.pay]).map((p) => (
                   <option key={p} value={p}>
                     {PAY_LABELS[p]}
                   </option>

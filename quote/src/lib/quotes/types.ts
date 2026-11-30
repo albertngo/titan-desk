@@ -4,6 +4,7 @@ import type { Message } from "@/lib/conversation/thread";
 import type { GhlContact } from "@/lib/ghl/types";
 import type { Acceptance } from "@/lib/accept/plan";
 import type { PaymentSchedule } from "@/lib/pricing/schedule";
+import type { BundleDiscount } from "@/lib/pricing/bundle";
 import type { StairMethod, StairType } from "@/lib/quick/stairs";
 
 export type QuoteLine = LineInput & {
@@ -147,6 +148,8 @@ export type Quote = {
   schedule?: PaymentSchedule | null;
   /** The combined schedule (2026-11-26), in the same field: for two or more options accepted together; null = automatic. */
   combined?: PaymentSchedule | null;
+  /** Quote Versions → Bundle Discount (2026-11-30): dollars off two or more Parts taken together; null or absent = none. */
+  bundle?: BundleDiscount | null;
   /** Quote Versions → Acceptance (2026-10-27): the customer's yes, once there is one. */
   acceptance?: Acceptance | null;
   /** Quote Versions → Change No (2026-10-27): 1, 2, … on a change made after acceptance; null otherwise. */
