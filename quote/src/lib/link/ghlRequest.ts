@@ -242,6 +242,22 @@ export function buildContactAddress(i: {
   };
 }
 
+/**
+ * A won job's Notion address onto its GHL contact (Albert, 2026-11-29: "build the contact address sync too"). Unlike
+ * Address arrived, this replaces the street and the city: Notion owns a won job's site. The postal code is left as it
+ * is (Notion has none). The opportunity gets only its quote number, as with Address arrived: its Project Address is
+ * never changed here. Same "link" route through Make, so Make needs no change.
+ */
+export function buildWonContactAddress(i: { contactId: string; opportunityId: string; quoteNumber: string; address: { line1: string; city: string | null } }): GhlRequest {
+  return {
+    mode: "link",
+    contactId: i.contactId,
+    opportunityId: i.opportunityId,
+    contactBody: JSON.stringify(compact({ address1: i.address.line1, city: i.address.city })),
+    oppBody: JSON.stringify({ customFields: oppFields(i.quoteNumber, { address: null, city: null }) }),
+  };
+}
+
 /* ---------- acceptance (Albert, 2026-10-27) ---------- */
 
 /** The Sales pipeline's "2. *Project Won* " stage, found by name in GHL's pipeline list; null when it isn't there. */

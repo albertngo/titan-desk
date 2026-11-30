@@ -29,6 +29,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Confirm address (Albert, 2026-10-15).
 - Fix address (Albert, 2026-10-21).
 - A won job's address follows Notion (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-address-from-notion`): Street Address and City from the Notion project, marked Confirmed, read when the quote opens.
+- The GHL contact follows a won job's Notion address (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-address-to-ghl-contact`): street and city through Make's link route after the page draws, postal code kept, a Notes line.
 - Address arrived (Albert, 2026-10-27: "filled auto").
 - Two ways to start a quote (Albert, 2026-10-18).
 - Copy options from a past quote (Albert, 2026-11-16).
@@ -180,6 +181,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 2b. **One file sends to Make:** `src/lib/make/client.ts`, `server-only`, the only reader of
    `QUOTE_MAKE_GHL_HOOK` / `QUOTE_MAKE_GHL_KEY`, called only from `src/lib/quotes/start.ts`, `src/lib/quotes/booking.ts`, `src/lib/quotes/link.ts`, `src/lib/quotes/send.ts`,
    `src/lib/quotes/address.ts` (Address arrived: the contact's street only, never a site on the opportunity),
+   `src/lib/quotes/wonContact.ts` (2026-11-29: a won job's Notion street and city onto its contact, reached only from
+   `src/lib/quotes/refresh.ts`; never a site on the opportunity),
    `src/lib/quotes/activity.ts` (internal comments, and the one-off send notes as contact notes), `src/lib/projectWeek/run.ts` (Installer
    Project Week texts, 2f'), `src/lib/accept/record.ts` (acceptance: Won,
    cancel, and the acceptance messages), `src/lib/quotes/billing.ts` (the invoice or receipt email), `src/lib/quotes/paymentRequest.ts` (a payment request's email

@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-29",
+    kind: "new",
+    title: "A won job's address goes onto the GHL contact too",
+    details: [
+      "When a won quote opens and its Notion project's address isn't the one on the customer's GHL contact, the app puts the Notion street and city on the contact, so the next booking and its texts use the right address. The quote's Notes say what the contact had before. The postal code is left as it was: check it in GHL when the note says so.",
+    ],
+  },
+  {
+    date: "2026-11-29",
     kind: "fixed",
     title: "A won job's address comes from its Notion project",
     details: [

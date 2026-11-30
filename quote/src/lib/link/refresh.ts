@@ -1,3 +1,4 @@
+import { sameStreet } from "./booking";
 import { displayPhone, normalizeEmail, normalizePhone } from "./identity";
 
 /**
@@ -76,6 +77,30 @@ export function wonSiteRefresh(copy: Pick<CustomerCopy, "siteAddress" | "siteCit
   }
   if (copy.addressStatus !== "Confirmed") patch.addressStatus = "Confirmed";
   return patch;
+}
+
+/** What goes onto the GHL contact for a won job (`wonContactFix()`), and what it had before, for the quote's note. */
+export type ContactFix = { line1: string; city: string | null; was: string | null; postalCode: string | null };
+
+/**
+ * The GHL contact follows a won job's Notion project too (Albert, 2026-11-29: "build the contact address sync too"):
+ * the contact's address is where the next appointment is and what the booking texts read. Pure, no I/O. Returns the
+ * street and city to send when the Notion street isn't the contact's (read loosely, `sameStreet()`: case, punctuation
+ * and Crt/Court don't matter; a unit does) or the city differs. Null when the quote isn't won, Notion has no street,
+ * the contact couldn't be read, or they already agree. The postal code is never sent (Notion has none); it is
+ * returned so the note can say it was kept.
+ */
+export function wonContactFix(
+  projectNumber: string | null,
+  contact: { address: string | null; city: string | null; postalCode?: string | null } | null,
+  site: LiveSite | null,
+): ContactFix | null {
+  if (!t(projectNumber) || !contact) return null;
+  const line1 = t(site?.address);
+  if (!line1) return null;
+  const city = t(site?.city);
+  if (sameStreet(contact.address, line1) && (!city || !differs(city, t(contact.city)))) return null;
+  return { line1, city, was: [t(contact.address), t(contact.city)].filter(Boolean).join(", ") || null, postalCode: t(contact.postalCode) };
 }
 
 /**
