@@ -2967,7 +2967,21 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .ed-more .ed-more-btn { min-width: 38px; justify-content: center; padding-inline: 10px; font-size: 16px; line-height: 1; letter-spacing: 1px; }
 .ed-more .ed-more-btn[aria-expanded="true"] { background: var(--head); }
 .more-pop { min-width: 240px; white-space: nowrap; }
-.more-pop .acct-item { font-size: 13px; }
+.more-pop .acct-item { display: block; font-size: 13px; }
+/* Delete quote, project and opportunity (2026-12-01): last in the ⋯ menu, red; the confirm box lists each part. */
+.more-pop .more-del { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; padding-top: 10px; }
+.del-q .card-b { display: grid; gap: 12px; }
+.del-parts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.del-parts li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.del-parts li.delete { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+.del-parts li.skip { color: var(--fg-dim); }
+.del-money { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 12%, var(--card)); font-size: 13px; }
+.del-money ul { margin: 0; padding-left: 18px; }
+.del-type { display: grid; gap: 6px; font-size: 13px; }
+.del-type input { font: inherit; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--fg); }
+.del-type input:focus { outline: 0; border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+.del-q .btn.danger:not(:disabled) { background: var(--bad); border-color: var(--bad); color: #fff; }
+.del-q .btn.danger:disabled { opacity: .5; }
 .more-pop .acct-item:disabled { color: var(--fg-faint); cursor: default; background: none; }
 .jf-note.bad { color: var(--bad); }
 

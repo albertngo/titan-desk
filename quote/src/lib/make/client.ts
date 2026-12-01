@@ -210,3 +210,37 @@ export async function sendDispatchMessage(m: DispatchMessage): Promise<void> {
   });
   if (!res.ok) throw new MakeError(`Make didn't take the text (${res.status}).`);
 }
+
+/**
+ * Delete quote, project and opportunity (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-delete-quote-project-opportunity).
+ * Its own scenario, "Quote app → Delete (Albert only)" (Make 5078521), on its own hook and key (QUOTE_MAKE_DELETE_HOOK /
+ * QUOTE_MAKE_DELETE_KEY, read only here), so no other scenario can delete anything. Three routes, each checked by Make's
+ * filters: `delete-opportunity` (DELETE /opportunities/<id> in GHL; the contact stays), `trash-project` (reads the page and
+ * moves it to Notion's Trash only if it is a Titan Projects row) and `delete-folder` (a folder directly in TITAN FILES/PROJECT
+ * FILES, to the OneDrive recycle bin). Called only from src/lib/quotes/deleteQuote.ts. True only when Make confirms.
+ */
+export const deleteConfigured = () => Boolean(process.env.QUOTE_MAKE_DELETE_HOOK && process.env.QUOTE_MAKE_DELETE_KEY);
+
+export type DeleteRoute =
+  | { mode: "delete-opportunity"; opportunityId: string }
+  | { mode: "trash-project"; pageId: string }
+  | { mode: "delete-folder"; folderName: string };
+
+export async function deleteElsewhere(req: DeleteRoute): Promise<boolean> {
+  const url = process.env.QUOTE_MAKE_DELETE_HOOK;
+  const key = process.env.QUOTE_MAKE_DELETE_KEY;
+  if (!url || !key) throw new MakeError("Delete isn't switched on for this deployment.");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, ...req }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(40_000),
+  });
+  const text = await res.text().catch(() => "");
+  try {
+    return res.ok && (JSON.parse(text) as { ok?: unknown }).ok === true;
+  } catch {
+    return false; // "Accepted": a filter stopped it (not a Titan Projects page, not a job folder).
+  }
+}

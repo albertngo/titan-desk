@@ -1,6 +1,7 @@
 import { JobFilesButton } from "@/components/JobFilesButton";
 import { QuoteMore } from "@/components/QuoteMore";
 import { quoteMoreItems } from "@/lib/quotes/moreMenu";
+import { isDeleter } from "@/lib/quotes/deletePlan";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AcceptedCard, AcceptForCustomer, ChangeCard } from "@/components/AcceptStaff";
@@ -382,7 +383,7 @@ export default async function QuotePage({
             actions: !customer ? (
               <QuoteMore
                 versionId={quote.id}
-                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null })}
+                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null, canDelete: Boolean(quote.link) && isDeleter(email) })}
               />
             ) : null,
             top: (

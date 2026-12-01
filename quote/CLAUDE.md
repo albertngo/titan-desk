@@ -163,6 +163,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Won and Complete sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`): `nextStep()` groups each job (Act now, Coming up, Nothing to do), one line each; the cards follow the view and filter.
 - No payment plan on Won (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-won-no-payment-plan`): a job won outside the app with no contract shows its balance as No payment plan, never Paid up to date.
 - The editor header's ⋯ menu (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-editor-header-more-menu`): Duplicate quote and Create CompanyCam + folder in a ⋯ beside Discard on a computer; a phone unchanged.
+- Delete quote, project and opportunity (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-delete-quote-project-opportunity`): last in the ⋯ menu, Albert only, type Delete; hard rule 2h.
 
 ## Hard rules
 
@@ -288,7 +289,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    Payments Log alone, staff deployment only), one request (a query of that log), reached only from
    `src/lib/quotes/billing.ts`, since 2026-10-31 `src/lib/quotes/send.ts` (a change's paid so far) and since 2026-11-27
    `src/lib/quotes/projects.ts` (the Won and Complete views, `paymentsForProjects()`, one query per project) and `src/lib/quotes/paymentRequest.ts`
-   (a payment request's amount, read the moment it is sent). `src/lib/bug/notion.ts`
+   (a payment request's amount, read the moment it is sent), and since 2026-12-01 `src/lib/quotes/deleteQuote.ts` (the money
+   listed in Delete's confirm box, 2h). `src/lib/bug/notion.ts`
    and `src/lib/notion/payoutApi.ts` (2f') are the only other files that talk to Notion.
 2f'. **Installer Project Week writes Notion through one file (Albert, 2026-11-24; vault
    `05_decisions/2026-11-24-installer-project-week-boards`):** `src/lib/notion/payoutApi.ts`, `server-only`, the only reader
@@ -325,6 +327,20 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    one a browser sent. **No writes (Albert, 2026-11-24: "No ccam push payout cards"):** from 2026-11-04 the app added payout
    cards to the project's photos; a project share link then showed every installer's pay, so that write was removed and
    cards go to Notion instead (2f'). The one request is a GET. `tests/boundary.test.ts` pins all of this.
+2h. **Delete quote, project and opportunity (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-delete-quote-project-opportunity`:
+   "only available for Albert. And needs type 'Delete' to confirm").** The one place the app removes anything, and only
+   outside Airtable. `src/lib/quotes/deleteQuote.ts` (`server-only`, reached only from `src/app/q/[id]/actions.ts`) checks
+   `isDeleter()` (`DELETERS` in `src/lib/quotes/deletePlan.ts`, Albert alone) and the typed word (`confirmOk()`) on the server,
+   then asks Make to delete through `deleteElsewhere()` in `src/lib/make/client.ts`, the only reader of `QUOTE_MAKE_DELETE_HOOK`
+   / `QUOTE_MAKE_DELETE_KEY`, on its own scenario (Make 5078521, "Quote app → Delete (Albert only)"), never the GHL scenario.
+   Make's filters allow three things only: delete one GHL opportunity (the contact stays), move one page to Notion's Trash
+   after reading that it is a Titan Projects row, and move one folder directly in TITAN FILES/PROJECT FILES to the OneDrive
+   recycle bin. A part another live quote still uses is skipped. In Airtable nothing is deleted: the quote and its versions
+   get **Deleted** ticked and Quotes → Deleted Log a dated line, and the Airtable client never reads a ticked row
+   (`withoutDeleted()` on every list, a 404 on a read by id), so the list, links, acceptance, tracking, follow-ups, bookings
+   and crons all skip it; unticking brings it back. Money on the quote is shown and logged, never a block. `tests/boundary.test.ts`
+   and `tests/deleteQuote.test.ts` pin all of this.
+
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again
    (`requireQuoter()`). An empty list lets nobody in.

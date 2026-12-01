@@ -7,6 +7,8 @@ import { saveRooms } from "@/lib/quotes/rooms";
 import { savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
+import { deletePreview, deleteQuote } from "@/lib/quotes/deleteQuote";
+import type { DeletePreviewResult, DeleteResult } from "@/lib/quotes/deletePlan";
 import { clearSheet, jobCamPhotos, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
 import type { CompanyCamResult } from "@/lib/quotes/companycam";
 import { floorOptions, type FloorOptionsResult } from "@/lib/quotes/quickOption";
@@ -121,4 +123,13 @@ export async function savePayoutsAction(quoteRecordId: string, seen: string, car
 /** Create CompanyCam + folder (2026-11-16): starts Make's booked steps for this quote; the site is not confirmed. */
 export async function requestJobFilesAction(versionId: string): Promise<JobFilesResult> {
   return requestJobFiles(String(versionId ?? ""));
+}
+
+/** Delete quote, project and opportunity (Albert, 2026-12-01): what it will do, then the delete once "Delete" is typed. Albert only, checked inside. */
+export async function deletePreviewAction(versionId: string): Promise<DeletePreviewResult> {
+  return deletePreview(String(versionId ?? ""));
+}
+
+export async function deleteQuoteAction(versionId: string, typed: string): Promise<DeleteResult> {
+  return deleteQuote(String(versionId ?? ""), String(typed ?? ""));
 }

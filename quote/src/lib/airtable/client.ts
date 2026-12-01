@@ -1,6 +1,6 @@
 import "server-only";
 import { isCustomerDeployment } from "@/lib/mode";
-import { BASE_ID, COPY_MARKS, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, WRITABLE_TABLES } from "./fields";
+import { BASE_ID, COPY_MARKS, QUOTE, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, T, VERSION, WRITABLE_TABLES } from "./fields";
 
 /**
  * The ONLY file in quote/ that talks to Airtable, and the only one that reads
@@ -154,9 +154,27 @@ export async function updateRecords(table: string, rows: { id: string; fields: R
   }
 }
 
+/**
+ * Deleted quotes (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-delete-quote-project-opportunity): a quote or
+ * version whose Deleted box is ticked is never read. Every list here leaves it out and a read by id answers 404, so the
+ * list, the editor, customer links, acceptance, open tracking, follow-ups, bookings and every cron skip it without each
+ * having to know. Unticking the box in Airtable brings it back.
+ */
+const HIDDEN: Readonly<Record<string, string>> = { [T.quotes]: QUOTE.deleted, [T.versions]: VERSION.deleted };
+
+/** A list's formula with deleted rows left out (exported for tests/airtableDeleted.test.ts). */
+export function withoutDeleted(table: string, formula: string | undefined): string | undefined {
+  const h = HIDDEN[table];
+  if (!h) return formula;
+  return formula ? `AND(NOT({${h}}),${formula})` : `NOT({${h}})`;
+}
+
 export async function getRecord(table: string, id: string): Promise<AirtableRecord> {
   if (!/^rec[A-Za-z0-9]{14}$/.test(id)) throw new AirtableError("Not a record id", 404);
-  return (await get(`${table}/${id}`, new URLSearchParams())) as AirtableRecord;
+  const r = (await get(`${table}/${id}`, new URLSearchParams())) as AirtableRecord;
+  const h = HIDDEN[table];
+  if (h && r.fields?.[h] === true) throw new AirtableError(`${table}/${id} is deleted`, 404);
+  return r;
 }
 
 export async function listRecords(
@@ -168,7 +186,8 @@ export async function listRecords(
   do {
     const p = new URLSearchParams({ pageSize: "100" });
     opts.fields?.forEach((f) => p.append("fields[]", f));
-    if (opts.filterByFormula) p.set("filterByFormula", opts.filterByFormula);
+    const formula = withoutDeleted(table, opts.filterByFormula);
+    if (formula) p.set("filterByFormula", formula);
     if (offset) p.set("offset", offset);
     const page = (await get(table, p)) as { records: AirtableRecord[]; offset?: string };
     out.push(...page.records);

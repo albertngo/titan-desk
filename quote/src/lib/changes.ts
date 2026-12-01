@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "new",
+    title: "Delete quote, project and opportunity (Albert only)",
+    details: [
+      "Albert has a Delete quote, project and opportunity item at the bottom of the ⋯ menu beside Discard. It lists what will go (the GHL opportunity, the Notion project, the OneDrive job folder) and any money on the quote, and only goes ahead once Delete is typed.",
+      "A deleted quote disappears from every list and its customer links stop working. It stays in Airtable and can be brought back there.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "changed",
     title: "Hover a bar on the cards to see its value",
     details: ["On Out with customers and Accepted, hovering a period's bar now shows its value and number of quotes straight away, $0 included."],
