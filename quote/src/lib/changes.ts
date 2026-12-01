@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "fixed",
+    title: "Offer other floorings on any material, never the same one twice",
+    details: [
+      "Offer other floorings (and Offer floorings for this install too) now shows on every square-foot material, including the standard materials from the rate card such as 7mm Luxury Vinyl Plank, not only on products picked from the catalogue.",
+      "A flooring already offered for an install can't be added to it a second time.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "changed",
     title: "Wide planks get the Bona sausage, and a hand-picked method can be reset",
     details: [

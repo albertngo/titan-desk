@@ -130,12 +130,14 @@ export function startChoices(q: EditorQuote, optionId: string, lineId: string): 
  * Why another flooring can't be added to `slot` of the lead's group, or null. At most MAX_CHOICES in a slot and
  * MAX_COMBOS combinations in all (2026-11-30).
  */
-export function addProblem(q: EditorQuote, leadId: string, slot?: string): string | null {
+export function addProblem(q: EditorQuote, leadId: string, slot?: string, line?: EditorLine): string | null {
   const lead = q.options.find((o) => o.id === leadId);
   if (!lead?.choiceGroup || !choiceLineOf(lead)) return "Not found.";
   const slots = slotsOf(choicesOf(q, lead));
   const s = slots.find((x) => x.slot === (slot ?? slots[0]?.slot)) ?? slots[0];
   if (!s) return "Not found.";
+  // The same flooring twice in one set (2026-11-30, seen on a real quote): two copies the customer can't tell apart.
+  if (line && s.alts.some((a) => a.key === altKey(line))) return `${line.description || "That flooring"} is already offered for this install.`;
   if (s.alts.length >= MAX_CHOICES) return `At most ${MAX_CHOICES} floorings for one install.`;
   const combos = slots.reduce((n, x) => n * (x === s ? x.alts.length + 1 : x.alts.length), 1);
   if (combos > MAX_COMBOS) return `That would make ${combos} combinations; ${MAX_COMBOS} at most on one option.`;
@@ -150,7 +152,7 @@ export function addProblem(q: EditorQuote, leadId: string, slot?: string): strin
  */
 export function addChoice(q: EditorQuote, leadId: string, line: EditorLine, slot?: string): EditorQuote {
   const lead = q.options.find((o) => o.id === leadId);
-  if (!lead || !choiceLineOf(lead) || !lead.choiceGroup || addProblem(q, leadId, slot)) return q;
+  if (!lead || !choiceLineOf(lead) || !lead.choiceGroup || addProblem(q, leadId, slot, line)) return q;
   const group = choicesOf(q, lead);
   const slots = slotsOf(group);
   const s = slots.find((x) => x.slot === (slot ?? slots[0].slot)) ?? slots[0];

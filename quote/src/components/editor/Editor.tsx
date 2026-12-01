@@ -1035,8 +1035,10 @@ export default function Editor({
                     );
                   })()}
                   {/* Flooring choices (2026-11-26): offer the customer other floorings on the same work. */}
-                  {/* A second set on another install (2026-11-30): offered on a linked flooring of an option that has choices. */}
-                  {!customer && l.sourceKind === "product" && sectionOf(l) === "Materials" && !l.choiceLine && (!option.choiceGroup || (l.link && !startProblem(quote, option.id, l.id))) && (
+                  {/* A second set on another install (2026-11-30): offered on a linked flooring of an option that has choices. Any
+                      square-foot material, a Rate Card material row as well as a catalogue product (same day: "The other flooring
+                      options dont have offer other options"). */}
+                  {!customer && sectionOf(l) === "Materials" && l.uom === "sqft" && !l.choiceLine && (!option.choiceGroup || (l.link && !startProblem(quote, option.id, l.id))) && (
                     <button
                       type="button"
                       className="linkbtn ed-offer"
@@ -2234,7 +2236,7 @@ export default function Editor({
               const install = slot ? lead.lines.find((x) => x.link === slot && isLinkableInstall(x)) : undefined;
               const fit = install ? fits(install, line, known) : { ok: true, why: null };
               if (!fit.ok) return setLinkNote({ text: `Not added: ${fit.why}`, tone: "bad" });
-              const why = addProblem(quote, lead.id, slot);
+              const why = addProblem(quote, lead.id, slot, line);
               if (why) return setLinkNote({ text: `Not added: ${why}`, tone: "bad" });
               apply(keepQty(addChoice(quote, lead.id, line, slot)), known);
               return;
