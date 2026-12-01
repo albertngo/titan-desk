@@ -22,6 +22,117 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "changed",
+    title: "One click install for vinyl, laminate and engineered",
+    details: [
+      "The click install is now Vinyl / laminate / engineered click install, at the same rate, and any click flooring (vinyl, laminate or engineered click) can be linked to it or offered on it. The quick form's Engineered Click uses it too, and still starts on the Engineered (Click) material.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "HST in two rows: materials, and labour and the rest",
+    details: [
+      "The totals under the line items now show HST on materials and HST on labour and the rest, each with its own tick, what it is charged on and what it adds. Ticking materials sets every material line at once; labour is this option's HST, as before. They replace the Charge HST button.",
+      "Set HST for all options is now small grey text under them, and its confirmation is no longer blue.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Charge HST beside the HST, and clearer schedule names",
+    details: [
+      "Charge HST is now a button right beside the HST figure in the totals under the line items, with Set HST for all options next to it. It still changes this option only.",
+      "The terms card is now called Payment schedule for, with the option's name, and no longer repeats the customer and address (they are at the top). Combined options is now called Combined payment schedule.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Disposal defaults to John, delivery offers anyone, materials show no supplier",
+    details: [
+      "A new disposal line goes to John (APS) when he has a rate for it. A delivery line's contractor list offers everyone active in Titan Team. Material lines no longer show a supplier, since materials always come from Titan Flooring.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Roy is the default installer",
+    details: [
+      "New flooring and stairs work goes to Roy when he has a rate for it, instead of the cheapest contractor. An option's crew, or a contractor you pick on a line, still comes first.",
+      "On the payout cards, stairs and other lines with nobody on them go on Roy's card instead of a card with no name.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "A hand-picked method says it is locked",
+    details: ["An install whose method you picked now reads Method picked by hand, locked to every flooring linked to this install: it is the same for each of them, whatever the plank width."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "The install (i) shows the rate only",
+    details: ["The (i) beside a flooring now shows the install's name, method, glue and rate, without the install's total."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "A flooring's install details are behind an (i)",
+    details: ["In the flooring lists, the install method and price beside each flooring are now behind a small (i): hover it to see that install, its method, its glue, its rate and what it comes to."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "fixed",
+    title: "A method you pick stops saying \"set by plank width\"",
+    details: [
+      "Picking a method by hand on an install the plank-width rule had set (for example Full gluedown) now shows it as Method picked by hand, and the old glue's typed figures go with the old method. Quotes saved with the old mark clear it at the next change.",
+      "The flooring lists now show each flooring's install method and its price, for example Full Gluedown · $3.85/sf, instead of a Glue assist chip.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Materials always round up to whole boxes",
+    details: [
+      "A product with a box size on file now rounds up to whole boxes by itself whenever its square feet change, from what you type, the install it follows, the waste or a new product. The waste stays as you typed it. The Round up buttons are gone, and the quick form rounds the same way.",
+      "If the catalogue's square feet per box is wrong, type the right figure in the small box under the line (\"N boxes of [ ] sf\"); that line then rounds to it. Clear it to use the catalogue's again.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Financials: ranges behind an (i), and nothing grows the card",
+    details: [
+      "On an option offered in several floorings, an (i) beside Calculated total, Discount offered and Gross profit shows that figure's range across every pick.",
+      "Blended rows and flooring names are one line each, with the full name on hover; a blended option with floorings on several installs lists them behind an (i). Picking or changing things no longer makes the card grow and move. The bundle discount card and the Send card now name every flooring an option is offered in.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "fixed",
+    title: "Blended Financials follow the flooring you open",
+    details: [
+      "With an option ticked into Financials, opening another of its floorings now changes the blended figures to that flooring. Before, they kept adding up the first one.",
+      "On an option with floorings on several installs, Financials lists each install with the flooring open on it, and what every pick runs, laid out like the card's other rows.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Click anywhere on a flooring to edit it; drag only by the handle",
+    details: ["In the flooring lists, a click anywhere on a flooring's row opens it to edit. Dragging to reorder now starts only from the ⠿ handle, so a click never moves a row by accident."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Drag floorings into order; the top one is shown first",
+    details: [
+      "The tick beside each flooring is gone. Drag a flooring by its handle to reorder the list: the top one is what the customer sees first, and they see the floorings in this order. On a phone, use the arrows. Clicking a flooring's name still opens it to edit, with Financials following it, wherever it is in the list.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "new",
     title: "Building type is required on every new quote",
     details: [
@@ -71,6 +182,75 @@ export const CHANGES: Change[] = [
     details: [
       "The app now checks for follow-ups and payment reminders to send every hour from 9 am to 7 pm, Monday to Saturday. Before, the check often ran only at night, outside those hours, so little went out on time.",
       "What gets sent, and the Settings switches that allow it, are unchanged.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Floorings on several installs: click a name to edit, price range on Financials",
+    details: [
+      "The tick beside a flooring still sets what the customer sees first. Clicking a flooring's name now opens it to edit its rate, marked Editing, without changing what is shown first.",
+      "Financials names the floorings open and what every pick runs, from lowest to highest. The sentence with the prices under the flooring list is gone.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Floorings on several installs: tick the one shown first",
+    details: [
+      "Each install's floorings now have a tick beside them for the one the customer sees first. Ticking one shows those floorings in the editor and in Financials. The Open line under the lists is gone.",
+      "An accepted price set on such an option before is removed at the next change, so the \"accepted price stays locked\" box no longer comes up every time you add or change a flooring there.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "fixed",
+    title: "Clicking a flooring no longer moves the page",
+    details: ["Opening another flooring from the list under a flooring line keeps that list where it was on the screen, instead of jumping as the quote redraws."],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Floorings on several installs: set each rate once, no combination list",
+    details: [
+      "When the customer picks a flooring for each install, a flooring's rate is set once on its line (or left at the standard) and is the same wherever it is picked. Discounts are for the whole option, and work taken together gets the bundle discount. There is no accepted price for these options; one set before can be cleared from the price card.",
+      "The Every combination list is gone: click a flooring under its install to open the quote with it, and use Show the customer this one first to choose what they see first.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "A standard material can be offered more than once",
+    details: [
+      "The same standard material (for example Material | Engineered (3/4\")) can be offered several times for one install, each at its own price, since each stands for a different SKU. Each one stays its own flooring in every combination and on the customer's page. Only a catalogue product can't be offered twice for the same install.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "fixed",
+    title: "Offer other floorings on any material, never the same one twice",
+    details: [
+      "Offer other floorings (and Offer floorings for this install too) now shows on every square-foot material, including the standard materials from the rate card such as 7mm Luxury Vinyl Plank, not only on products picked from the catalogue.",
+      "A flooring already offered for an install can't be added to it a second time.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Wide planks get the Bona sausage, and a hand-picked method can be reset",
+    details: [
+      "When a 7 in or wider plank moves its install to Nail + glue assist, the glue is now the Bona R850T sausage, unless another flooring on the option already has an assist glue picked.",
+      "An install whose method you picked yourself now has Reset to the width rule beside \"Method picked by hand\". It goes back to Nail down, and a plank 7 in or wider gets glue assist again by itself.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "new",
+    title: "Materials link to their install, and wide planks get glue",
+    details: [
+      "A square-foot material now has an Install select under it: pick the install it goes with and it takes that install's square feet, and follows them whenever the install changes. On an option with only one install, a new material is linked to it for you. Installs a material doesn't fit (vinyl on an engineered T&G install, a click plank on a hardwood T&G install, and so on) are greyed out, the search won't add a wrong flooring to a linked install's choices, and a wrong link shows in red and stops the send.",
+      "A solid or engineered hardwood 7 in or wider, linked to a Nail down install, moves that install to Nail + glue assist, with the glue already picked on another assist line, else the standard assist glue. A narrower flooring puts Nail down back. A popup says what changed and what it does to the price, in the editor and on the customer's page when they pick a flooring. The install line shows \"Glue set by plank width\" or \"Method picked by hand\": a method you pick yourself (glue assist on a 5 in plank, a full gluedown) is locked and kept for every flooring.",
+      "Flooring choices can now go on more than one install: link each flooring to its install, then press \"Offer floorings for this install too\". The customer picks one flooring per install, and every combination (8 at most) is priced, opened and discounted on its own, listed under Every combination.",
     ],
   },
   {

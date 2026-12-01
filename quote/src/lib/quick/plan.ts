@@ -1,6 +1,7 @@
 import { optionTotals, round2 } from "@/lib/calc";
-import { PRIVATE_SECTION } from "@/lib/calc";
-import { LINE_TYPE, lineFromEntry, materialPart, type CardEntry, type EditorLine } from "@/lib/editor/model";
+import { PRIVATE_SECTION, sectionOf } from "@/lib/calc";
+import { fits, isLinkableInstall } from "@/lib/editor/links";
+import { fullBoxes, LINE_TYPE, lineFromEntry, materialPart, type CardEntry, type EditorLine } from "@/lib/editor/model";
 import type { StairProfileRow } from "@/lib/quotes/types";
 import { STAIR_ROWS } from "./stairs";
 
@@ -55,7 +56,19 @@ export type QuickPart = {
   material?: QuickPartMaterial | null;
 };
 
-export type QuickProduct = { recordId: string; sku: string; name: string; rate: number; cost: number | null; /** Box Size (sf); null or absent = not on file. */ boxSf?: number | null };
+export type QuickProduct = {
+  recordId: string;
+  sku: string;
+  name: string;
+  rate: number;
+  cost: number | null;
+  /** Box Size (sf); null or absent = not on file. */
+  boxSf?: number | null;
+  /** Catalogue Category, Width (in) and Install profile (2026-11-30); null or absent = not on file. */
+  category?: string | null;
+  widthIn?: number | null;
+  profile?: string | null;
+};
 
 export type QuickChoice = {
   id: string;
@@ -295,8 +308,27 @@ export function buildPreliminary(choices: QuickChoice[], work: QuickWork, produc
   const materials: string[] = [];
   const needsGlue: string[] = [];
   let stairs = false;
+  // A material tied to its install on the form goes in right after it (2026-11-06); since 2026-11-30 the two lines share an
+  // Install Link, so the editor keeps the material on the install's square feet. Only when the material fits the install.
+  let lastInstall: EditorLine | null = null;
+  let keys = 0;
+  const linkTied = (from: number) => {
+    const inst = lastInstall;
+    if (!inst) return;
+    const made = lines.slice(from).filter((l) => sectionOf(l) === "Materials" && l.uom === "sqft");
+    const facts = Object.fromEntries(made.flatMap((l) => {
+      const p = l.sourceId ? (products.get(l.sourceId) ?? [...byId.values()].find((x) => x.product?.recordId === l.sourceId)?.product) : null;
+      return p ? [[p.recordId, { boxSf: p.boxSf ?? null, category: p.category ?? null, widthIn: p.widthIn ?? null, profile: p.profile ?? null }]] : [];
+    }));
+    const fitting = made.filter((l) => fits(inst, l, facts).ok);
+    if (!fitting.length) return;
+    inst.link ??= `q${(++keys).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    for (const l of fitting) l.link = inst.link;
+  };
   for (const row of work.rows) {
     const c = byId.get(row.choiceId);
+    const from = lines.length;
+    if (c && c.group !== "Material") lastInstall = null;
     if (!c) {
       skipped.push("a choice that's no longer on the form");
       continue;
@@ -316,7 +348,8 @@ export function buildPreliminary(choices: QuickChoice[], work: QuickWork, produc
           sourceId: p.recordId,
           description: `${p.name}${p.sku ? ` (${p.sku})` : ""}`,
           uom: "sqft",
-          qty: row.amount,
+          // Whole boxes (Albert, 2026-12-01: "the boxes always round up to the nearest box"), as the editor does.
+          qty: p.boxSf ? (fullBoxes({ qty: row.amount, waste }, p.boxSf)?.qty ?? row.amount) : row.amount,
           waste,
           unitPriceSnap: p.rate,
           unitCostSnap: p.cost,
@@ -324,6 +357,7 @@ export function buildPreliminary(choices: QuickChoice[], work: QuickWork, produc
           hasSource: true,
         });
         materials.push(c.label);
+        linkTied(from);
         continue;
       }
       if (c.parts.length === 0) {
@@ -364,6 +398,8 @@ export function buildPreliminary(choices: QuickChoice[], work: QuickWork, produc
         ...(m ? { materialId: m.id } : {}),
       });
     }
+    if (c.group === "Install") lastInstall = lines.slice(from).find(isLinkableInstall) ?? null;
+    if (c.group === "Material") linkTied(from);
   }
   const picked = work.stairs.flatMap((s) => {
     const p = profiles.get(s.profileId);

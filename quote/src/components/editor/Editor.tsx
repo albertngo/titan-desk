@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
@@ -12,14 +12,14 @@ import { PastQuotes } from "@/components/PastQuotes";
 import { copyPastOptions, pastNote } from "@/lib/editor/past";
 import { NewContractorForm } from "./NewContractor";
 import { fitsWork } from "@/lib/payout/team";
-import { autosaveVersionAction, quickFormAction, productBoxesAction, quickOptionAction, saveAsNewVersionAction, saveVersionAction, setDraftBasisAction } from "@/app/q/[id]/edit/actions";
+import { autosaveVersionAction, quickFormAction, productFactsAction, quickOptionAction, saveAsNewVersionAction, saveVersionAction, setDraftBasisAction } from "@/app/q/[id]/edit/actions";
 import { estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "@/components/QuickWork";
 import type { QuickChoice, QuickProfile } from "@/lib/quick/plan";
 import { methodChoices, switchMethod } from "@/lib/editor/waterfall";
 import { sqftCheck, sqftWords } from "@/lib/quotes/sqftCheck";
 import { newOptionIds, withFees } from "@/lib/quotes/fees";
 import { Financials } from "@/components/Financials";
-import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
+import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, hstSplit, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
 import { manualLine,
   UOMS,
   addLine,
@@ -53,13 +53,17 @@ import { manualLine,
   setOptionSchedule,
   setAllHst,
   setOptionHst,
+  setMaterialsHst,
   showsWaste,
   fullBoxes,
+  boxOf,
+  roundToBoxes,
   wasteMath,
   withCustomerFrom,
   updateLine,
   updateOption,
   type EditorLine,
+  type EditorOption,
   type EditorQuote,
   type HoldChange,
   draftKey,
@@ -68,7 +72,6 @@ import { manualLine,
   renameIds,
 } from "@/lib/editor/model";
 import { ghlContactUrl } from "@/lib/ghl/ids";
-import { fixAddressLink } from "@/lib/link/linkJob";
 import { money, pct, rate } from "@/lib/format";
 import type { RateCard } from "@/lib/quotes/types";
 import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partKey, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
@@ -86,11 +89,42 @@ import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
-import { addChoice, choicesOf, isFollower, removeChoice, roundChoices, showFirst, staffName, startChoices, syncChoices } from "@/lib/editor/choices";
+import { addChoice, addProblem, choiceCount, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
+import { autoLink, fits, followInstall, glueChip, glueForWidth, installName, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
 const keepsQty = new WeakSet<object>();
 const keepQty = <T extends object>(q: T): T => (keepsQty.add(q), q);
+
+/** Each install's flooring on an option offered on several installs, "Install: flooring", for the blend's (i) (2026-12-01). */
+function floorDetail(o: EditorOption): string[] | undefined {
+  const floors = o.lines.filter((l) => l.choiceLine);
+  if (floors.length < 2) return undefined;
+  return floors.map((l) => {
+    const inst = o.lines.find((x) => x.link && x.link === l.link && isLinkableInstall(x));
+    return `${inst ? installName(inst) : "Flooring"}: ${l.description.replace(/^material\s*\|\s*/i, "")}`;
+  });
+}
+
+/**
+ * The wide-plank rule's popups (2026-11-30): what changed on the install and what it does to the price, once per flooring
+ * and direction however many combinations it touched.
+ */
+function glueNoticesFor(notices: GlueNotice[]): { key: string; text: string }[] {
+  const out = new Map<string, string>();
+  for (const n of notices) {
+    const key = `${n.added ? "add" : "off"}|${n.flooring}|${n.install}`;
+    if (out.has(key)) continue;
+    const by = n.change !== null && n.change !== 0 ? ` (${n.change > 0 ? "+" : "-"}${money(Math.abs(n.change))} on the install)` : "";
+    out.set(
+      key,
+      n.added
+        ? `${n.flooring || "This flooring"} is 7 in or wider, so ${n.install} is now nailed with glue assist${n.glue ? `, ${n.glue}` : ""}${by}. Change the glue on the install line if needed.`
+        : `${n.flooring || "This flooring"} is narrower than 7 in, so ${n.install} is back to Nail down${by}.`,
+    );
+  }
+  return [...out].map(([key, text]) => ({ key: `${key}|${Date.now()}`, text }));
+}
 import { SwapOption } from "./SwapOption";
 import type { SwapSource } from "@/lib/change/swap";
 import { autoSchedule, ruleBreaks, shownStage, isCash } from "@/lib/pricing/schedule";
@@ -355,21 +389,30 @@ export default function Editor({
 
   // The rate card and the stair items, for the picker and for re-pricing (service level, contractor, material).
   const catalogue = useMemo(() => buildCatalogue(card.rates, card.stairs, card.materials), [card]);
-  // Box sizes of the catalogue products on the lines (2026-11-17), kept off the quote so its fingerprint never moves.
-  const [boxSf, setBoxSf] = useState<Record<string, number | null>>({});
+  // What the catalogue says about the products on the lines, kept off the quote so its fingerprint never moves: box sizes
+  // (2026-11-17), and since 2026-11-30 category, width and install profile (the install-fit check and the wide-plank glue).
+  const [facts, setFacts] = useState<Record<string, ProductFacts | null>>({});
+  /** The wide-plank rule once the facts arrive (2026-11-30); set after each render, below `apply`. */
+  const glueRef = useRef<((known: Record<string, ProductFacts | null>) => void) | null>(null);
+  const boxSf = useMemo<Record<string, number | null>>(() => Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, v?.boxSf ?? null])), [facts]);
   const productIds = useMemo(
     () => [...new Set(quote.options.flatMap((o) => o.lines.filter((l) => l.sourceKind === "product" && l.sourceId).map((l) => l.sourceId as string)))].sort().join(","),
     [quote.options],
   );
   useEffect(() => {
-    const missing = productIds.split(",").filter((id) => id && !(id in boxSf));
+    const missing = productIds.split(",").filter((id) => id && !(id in facts));
     if (missing.length === 0) return;
     let live = true;
-    productBoxesAction(missing)
-      .then((found) => { if (live) setBoxSf((b) => ({ ...b, ...Object.fromEntries(missing.map((id) => [id, found[id] ?? null])) })); })
+    productFactsAction(missing)
+      .then((found) => {
+        if (!live) return;
+        const known = { ...facts, ...Object.fromEntries(missing.map((id) => [id, found[id] ?? null])) };
+        setFacts(known);
+        glueRef.current?.(known);
+      })
       .catch(() => {});
     return () => { live = false; };
-  }, [productIds, boxSf]);
+  }, [productIds, facts]);
   const pricing = catalogue;
   /** What this version goes out as. A Draft can switch it in place before it is sent (Albert, 2026-11-07). */
   const [basisNow, setBasisNow] = useState<string | null>(version.basis);
@@ -382,6 +425,9 @@ export default function Editor({
   const privShown = measured && privWay === "breakdown";
   const [levelNote, setLevelNote] = useState<string | null>(null);
   const [holdNote, setHoldNote] = useState<string | null>(null);
+  /** The wide-plank rule's popups (Albert, 2026-11-30: "some sort of notification or 'popup'"), and a link that was refused. */
+  const [glueNotes, setGlueNotes] = useState<{ key: string; text: string }[]>([]);
+  const [linkNote, setLinkNote] = useState<{ text: string; tone: "warn" | "bad" } | null>(null);
   /** A change waiting on the hold's confirmation (2026-11-21): applied only when someone presses Apply. */
   const [holdAsk, setHoldAsk] = useState<{ quote: EditorQuote; changes: HoldChange[] } | null>(null);
   const [crewNote, setCrewNote] = useState<string | null>(null);
@@ -490,14 +536,19 @@ export default function Editor({
   }, []);
 
   // The Contractor level's 10% follows the list price after every change (2026-11-04).
-  const apply = (next: EditorQuote): boolean => {
+  const apply = (next: EditorQuote, known: Readonly<Record<string, ProductFacts | null>> = facts): boolean => {
     if (readOnly) return false;
     // The accepted price is held, firmly (Albert, 2026-11-04): a change that would move it is taken up by
     // the option's accepted discount. Since 2026-11-21 what is held is what the customer pays, and a change
     // that moves the HST or needs the price before HST above the list waits on a confirmation instead of a refusal.
     // On a preliminary, an option's Customer wording follows its Stair Profile lines (2026-11-07): rewritten when they change.
     // Flooring choices (2026-11-26): every flooring follows its lead after the edit.
-    const chosen = syncChoices(quote, next, keepsQty.has(next));
+    const synced = syncChoices(quote, next, keepsQty.has(next));
+    // Linked materials follow their install's square feet, then wide planks get their glue (Albert, 2026-11-30).
+    const glued = glueForWidth(quote, followInstall(quote, synced), catalogue, known);
+    // Whole boxes, always (Albert, 2026-12-01), on each line's own sf per box or its product's.
+    const chosen = roundToBoxes(quote, glued.quote, Object.fromEntries(Object.entries(known).map(([k, v]) => [k, v?.boxSf ?? null])));
+    if (glued.notices.length) setGlueNotes((was) => [...was, ...glueNoticesFor(glued.notices)]);
     const worded = measured ? chosen : syncStairWording(quote, chosen, card.profiles ?? []);
     const r = holdAccepted(quote, settleContractor(worded));
     if (r.refused) {
@@ -516,13 +567,59 @@ export default function Editor({
     return true;
   };
 
+  // The catalogue facts arrive after the editor draws (2026-11-30): a wide plank already linked to a Nail-down install gets
+  // its glue then, as it would on an edit (`glueRef`, called from the fetch). Only when the rule changes something.
+  useEffect(() => {
+    glueRef.current = (known) => {
+      if (!readOnly && glueForWidth(quote, quote, catalogue, known).quote !== quote) apply(quote, known);
+    };
+  });
+
   // Memoized so the hooks below see one stable option per render (the React Compiler lint, 2026-11-20).
   // A flooring choice has no tab of its own (2026-11-26) but opens like any option, from the flooring list, to be priced
   // on its own (same day: "we should still be able to edit the pricing as usual on the other options as well separately").
   const option = useMemo(() => quote.options.find((x) => x.id === activeId) ?? firstOpenOption(quote.options), [quote.options, activeId]);
+  // Opening another flooring from its list keeps that list where it was on screen (Albert, 2026-11-30: "why does clicking
+  // different floor options move the scroll?"): every line is redrawn for the other option, so the page is put back by
+  // the list's own move, before it paints.
+  const keepAt = useRef<{ slot: string; top: number } | null>(null);
+  const openFlooring = (id: string, slot: string) => {
+    const el = document.querySelector(`[data-choice-slot="${CSS.escape(slot)}"]`);
+    keepAt.current = el ? { slot, top: el.getBoundingClientRect().top } : null;
+    setActiveId(id);
+  };
+  useLayoutEffect(() => {
+    const k = keepAt.current;
+    keepAt.current = null;
+    if (!k) return;
+    const el = document.querySelector(`[data-choice-slot="${CSS.escape(k.slot)}"]`);
+    if (el) window.scrollBy(0, el.getBoundingClientRect().top - k.top);
+  }, [activeId]);
   // HST is the option's own (Albert, 2026-11-04), the version's only where the option has none set.
   const hstOn = option ? (option.showHst ?? quote.showHst) : quote.showHst;
   const t = option ? optionTotals(option.lines, quote.discountRate, hstOn) : null;
+  // Floorings on several installs (Albert, 2026-11-30): Financials names the floorings open and what every pick runs.
+  const picks = useMemo(() => {
+    if (!option?.choiceGroup) return null;
+    const grp = choicesOf(quote, option);
+    if (grp.length < 2 || slotsOf(grp).length < 2) return null;
+    // One row per install (2026-12-01: "the wording on top… is not right"): the install, and the flooring open on it.
+    const rows = option.lines
+      .filter((l) => l.choiceLine)
+      .map((l) => {
+        const inst = option.lines.find((x) => x.link && x.link === l.link && isLinkableInstall(x));
+        return { install: inst ? installName(inst) : "Flooring", flooring: l.description.replace(/^material\s*\|\s*/i, "") };
+      });
+    return { rows };
+  }, [quote, option]);
+  // Every pick's lines and totals, for the ranges behind each figure's (i) (Albert, 2026-12-01): any option offered in two
+  // or more floorings.
+  const rangeOf = useMemo(() => {
+    if (!option?.choiceGroup) return null;
+    const grp = choicesOf(quote, option);
+    return grp.length < 2 ? null : grp.map((o) => ({ lines: o.lines, t: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst) }));
+  }, [quote, option]);
+
   // A change is the whole project, every option of it (2026-10-31: options stay apart), so it compares as one sum.
   const changeTotal = version.change ? quote.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, quote.discountRate, (o.showHst ?? quote.showHst)).total, 0) : null;
   // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
@@ -530,8 +627,17 @@ export default function Editor({
   const blendKey = customer ? null : version.id;
   const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines, hstAll: o.showHst ?? quote.showHst })),
-    [quote, acceptedSet],
+    () =>
+      quote.options.map((o) => {
+        // An option in several floorings is ticked on its tab, which is its first flooring's: the blend adds up the
+        // flooring open in the editor instead, when it is one of them (Albert, 2026-12-01: "changing the selected flooring
+        // option. The blended does not make the change").
+        const f = o.choiceGroup && option?.choiceGroup === o.choiceGroup && !isFollower(quote, o) ? option : o;
+        const detail = floorDetail(f);
+        // Floorings on several installs: the option's name on its row, each flooring behind its (i) (2026-12-01).
+        return { id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: detail ? f.name : staffName(quote.options, f), ...(detail ? { detail } : {}), totals: optionTotals(f.lines, quote.discountRate, f.showHst ?? quote.showHst), lines: f.lines, hstAll: f.showHst ?? quote.showHst };
+      }),
+    [quote, acceptedSet, option],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
   const crews = useMemo(() => (option && !customer ? compareCrews(quote, option.id, pricing) : []), [quote, option, pricing, customer]);
@@ -749,10 +855,20 @@ export default function Editor({
     const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
     const upd = (patch: Partial<EditorLine>) => apply(updateLine(quote, option.id, l.id, patch));
     const methods = methodChoices(l, families ?? [], pricing, l.section ?? "Install");
+    // Linked materials (2026-11-30): a square-foot material picks its install; an install shows what follows it and,
+    // for hardwood T&G, whether the plank-width rule set its glue or the method was picked by hand.
+    const targets = !customer && sectionOf(l) === "Materials" && l.uom === "sqft" ? linkTargets(option, l, facts) : [];
+    const linkedTo = sectionOf(l) === "Materials" ? installOf(option, l) : null;
+    const linkFlag = l.link && sectionOf(l) === "Materials" ? linkProblems(option, facts).find((p) => p.lineId === l.id) : undefined;
+    const followers = isLinkableInstall(l) ? materialsOf(option, l) : [];
+    const chip = !customer ? glueChip(option, l, facts) : null;
     // The line sheet on a phone reads as a settings list (Albert, 2026-11-29, option A; vault
     // `05_decisions/2026-11-29-quote-phone-line-sheet-settings-list`): grouped rows, label left, a small box right.
     // The phone-only cells below (ph-grp, ph-mrow, ph-tail) are hidden on a computer, like ph-head and ph-foot.
-    const hasCrew = contractors.length > 0 || canCopy(l) || Boolean(l.contractor);
+    // Materials come from us (Albert, 2026-12-01: "materials should just show… Titan Flooring. There's no other… not show
+    // the material supplier"): no supplier on a material line, so its contractor cell stays empty.
+    const supplied = sectionOf(l) === "Materials";
+    const hasCrew = !supplied && (contractors.length > 0 || canCopy(l) || Boolean(l.contractor));
     const hasWork = methods.length > 1 || mat.choices.length > 0 || (!customer && hasCrew);
     return (
       <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
@@ -820,6 +936,52 @@ export default function Editor({
               {mat.missing && <span className="sand-flag" role="status">Pick the {glueWord(mat.base?.group).toLowerCase()}: this line is labour only and can&apos;t be sent yet</span>}
             </label>
           )}
+          {/* The plank-width rule on a hardwood T&G install (2026-11-30): set by the rule, or picked by hand and locked. */}
+          {chip && (
+            <span className={`chip glue-chip ${chip.tone}`} title={chip.title}>
+              {chip.text}
+            </span>
+          )}
+          {/* Reset (Albert, 2026-11-30: "What about 'reseting it'"): a hand-picked method goes back to the plank-width rule. */}
+          {chip?.tone === "hand" && (
+            <button type="button" className="linkbtn glue-reset" title="Back to Nail down; a plank 7 in or wider gets glue assist again by itself" onClick={() => apply(resetMethod(quote, option.id, l.id, catalogue))}>
+              Reset to the width rule
+            </button>
+          )}
+          {!customer && followers.length > 0 && (
+            <div className="link-note faint">
+              Square feet flow to {followers.map((m) => m.description.split(" (")[0] || "a material").join(", ")}
+            </div>
+          )}
+          {/* Which install a material goes with (Albert, 2026-11-30): its square feet follow it; one that doesn't fit is greyed out. */}
+          {targets.length > 0 && (
+            <label className="mat mat-link">
+              Install
+              <select
+                className={`cell-in${linkFlag ? " missing" : ""}`}
+                value={linkedTo?.id ?? ""}
+                onChange={(e) => {
+                  const r = linkMaterial(quote, option.id, l.id, e.target.value || null, facts);
+                  if (r.refused) return setLinkNote({ text: r.refused, tone: "bad" });
+                  apply(r.quote);
+                }}
+              >
+                <option value="">Not linked</option>
+                {targets.map((t) => (
+                  <option key={t.line.id} value={t.line.id} disabled={!t.ok}>
+                    {t.name}
+                    {t.line.qty !== null ? ` · ${fmtQty(t.line.qty)} sf` : ""}
+                    {t.ok ? "" : " · doesn't fit"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!customer && linkFlag && (
+            <div className="sand-flag" role="status">
+              ⚠ {linkFlag.why}
+            </div>
+          )}
           <div className="subins">
             <span className="ph-pair">
               <span className="ph-lbl" aria-hidden>Area / room</span>
@@ -856,6 +1018,8 @@ export default function Editor({
         </td>
         {!customer && (
           <td data-label="Contractor" className={hasCrew ? undefined : "phs-none"}>
+            {!supplied && (
+              <>
             {contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
@@ -889,6 +1053,8 @@ export default function Editor({
               <span className="muted">{l.contractor ?? "-"}</span>
             )}
             {crewMark(l)}
+              </>
+            )}
           </td>
         )}
         <td className="ph-grp g-amt">Amount</td>
@@ -921,32 +1087,55 @@ export default function Editor({
                 <div className="wastemath" aria-label="Quantity with waste">
                   {fmtQty(m.typed)} {u} + {fmtQty(m.pct)}% = <b>{fmtQty(m.actual)} {u}</b>
                   {(() => {
-                    // Whole boxes (2026-11-17): what is ordered in boxes, and a button to round the quantity up to the next whole box.
-                    const fb = l.sourceKind === "product" && l.sourceId ? fullBoxes(l, boxSf[l.sourceId]) : null;
-                    if (!fb) return null;
-                    const box = boxSf[l.sourceId!]!;
+                    // Whole boxes, always (Albert, 2026-12-01): the quantity is rounded for you, so this only says what it orders,
+                    // with the sf per box as a tiny box to correct a wrong catalogue figure ("a tiny, tiny little edit").
+                    if (l.sourceKind !== "product" && !l.boxSf) return null;
+                    const catalogueBox = l.sourceKind === "product" && l.sourceId ? (boxSf[l.sourceId] ?? null) : null;
+                    const box = boxOf(l, boxSf);
+                    const fb = box ? fullBoxes(l, box) : null;
+                    const boxIn = (
+                      <input
+                        key={`${l.id}-${l.boxSf ?? ""}`}
+                        className={`cell-in num boxsf${l.boxSf ? " typed" : ""}`}
+                        inputMode="decimal"
+                        aria-label="Square feet per box"
+                        title={l.boxSf ? `Typed for this line${catalogueBox ? `; the catalogue says ${fmtQty(catalogueBox)}` : ""}. Clear it to use the catalogue's.` : "From the catalogue. Type the right figure if it is wrong"}
+                        placeholder={catalogueBox ? fmtQty(catalogueBox) : "sf"}
+                        defaultValue={l.boxSf ? String(l.boxSf) : ""}
+                        onBlur={(e) => {
+                          const v = parseNum(e.target.value);
+                          const next = v !== null && v > 0 ? v : undefined;
+                          if (next !== l.boxSf) upd({ boxSf: next });
+                        }}
+                        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                      />
+                    );
                     return (
                       <div className="boxmath">
-                        {fmtQty(fb.boxes)} box{fb.boxes === 1 ? "" : "es"} of {fmtQty(box)} sf
-                        {!fb.whole && (
-                          <button type="button" className="linkbtn" title={`Sets the quantity to ${fmtQty(fb.qty)} ${u}, so with ${fmtQty(m.pct)}% waste it orders ${fb.up} full boxes`} onClick={() => (l.choiceLine ? apply(keepQty(roundChoices(quote, [option.id], boxSf))) : upd({ qty: fb.qty }))}>
-                            Round up to {fb.up} box{fb.up === 1 ? "" : "es"}
-                          </button>
+                        {fb ? (
+                          <>
+                            {fmtQty(fb.boxes)} box{fb.boxes === 1 ? "" : "es"} of {boxIn} sf
+                          </>
+                        ) : (
+                          <>sf per box {boxIn}</>
                         )}
                       </div>
                     );
                   })()}
                   {/* Flooring choices (2026-11-26): offer the customer other floorings on the same work. */}
-                  {!customer && !option.choiceGroup && l.sourceKind === "product" && sectionOf(l) === "Materials" && (
+                  {/* A second set on another install (2026-11-30): offered on a linked flooring of an option that has choices. Any
+                      square-foot material, a Rate Card material row as well as a catalogue product (same day: "The other flooring
+                      options dont have offer other options"). */}
+                  {!customer && sectionOf(l) === "Materials" && l.uom === "sqft" && !l.choiceLine && (!option.choiceGroup || (l.link && !startProblem(quote, option.id, l.id))) && (
                     <button
                       type="button"
                       className="linkbtn ed-offer"
                       onClick={() => {
                         apply(startChoices(quote, option.id, l.id));
-                        setPicking({ label: "Materials", section: "Materials", choice: true });
+                        setPicking({ label: "Materials", section: "Materials", choice: true, slot: slotOf(l) });
                       }}
                     >
-                      Offer other floorings
+                      {option.choiceGroup ? "Offer floorings for this install too" : "Offer other floorings"}
                     </button>
                   )}
                 </div>
@@ -1264,7 +1453,7 @@ export default function Editor({
                 const t = totalOf(cheapest);
                 return {
                   id: o.id,
-                  name: `${o.name || "Untitled"}${grp.length > 1 ? ` (${grp.length} floorings)` : ""}`,
+                  name: `${o.name || "Untitled"}${grp.length > 1 ? ` (${choiceCount(grp)})` : ""}`,
                   total: `${grp.length > 1 ? "from " : ""}${money(t.total)}`,
                   margin: customer || t.marginPct === null ? null : pct(t.marginPct, 1),
                   part: o.part ?? null,
@@ -1290,7 +1479,7 @@ export default function Editor({
                     {o.part && <span className="t-part">{o.part}</span>}
                     <span className="t-name">
                       {o.name || "Untitled"}
-                      {choicesOf(quote, o).length > 1 && <span className="t-choices"> · {choicesOf(quote, o).length} floorings</span>}
+                      {choicesOf(quote, o).length > 1 && <span className="t-choices"> · {choiceCount(choicesOf(quote, o))}</span>}
                     </span>
                     <span className="t-amt">
                       {choicesOf(quote, o).length > 1 ? "from " : ""}
@@ -1389,10 +1578,10 @@ export default function Editor({
               <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
                 {blendKey ? (
                   <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                   </BlendSheet>
                 ) : (
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                 )}
               </MoneyStrip>
             </Ph>
@@ -1819,22 +2008,30 @@ export default function Editor({
                                         <td colSpan={6}>
                                           <ChoiceList
                                             editing={option.id}
-                                            onEdit={(id) => setActiveId(id)}
+                                            onEdit={(id) => openFlooring(id, slotOf(l))}
                           options={choicesOf(quote, option)}
                           discountRate={quote.discountRate}
                           hstOf={(o) => o.showHst ?? quote.showHst}
                           boxSf={boxSf}
-                          onShowFirst={(id) => {
-                            apply(keepQty(showFirst(quote, id)));
-                            setActiveId(id);
+                          onOrder={(slot, keys) => {
+                            // Drag to order (2026-12-01): the top one is shown first; what is being edited stays open.
+                            const g = option.choiceGroup!;
+                            apply(keepQty(slotsOf(choicesOf(quote, option)).length > 1 ? orderAlternatives(quote, g, slot, keys) : orderOptions(quote, g, keys)));
                           }}
                           onRemove={(id) => {
                             const next = removeChoice(quote, id);
                             apply(keepQty(next));
                             if (id === option.id) setActiveId(choicesOf(quote, option).find((x) => x.id !== id)?.id ?? null);
                           }}
-                          onRound={(ids) => apply(keepQty(roundChoices(quote, ids, boxSf)))}
-                          onAdd={() => setPicking({ label: "Materials", section: "Materials", choice: true })}
+                          onRemoveAlt={(slot, key) => {
+                            const next = removeAlternative(quote, option.choiceGroup!, slot, key);
+                            apply(keepQty(next));
+                            if (!next.options.some((x) => x.id === option.id)) setActiveId(next.options.find((x) => x.choiceGroup === option.choiceGroup)?.id ?? null);
+                          }}
+                          onAdd={(slot) => setPicking({ label: "Materials", section: "Materials", choice: true, slot })}
+                          addWhy={(slot) => addProblem(quote, choicesOf(quote, option)[0].id, slot)}
+                          slot={slotOf(l)}
+                          combos={lines.filter((x) => x.choiceLine).at(-1)?.id === l.id}
                         />
                                         </td>
                                       </tr>,
@@ -1900,7 +2097,55 @@ export default function Editor({
                     );
                   })()}
                   <div className="ov-row"><span className="k">Subtotal</span><span className="v">{money(t.subtotal)}</span></div>
-                  <div className="ov-row"><span className="k">HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}</span><span className="v">{money(t.hst)}</span></div>
+                  {/* HST in two rows, each with its tick (Albert, 2026-12-01: "HST materials is one section… and then HST on
+                      labor for the others… The checkbox is on the HST"): the material lines (each keeps its own box; the tick
+                      sets them all) and everything else (the option's own HST). "on $…" is what each is charged on. */}
+                  {(() => {
+                    const h = hstSplit(option.lines, quote.discountRate, hstOn);
+                    const partly = h.materials.taxed > 0 && h.materials.taxed < h.materials.count;
+                    if (customer) return <div className="ov-row"><span className="k">HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}</span><span className="v">{money(t.hst)}</span></div>;
+                    return (
+                      <>
+                        {h.materials.count > 0 && (
+                          <div className="ov-row ov-hst">
+                            <label className="k check-in">
+                              <input
+                                type="checkbox"
+                                checked={h.materials.taxed === h.materials.count}
+                                ref={(el) => {
+                                  if (el) el.indeterminate = partly;
+                                }}
+                                disabled={readOnly}
+                                onChange={() => apply(setMaterialsHst(quote, option.id, h.materials.taxed < h.materials.count))}
+                              />
+                              HST on materials (13%)
+                              <span className="faint">
+                                {partly ? `${h.materials.taxed} of ${h.materials.count} lines · ` : ""}on {money(h.materials.base)}
+                              </span>
+                            </label>
+                            <span className="v">{money(h.materials.hst)}</span>
+                          </div>
+                        )}
+                        <div className="ov-row ov-hst">
+                          <label className="k check-in">
+                            <input type="checkbox" checked={hstOn} disabled={readOnly} onChange={(e) => apply(setOptionHst(quote, option.id, e.target.checked))} />
+                            HST on labour and the rest (13%)
+                            <span className="faint">on {money(h.labour.base)}</span>
+                          </label>
+                          <span className="v">{money(h.labour.hst)}</span>
+                        </div>
+                        {!readOnly && (
+                          <div className="ov-hst-all">
+                            <HstAll
+                              options={quote.options.map((o) => ({ id: o.id, name: o.name, lines: o.lines, hst: o.showHst ?? quote.showHst }))}
+                              discountRate={quote.discountRate}
+                              onApply={(on) => apply(setAllHst(quote, on))}
+                            />
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                   <div className="ov-total"><span>Total</span><span className="v">{money(t.total)}</span></div>
                   </div>
                 </div>
@@ -1953,53 +2198,19 @@ export default function Editor({
           <fieldset className="ed-lock" disabled={readOnly}>
           <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer" hidden={inJob}>
             <summary className="card-h">
-              Customer and terms <span className="right">{termsLine}</span>
+              {/* Its schedule, named for it (Albert, 2026-12-01: "for the customer terms… 'Payment Schedule for'"). */}
+              <span>
+                Payment schedule for <b>{option?.name || "this option"}</b>
+              </span>
+              <span className="right">{termsLine}</span>
             </summary>
             <div className="card-b form">
-              <div className="ro-strip">
-                <span className="who">{quote.customerName || <span className="faint">No customer</span>}</span>
-                <span className="where">
-                  {[quote.siteAddress, quote.siteCity].filter(Boolean).join(", ") || <span className="faint">No address yet</span>}
-                </span>
-                {quote.addressStatus === "Unconfirmed" && <span className="chip warn">Address unconfirmed</span>}
-                <span className="note">
-                  Change these on the GHL contact (after Won, in the Notion project), not here.{" "}
-                  {quote.ghlContactId && (
-                    <a href={ghlContactUrl(quote.ghlContactId)} target="_blank" rel="noreferrer">
-                      Open in GHL ↗
-                    </a>
-                  )}
-                  {(() => {
-                    // A confirmed site is fixed on the opportunity, not the contact: point the right way.
-                    const fix = fixAddressLink(quote);
-                    return fix && fix.href !== (quote.ghlContactId ? ghlContactUrl(quote.ghlContactId) : null) ? (
-                      <>
-                        {" · "}
-                        <a href={fix.href} target="_blank" rel="noreferrer" title={fix.hint}>
-                          Fix address ↗
-                        </a>
-                      </>
-                    ) : null;
-                  })()}
-                </span>
-              </div>
-              {option && (
-                <div className="hst-row">
-                  <label className="check-in" title="This option only: its labour and everything else. The other options keep their own. Each material line has its own HST box, which this never changes.">
-                    <input type="checkbox" checked={hstOn} onChange={(e) => apply(setOptionHst(quote, option.id, e.target.checked))} /> Charge HST (13%) on this option
-                  </label>
-                  {/* Every option at once, behind a confirmation (Albert, 2026-11-04). */}
-                  <HstAll
-                    options={quote.options.map((o) => ({ id: o.id, name: o.name, lines: o.lines, hst: o.showHst ?? quote.showHst }))}
-                    discountRate={quote.discountRate}
-                    onApply={(on) => apply(setAllHst(quote, on))}
-                  />
-                </div>
-              )}
+              {/* No customer strip (Albert, 2026-12-01: "get rid of the item that says customer name… We already have
+                  information at the top"): the header's customer card has the name, address, its status and the GHL links. */}
               {/* The payment schedule (Albert, 2026-10-27): one per version, frozen when it is sent. */}
               {option && (
               <ScheduleEditor
-                title={<>Payment schedule for option: <b>{option.name || "Unnamed option"}</b></>}
+                title="Stages"
                 schedule={ownPlan}
                 auto={autoPlan}
                 cash={isCash([{ lines: planLines, showHst: hstOn }])}
@@ -2048,10 +2259,10 @@ export default function Editor({
             <Ph tab="none">
               {blendKey ? (
                 <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                 </BlendFinancials>
               ) : (
-                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
               )}
             </Ph>
           )}
@@ -2115,10 +2326,31 @@ export default function Editor({
           crew={option.crew ?? null}
           onClose={() => setPicking(null)}
           customer={customer}
-          onPick={(line) => {
-            // Another flooring for the option (2026-11-26), or an ordinary new line.
-            apply(picking.choice ? keepQty(addChoice(quote, option.id, line)) : addLine(quote, option.id, line));
+          onPick={(line, product) => {
+            // The product's catalogue facts come with it (2026-11-30), so its fit and width are known straight away.
+            const known = product ? { ...facts, [product.recordId]: { boxSf: product.boxSf ?? null, category: product.category ?? null, widthIn: product.widthIn ?? null, profile: product.profile ?? null } } : facts;
+            if (product) setFacts(known);
             setPicking(null);
+            if (picking.choice) {
+              // Another flooring for the option (2026-11-26), in its install's set (2026-11-30), only if it fits that install.
+              const slot = picking.slot ?? slotOf(option.lines.find((x) => x.choiceLine) ?? {});
+              const lead = choicesOf(quote, option)[0] ?? option;
+              const install = slot ? lead.lines.find((x) => x.link === slot && isLinkableInstall(x)) : undefined;
+              const fit = install ? fits(install, line, known) : { ok: true, why: null };
+              if (!fit.ok) return setLinkNote({ text: `Not added: ${fit.why}`, tone: "bad" });
+              const why = addProblem(quote, lead.id, slot, line);
+              if (why) return setLinkNote({ text: `Not added: ${why}`, tone: "bad" });
+              apply(keepQty(addChoice(quote, lead.id, line, slot)), known);
+              return;
+            }
+            // A new square-foot material goes with the option's only install when it fits it (2026-11-30).
+            const added = addLine(quote, option.id, line);
+            const auto = autoLink(option, line, known);
+            if (auto.install) {
+              const r = linkMaterial(added, option.id, line.id, auto.install.id, known);
+              apply(r.refused ? added : r.quote, known);
+            } else apply(added, known);
+            if (auto.refused) setLinkNote({ text: `Added without linking it to the install: ${auto.refused}`, tone: "warn" });
           }}
           onPickMany={(lines, replacing) => {
             apply(addLines(quote, option.id, lines, replacing));
@@ -2129,6 +2361,16 @@ export default function Editor({
       {/* The quote view's tabs, on a phone (Albert, 2026-11-29: "almost the same so its intuitive"). */}
       {/* "Just letting you know" notes as popups (Albert, 2026-11-29: "All 'just letting you know' should be a popup"). */}
       <Toasts>
+        {glueNotes.map((n) => (
+          <Toast key={n.key} tone="info" ms={12_000} onDone={() => setGlueNotes((was) => was.filter((x) => x.key !== n.key))}>
+            {n.text}
+          </Toast>
+        ))}
+        {linkNote && (
+          <Toast key={`link-${linkNote.text}`} tone={linkNote.tone} onDone={() => setLinkNote(null)}>
+            {linkNote.text}
+          </Toast>
+        )}
         {restoredAt && restoredToast && (
           <Toast key={`restored-${restoredAt}`} tone="warn" ms={15_000} onDone={() => setRestoredToast(false)}>
             <>

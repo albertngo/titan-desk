@@ -3,7 +3,7 @@ import { picksOf } from "@/lib/accept/plan";
 import { optionScope } from "@/lib/quotes/scope";
 import type { Quote, QuoteLine, QuoteOption, RateCard, Scope } from "@/lib/quotes/types";
 import { serializeWork, workFromItems } from "@/lib/projectWeek/work";
-import { findPayee, type Payee } from "./team";
+import { findPayee, nameKey, payeeList, type Payee } from "./team";
 
 /**
  * Contractor payout cards (Albert, 2026-11-04: "we have to also send the contractor a payout form… select the final
@@ -216,10 +216,15 @@ export function groupCards(candidates: Candidate[], versionId: string | null, op
   const picked = new Set(optionIds);
   const groups = new Map<string, { contractor: string; lines: PayoutLine[] }>();
   let n = 0;
+  // Lines with nobody on them (Stair Items, typed lines) go to Roy when he is in Titan Team (Albert, 2026-12-01: "put the
+  // installer default if Roy is an option to be the default for stairs and flooring"), else a card with no name, as before.
+  const roys = payeeList(team).filter((p) => p.active && nameKey(p.name).split(" ")[0] === "roy");
+  const fallback = roys.length === 1 ? roys[0].name : "";
   for (const c of candidates) {
     if (!picked.has(c.optionId)) continue;
-    const k = key(c.contractor);
-    const g = groups.get(k) ?? { contractor: c.contractor, lines: [] };
+    const who = c.contractor.trim() || fallback;
+    const k = key(who);
+    const g = groups.get(k) ?? { contractor: who, lines: [] };
     g.lines.push({ ...lineOf(c), id: `l${++n}` });
     groups.set(k, g);
   }

@@ -1285,3 +1285,38 @@ describe("a breakdown PDF with nothing to price (2026-11-07)", () => {
     expect(floor).toContain("(Amount)");
   });
 });
+
+describe("linked materials and wide planks reach the send and the customer (2026-11-30)", () => {
+  // Invented products and figures only. Vault 05_decisions/2026-11-30-quote-wide-plank-glue-and-linked-materials.
+  const install = (p: Partial<QuoteLine>) => line({ spec: "ENGINEERED HARDWOOD - T&G", description: "Engineered hardwood install", labourType: "Install", ...p });
+  const floor = (description: string, p: Partial<QuoteLine> = {}) => line({ section: "Materials", lineType: "Material", sourceKind: "product", sourceId: "recPRODUCT0000001", labourType: null, spec: null, description, waste: 0.1, unitPriceSnap: 5, unitCostSnap: 3, ...p });
+
+  it("stops a send when a material is linked to an install it doesn't fit", () => {
+    const q = quote({ options: [option("Main floor", [install({ link: "k1main" }), floor("Vinyl plank SPC (SPC-1)", { link: "k1main" })], 0.1)] });
+    expect(optionProblem(q, q.options[0])).toMatch(/^Main floor: "Vinyl plank SPC \(SPC-1\)" vinyl doesn't go on Engineered hardwood install\./);
+    const ok = quote({ options: [option("Main floor", [install({ link: "k1main" }), floor("Engineered oak (ENG-1)", { link: "k1main" })], 0.1)] });
+    expect(optionProblem(ok, ok.options[0])).toBeNull();
+  });
+
+  it("freezes one flooring per install for the customer, and the glue the width rule added", () => {
+    const main = (f: string, glue = false) => install({ link: "k1main", area: "Main floor", glueByWidth: glue, ...(glue ? { spec: "ENGINEERED HARDWOOD - T&G (Nail + Glue Assist)" } : {}) });
+    const base = () => line({ spec: "VINYL / LAMINATE - Click", description: "Vinyl click install", link: "k2base", area: "Basement" });
+    const combo = (name: string, oak: string, wide: boolean, vinyl: string) =>
+      option(name, [main(oak, wide), base(), floor(oak, { link: "k1main", choiceLine: true }), floor(vinyl, { link: "k2base", choiceLine: true })], 0.1, true, { name: "Whole home", choiceGroup: "cg_two001" });
+    const q = quote({
+      options: [
+        { ...combo("A", "Oak 5in", false, "Vinyl X"), id: "recOPTComboA00001", recommended: true },
+        { ...combo("B", "Oak 7.5in", true, "Vinyl X"), id: "recOPTComboB00001" },
+        { ...combo("C", "Oak 5in", false, "Vinyl Y"), id: "recOPTComboC00001" },
+        { ...combo("D", "Oak 7.5in", true, "Vinyl Y"), id: "recOPTComboD00001" },
+      ],
+    });
+    const c = customerCopy(q, AT);
+    expect(c.options[1].choiceLabel).toBe("Oak 7.5in + Vinyl X");
+    expect(c.options[1].choiceSlots).toEqual([
+      { install: "Engineered hardwood install (Main floor)", label: "Oak 7.5in" },
+      { install: "Vinyl click install (Basement)", label: "Vinyl X" },
+    ]);
+    expect(c.options.map((o) => o.widthGlue === true)).toEqual([false, true, false, true]);
+  });
+});

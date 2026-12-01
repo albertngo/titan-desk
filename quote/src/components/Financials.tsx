@@ -1,3 +1,4 @@
+import { Info } from "./Info";
 import { lineFlags, stageAmounts, type LineInput, type OptionTotals } from "@/lib/calc";
 import { defaultSchedule, PAY_LABELS, payWords, shownStage, type PaymentSchedule } from "@/lib/pricing/schedule";
 import { money, pct } from "@/lib/format";
@@ -20,6 +21,8 @@ export function Financials({
   hideSchedule = false,
   title = null,
   parts = [],
+  picks = null,
+  rangeOf = null,
 }: {
   /** The version's payment schedule (2026-10-27); null = 35 / 35 / balance. */
   schedule?: PaymentSchedule | null;
@@ -36,7 +39,14 @@ export function Financials({
    * total and margin with the total they come to (Albert: "Give some more details but simple on the blended options").
    */
   title?: string | null;
-  parts?: { name: string; total: number; margin: number | null }[];
+  parts?: { name: string; total: number; margin: number | null; /** Its floorings, one per install (2026-12-01), behind an (i). */ detail?: string[] }[];
+  /** Floorings on several installs (Albert, 2026-11-30): the floorings open, and what every pick of them runs. */
+  picks?: { rows: { install: string; flooring: string }[] } | null;
+  /**
+   * Every pick of an option offered in several floorings (2026-12-01: "a hoverable 'i' next to each total… Calcalated
+   * ($x---$X) Discounts ($X----$X) Profit ($X-----$X)"): each figure's range across them, behind an (i).
+   */
+  rangeOf?: { lines: LineInput[]; t: OptionTotals }[] | null;
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
   // What came off the list price: the options' own discount lines, not only an old version-wide rate (2026-11-29).
@@ -44,17 +54,55 @@ export function Financials({
   const flags = lines.flatMap(lineFlags);
   const count = (f: string) => flags.filter((x) => x === f).length;
   // Gross profit is green at or above the 20% margin minimum, yellow below it (Albert, 2026-11-07).
+  const span = (f: (x: { lines: LineInput[]; t: OptionTotals }) => number) => {
+    if (!rangeOf || rangeOf.length < 2) return null;
+    const v = rangeOf.map(f);
+    return { lo: Math.min(...v), hi: Math.max(...v), n: rangeOf.length };
+  };
+  const rCalc = span((x) => discountOffered(x.lines, x.t).before);
+  const rDisc = span((x) => discountOffered(x.lines, x.t).amount);
+  const rProfit = customer ? null : span((x) => x.t.profit);
+  const across = (r: { lo: number; hi: number; n: number } | null, what: string, neg = false) =>
+    r && (
+      <Info label={`${what} across every pick`} align="right">
+        Across the {r.n} picks: <b>{money(r.lo)}</b> to <b>{money(r.hi)}</b>
+        {neg ? " off" : ""}
+      </Info>
+    );
   const gpTone = t.marginPct === null ? null : t.marginPct >= MIN_MARGIN_PCT ? "good" : "warn";
 
   return (
     <aside className="stack">
       <section className="card">
         <div className="card-h">{title ?? (customer ? "Price" : "Financials")}</div>
+        {picks && (
+          <ul className="fin-parts fin-picks" aria-label="Floorings shown">
+            {/* One line each, the full name on hover (2026-12-01): a longer name never makes the card taller. */}
+            {picks.rows.map((r, i) => (
+              <li key={i} className="fin-pick" title={`${r.install}: ${r.flooring}`}>
+                <span className="fin-parts-n">{r.install}</span>
+                <span className="fin-parts-v">{r.flooring}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {parts.length > 0 && (
           <ul className="fin-parts">
             {parts.map((p, i) => (
-              <li key={i}>
-                <span className="fin-parts-n">{p.name}</span>
+              <li key={i} title={p.name}>
+                {/* One line, the full name on hover, and its floorings behind an (i) (2026-12-01): the card never grows. */}
+                <span className="fin-parts-n fin-name">
+                  <span className="fin-one">{p.name}</span>
+                  {p.detail && p.detail.length > 1 && (
+                    <Info label={`Floorings in ${p.name}`}>
+                      {p.detail.map((d, k) => (
+                        <span key={k} className="info-line">
+                          {d}
+                        </span>
+                      ))}
+                    </Info>
+                  )}
+                </span>
                 <span className="fin-parts-v">
                   {money(p.total)}
                   {!customer && p.margin !== null && <small>{pct(p.margin, 0)}</small>}
@@ -74,14 +122,14 @@ export function Financials({
             entire sequence"): the price before discounts, what came off it, and the rest split into profit and cost. */}
         <div className="fin">
           <div className="txt">
-            <div className="k">Calculated total</div>
+            <div className="k">Calculated total {across(rCalc, "Calculated total")}</div>
             <div className="s">Before discounts and HST</div>
             <div className="v">{money(off.before)}</div>
           </div>
         </div>
         <div className="fin">
           <div className="txt">
-            <div className="k">Discount offered</div>
+            <div className="k">Discount offered {across(rDisc, "Discount offered", true)}</div>
             <div className="s">{off.pct === null ? "Nothing priced yet" : `${pct(off.pct, off.pct > 0 && off.pct < 1 ? 1 : 0)} of the calculated total`}</div>
             <div className="v">{off.amount > 0 ? `−${money(off.amount)}` : money(0)}</div>
           </div>
@@ -101,7 +149,7 @@ export function Financials({
           <>
             <div className={`fin${gpTone ? ` ${gpTone}` : ""}`}>
               <div className="txt">
-                <div className="k">Gross profit</div>
+                <div className="k">Gross profit {across(rProfit, "Gross profit")}</div>
                 <div className="s">Margin after discounts</div>
                 <div className="v">{money(t.profit)}</div>
               </div>

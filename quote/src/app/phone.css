@@ -662,3 +662,10 @@
 .bsheet-sum-m { display: grid; justify-items: end; }
 .bsheet-sum-m b { font-size: var(--p-fs); font-weight: 650; color: var(--good); }
 .bsheet-sum-m span { font-size: 11.5px; color: var(--fg-dim); }
+
+/* Drag to order the floorings (2026-12-01): a phone drags badly, so the handle gives way to ↑ and ↓. */
+@media (max-width: 640px) {
+  .ed-drag-h { display: none; }
+  .ed-choice-move { display: inline-flex; flex-direction: column; gap: 2px; }
+  .ed-choice-move .linkbtn { min-width: 32px; min-height: 22px; font-size: 14px; }
+}

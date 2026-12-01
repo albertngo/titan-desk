@@ -2,7 +2,8 @@
 
 import { quickFormForBrowser, quickOption, type QuickOptionResult } from "@/lib/quotes/quickOption";
 import type { CatalogueProduct } from "@/lib/editor/model";
-import { productBoxes, searchProducts } from "@/lib/quotes/load";
+import { productBoxes, productFacts, searchProducts } from "@/lib/quotes/load";
+import type { ProductFacts } from "@/lib/editor/links";
 import { logStaffTime } from "@/lib/quotes/staffTime";
 import { autosaveVersion, saveAsNewVersion, saveVersion, setDraftBasis, type AutosaveResult, type SaveResult } from "@/lib/quotes/save";
 
@@ -46,6 +47,11 @@ export async function searchCatalogueAction(query: string): Promise<CataloguePro
 }
 
 /** Box sizes of the catalogue products on the editor's lines (2026-11-17), for the whole-boxes button. Quoters only. */
+/** The catalogue facts of the products on the editor's lines (2026-11-30): box size, category, width, install profile. */
+export async function productFactsAction(recordIds: unknown): Promise<Record<string, ProductFacts>> {
+  return productFacts(Array.isArray(recordIds) ? recordIds.filter((x): x is string => typeof x === "string") : []);
+}
+
 export async function productBoxesAction(recordIds: unknown): Promise<Record<string, number>> {
   return productBoxes(Array.isArray(recordIds) ? recordIds.filter((x): x is string => typeof x === "string") : []);
 }

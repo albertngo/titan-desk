@@ -844,6 +844,16 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   "Contractor pricing (10% off)", 10% of the list price, kept in step after every editor change
   (`settleContractor()`, run by the editor's `apply`) and removed on any other level. Service Level gets
   the "Contractor" choice by typecast on the first save.
+- **Roy is the default installer (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-roy-default-installer`: "put the
+  installer default if Roy is an option to be the default for stairs and flooring").** New work with nobody picked goes to
+  Roy when he has a Rate Card row for it, else the cheapest as before (`bestContractor()` / `DEFAULT_INSTALLER` in
+  `model.ts`); the option's crew or a contractor picked on the line still comes first. On the payout cards, lines with
+  nobody on them (Stair Items, typed lines) go on Roy's card when exactly one active Titan Team person is Roy
+  (`groupCards()` in `src/lib/payout/cards.ts`), else a card with no name as before. **Same day, the rest** (Albert:
+  "Delivery can still be selecting from all the list of the contractors in Titan Team… materials should just show… Titan
+  Flooring… The disposal can be defaulted to John AP"; vault `05_decisions/2026-12-01-quote-delivery-materials-disposal-installers`):
+  Disposal defaults to the contractor whose name starts John (`DEFAULT_DISPOSAL`); a Delivery line's "Someone else" offers
+  anyone active in Titan Team (`fitsWork()`); a Materials line shows no supplier, its contractor cell empty.
 - **Crew per option (Albert, 2026-10-16).** Pick one contractor for a whole option (Quote Options →
   Crew) and every line that crew has a Rate Card row for moves to them; any single line can still be
   set to someone else by hand, and stays that way when the crew changes ("back to <crew>" undoes it).
@@ -910,6 +920,113 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the highest high, each flooring keeping its own range. The Accept panel and the bottom schedule name each flooring
   ("Main floor: Vinyl B"). The email and text fold each into one option (`emailView()`), "N floorings to choose from",
   priced "from" its lowest. Tested in `tests/choices.test.ts` and `tests/accept.test.ts`.
+- **Linked materials, wide-plank glue and choices on several installs (Albert, 2026-11-30; vault
+  `05_decisions/2026-11-30-quote-wide-plank-glue-and-linked-materials`).** Asked for: "When the hardwood/engineer flooring
+  option reaches width 7in+. The installation should always have a glue option… the editor AND the customer screen should
+  have some sort of notification or 'popup'"; "the material(s) multiple options should have a select to link to the install
+  in question. Changing the install sqft should also adjust the linked material(s) sqft… multiple groups of multiple
+  selects"; "If a material type is wrongfully chosen (vinyl in a engineer T&G install) it should flag and/or not allow".
+  He chose "Nail + glue assist, same glue", "Every combination, picked per install" and "Block it". All in
+  `src/lib/editor/links.ts` (pure) and `choices.ts`; tested in `tests/links.test.ts`, `tests/send.test.ts`, `tests/quick.test.ts`.
+  **The link:** Quote Lines → **Install Link** (text, made that day) holds a short key an Install line and its Materials
+  lines share; absent on every line saved before. A square-foot Materials line shows an **Install** select of the option's
+  linkable installs (`isLinkableInstall()`: square feet of a floor being laid, never subfloor, a stand-alone glue add-on,
+  cork, screws or refinishing); `linkMaterial()` puts the material on the install's square feet, and `followInstall()`
+  (after every edit, in the editor's `apply`) puts every linked material on the install's new square feet; the material's
+  waste stays its own and a whole-boxes rounding stays until the install changes. A new material on an option with exactly
+  one install is linked to it when it fits (`autoLink()`); the quick form links its tied material the same way
+  (`buildPreliminary()`). The install line says where its square feet flow. Older quotes are not linked on open.
+  **Wrong type, blocked:** `installKind()` reads the Rate Card spec (hardwood T&G, any click install, herringbone 3/4" or
+  click, vinyl glue-down, tile; every non-herringbone click install lays vinyl, laminate or engineered click since
+  2026-12-01, vault `05_decisions/2026-12-01-quote-one-click-install`: the Rate Card's VINYL / LAMINATE - Click rows were
+  renamed VINYL / LAMINATE / ENGINEERED - Click, and the quick form's Engineered Click choice links them, still suggesting
+  Engineered (Click); ENGINEERED - Click stays active for the quotes that use it) and `floorType()` / `profileOf()` the
+  catalogue's **Category** and **Install profile** (Master Flooring Catalogue, read through `productFacts()` with box size
+  and **Width (in)**; the picker hands the product's own), else the line's words. `fits()`: solid and engineered hardwood
+  on either hardwood T&G install (Albert), never a click plank there; not knowing either side never blocks. The select
+  greys out installs that don't fit, a flooring choice that doesn't fit its install's set is refused with a popup, a new
+  material that doesn't fit the only install goes in unlinked with a popup, and `linkProblems()` flags a link that slipped
+  through and, in `optionProblem()`, stops the send (there from the line's words alone).
+  **Wide planks:** `needsGlue()`: solid or engineered hardwood whose catalogue Width (else a width in its words, never a
+  thickness like 3/4") is 7 in or more. `glueForWidth()` (after every edit, and once the catalogue facts arrive) moves a
+  linked **Nail down** hardwood T&G install (`SOLID / ENGINEERED HARDWOOD - T&G`) to its **(Nail + Glue Assist)** row at the
+  same contractor, with the glue already picked on an assist line of the option's floorings, else the row's standard glue
+  (the one place "never a default" bends, Albert's pick), and ticks Quote Lines → **Glue By Width** (checkbox, made that day).
+  A ticked install whose flooring is no longer wide goes back to Nail down; moving back and forth restores the method as it
+  was (glue and typed prices). **The lock** (Albert, same day: "Is there a way to 'lock' the install method… Or what if its a
+  full gluedown?"): a method picked by hand (`switchMethod()` drops the tick) is never touched, whatever the width; the line
+  shows "Glue set by plank width" or "Method picked by hand · locked to every flooring linked to this install" (`glueChip()`;
+  the second wording 2026-12-01, Albert: "it should say… locked to all flooring selections linked"). Since 2026-12-01 a hand switch says its
+  dropped keys as undefined (`switchMethod()`), since the editor merges it over the old line and a left-off key kept the
+  old mark, and `glueForWidth()` drops a mark on any line no longer on its assist row. The flooring lists show each
+  flooring's install behind an (i) (`InstallInfo` in `ChoiceList.tsx`; same day, Albert: "make it more of a hoverable eye
+  for the install and then the rates that are attached to this at the moment"): its name, method (`methodLabel()`), glue
+  and rate, no total ("You don't have to give the total of the install"). Nothing about the install shows on the row itself, never "Glue assist". **Reset** (Albert, same day: "What about
+  'reseting it'"): a hand-picked method shows **Reset to the width rule** (`resetMethod()`), which puts the install back on
+  Nail down so the rule decides again, flooring by flooring. **The glue** (Albert, same day: "standard is the bona
+  sausage"): with no assist glue picked on the option's floorings, the rule takes the assist group's Bona R850T sausage
+  (`STANDARD_ASSIST`, by name). The four hardwood T&G (Nail + Glue Assist) Rate Card rows' Default Material was the plain
+  wood glue until later that day, when it was set to the Bona sausage in Airtable (Albert: "yes"; vault
+  `05_decisions/2026-11-30-rate-card-assist-default-bona-sausage`), so "(standard)" in the glue lists now agrees. Popups: the editor names the flooring, the
+  install, the glue and the change on the install line (`glueNoticesFor()` in `Editor.tsx`); the customer's "Choose your
+  flooring" says glue assist is now included, or no longer (`GLUE_ADDED` / `GLUE_REMOVED` in `FlooringChoices.tsx`, from
+  the copy's `widthGlue`).
+  **Several installs:** each flooring with choices is a slot keyed by its Install Link (`slotOf()`, "" for the one unlinked
+  set, which a group with one slot still is); every option of the group holds one choice line per slot and the group is
+  every combination (`addChoice(q, lead, line, slot)` copies one option per combination of the other slots;
+  `removeAlternative()` drops every combination with a flooring; a slot left with one flooring is ordinary again). A second
+  set needs its flooring linked to an install no other set uses (`startProblem()`); at most 4 floorings a slot and
+  `MAX_COMBOS` 8 combinations (`addProblem()`), and never the same catalogue product twice in one set. **Which flooring a
+  line is** (same day, Albert: the standard material "can be in different lines with different prices as they represent
+  different skus"): Quote Lines → **Choice Key** (text, made that day) on each flooring-choice line, the same on that flooring
+  in every combination (`altKey()`); a standard material offered twice at two prices is two floorings. Choices made before
+  keys get them when their group next changes shape (`keyed()`: with one set, each option its own key). The copy's
+  `choiceSlots` carry the key, so the customer's picker tells two same-named floorings apart. "Offer other floorings" shows on any square-foot material, a Rate Card material row as well
+  as a catalogue product (same day: "The other flooring options dont have offer other options to pick from here"). `syncChoices()` shares square feet and waste within a slot. **No pricing per combination** (same day, Albert: "i dont need price per flooring. i jsut need to
+  set the price rate or keep them at standard. No 'combo' pricing for each flooring option"; "The only combo pricing needed;
+  is going with flooring only, stairs only, or both… Or multiple flooring spaces", which is the bundle discount): a
+  flooring's line (its rate, or the standard) is set once and `syncChoices()` puts it on every combination with that Choice
+  Key; discount items are the whole option's, shared like any line; no accepted price is offered there (`PriceCard`, with a
+  button to clear one set before), a new combination starts without one, and one set before goes at the next edit
+  (`syncChoices()`; same day: its lock box came up on every change, "Why does this show up every time"). The editor shows each install's floorings under
+  its flooring line. **Drag to order, no tick** (Albert, 2026-12-01: "I find it slightly confusing when ticking the 'shown
+  first' moves the rows. Can we not make the ordering of the flooring options a 'drag and droppable' instead. and no tick"):
+  the top flooring of each install is shown first, and the customer's page lists them in this order (`orderAlternatives()`
+  sorts the combinations by each install's order in turn; `orderOptions()` with one install, Recommended passing to the new
+  first). Only the ⠿ handle drags, and a click anywhere else on a row opens
+  that flooring to edit (same day: "can a larger select box be used for selecting when editing; while the dragging is only on
+  the small symbol?"; `pick()` in `ChoiceList.tsx` skips the row's own buttons). A phone gets ↑ and ↓ in place of the handle
+  (`phone.css`). The same goes for the one-install list. **A name opens a
+  flooring to edit** (2026-12-01: "'selecting' it from the middle words puts it in the 'editable' stage so i can alter
+  rates"), wherever it sits: the pick with it and the open one's other floorings, marked **Editing**, and Financials follow
+  it. **Financials** lists each install and the flooring open on it, one line each (`picks` on `Financials`, the money
+  strip's sheet too), and on any option offered in two or more floorings an (i) beside Calculated total, Discount offered
+  and Gross profit gives that figure's range across every pick (`rangeOf`; 2026-12-01, Albert: "a hoverable 'i' next to
+  each total… Calcalated ($x---$X) Discounts ($X----$X) Profit ($X-----$X)"). A blended option with floorings on several
+  installs is one line with its floorings behind an (i). Staff lists (`staffName()`: the bundle card, the Send card) name
+  every flooring an option is offered in, "Name: A + B". **Blended Financials** add up the flooring
+  open in the editor for its group, not the group's first (same day: "changing the selected flooring option. The blended
+  does not make the change"): the tick stays on the tab, the figures come from the open flooring. There is no list of combinations. The tab
+  reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
+  X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
+  with what it adds or takes off against the combination picked.
+- **The editor's schedule cards and the HST button (Albert, 2026-12-01; vault
+  `05_decisions/2026-12-01-quote-schedule-card-names-hst-button`).** The terms card is **Payment schedule for [option]**
+  (it was "Customer and terms"), with no customer strip ("get rid of the item that says customer name… We already have
+  information at the top": the header's customer card has it); the combined card is **Combined payment schedule** (it was
+  "Combined options"). **HST in two rows with ticks** in the totals under the line items (same day, after a button there: "HST materials is
+  one section (it's like one line item), and then HST on labor for the others. The checkbox is on the HST"; vault
+  `05_decisions/2026-12-01-quote-hst-two-rows-in-totals`): **HST on materials** ticks or clears every material line's own
+  box at once (`setMaterialsHst()`; partly ticked, "2 of 3 lines", when they differ) and **HST on labour and the rest** is
+  the option's own HST (`setOptionHst()`); each says what it is charged on and adds (`hstSplit()` in `calc.ts`, the two
+  always adding up to the option's HST). **Set HST for all options…** is small grey text under them ("very, very small…
+  less prominent"), its confirmation kept but not blue ("Confirmation is always good").
+- **Cards never move (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-cards-never-move-details-behind-info`: "NOT
+  move the screen or cards. So either it is scrrollable or in an 'i' hover. Keep this rules for all aspects of the app since
+  I dont like the un-predicatbility of it moving any cards or apps").** What someone picks or changes never makes a card grow
+  or shrink and push the rest around: extra detail goes behind an (i) (`src/components/Info.tsx`, hover, focus or tap, floating
+  over the page) or in a box that scrolls, and a name that can be long is one line with the full name on hover. New screens
+  follow it; an older screen that moves is fixed when it is next touched. Notices were already popups (`Toast`, 2026-11-29).
 - **The customer's conversation (Albert, 2026-10-20).** On the quote page and the editor it is a
   **drawer docked to the right edge**: a tab with the message and photo counts, a click opens a
   panel beside the quote (a wide screen makes room for it, a narrow one is slid over; remembered
@@ -2125,7 +2242,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   match the desired types sf so that it becomes equal number of boxes"):** under a product line's material math the
   editor shows what it orders in boxes and, when that isn't whole, a **Round up to N boxes** button. `fullBoxes()` in
   `model.ts`: the next whole box up of Qty x (1 + Waste), and the quantity that orders it with the same waste, rounded up
-  to the cent so it is never short (within 0.02 sf counts as whole). It changes the Qty only, never the waste. Box sizes
+  to the cent so it is never short (within 0.02 sf counts as whole). It changes the Qty only, never the waste. **Always,
+  since 2026-12-01** (Albert: "a standard rule that the boxes always round up to the nearest box if there's a square foot
+  per box… a tiny, tiny little edit, which is to adjust square foot per box"; vault
+  `05_decisions/2026-12-01-quote-materials-round-to-whole-boxes`): the buttons are gone; `roundToBoxes()` runs in the
+  editor's `apply` on every Materials line with a box size whose quantity, waste, product or box size changed (new lines
+  too), the quick form's `buildPreliminary()` the same, so lines nobody touched never move. The box size is the line's own
+  Quote Lines → **Box Size (sf)** (made that day), typed in the small box in its box math, else the catalogue's (`boxOf()`);
+  the catalogue is never written. Box sizes
   come from `productBoxesAction()` → `productBoxes()` in `load.ts` (read-only, by record id) and live in the editor's
   state, never on the line, so the quote's fingerprint is untouched. Tested in `tests/editor.test.ts`.
 - **Send-as permissions and Mark as sent in Settings (Albert, 2026-11-17: "for admin ALBERT only. I should be able to mark a quote as sent. without having to actually send it. Is it possible to mark certain permissions in a settings tab that I can edit? As of right now; Albert can choose to sent from anyone. including myself. Joey and Pourya are staff; and can send from either one of them except for alberts").** Two `emails` settings in `src/lib/settings/registry.ts`, group "Sending: who as whom", each Albert by default and each may be cleared to nobody. **Nobody else can send as** (`onlyThemselves`) replaces the hard-coded `ONLY_THEMSELVES` (still its default, and the pure functions' fallback): each address on it can send as anyone and is a choice only for itself; everyone else can send as each other (`sendAsChoices()` / `resolveSender()` in `src/lib/send/sendAs.ts`, given the list by `src/lib/quotes/send.ts`; invoices and receipts follow through `pickSender()`). **Who can mark a quote sent without sending** (`markSentEmails`, `canMarkSent()`): only they see **Mark as sent, send nothing** on a draft's Send card. `markQuoteSent()` in `src/lib/quotes/send.ts` runs the send's checks less email and text (`sendProblems(..., { markOnly: true })`), freezes the same copy and link (`buildCopy()`, shared with `sendQuote()`), and writes the version Sent, Sent By the person picked on the card, Sent To `Marked sent`, tracked, with an Edit Log line saying nothing went. Older versions are superseded, a change becomes the contract, typed lines are saved, as on a send. Nothing goes to the customer: no email, no text, no follow-up tag, no GHL comment. The Sent card reads "Marked sent <date>. Nothing went to the customer from the app".

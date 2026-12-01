@@ -222,6 +222,39 @@ export function optionTotals(lines: LineInput[], discountRate: number, hstOn: bo
   };
 }
 
+/**
+ * The option's HST in two parts (Albert, 2026-12-01: "HST materials is one section… and then HST on labor for the
+ * others"): the material lines (each with its own box) and everything else (the option's HST). `base` is what each is
+ * charged on after the discount, whether it is charged or not, so the summary can say what ticking it would add; `hst` is
+ * what it adds now. The two `hst` always add up to `optionTotals().hst` (labour takes the cent rounding leaves).
+ * `taxed` / `count` are the material lines charged and in total.
+ */
+export function hstSplit(lines: LineInput[], discountRate: number, hstOn: boolean) {
+  let mat = 0;
+  let matTaxed = 0;
+  let rest = 0;
+  let taxedCount = 0;
+  let count = 0;
+  for (const l of lines) {
+    const t = lineTotal(l) ?? 0;
+    if (sectionOf(l) === "Materials") {
+      mat += t;
+      if (l.include) count += 1;
+      if (chargesHst(l, hstOn)) {
+        matTaxed += t;
+        if (l.include) taxedCount += 1;
+      }
+    } else rest += t;
+  }
+  const after = (x: number) => round2(x - round2(x * discountRate));
+  const all = optionTotals(lines, discountRate, hstOn).hst;
+  const matHst = round2(after(matTaxed) * HST_RATE);
+  return {
+    materials: { base: after(mat), hst: matHst, taxed: taxedCount, count },
+    labour: { base: after(rest), hst: round2(all - matHst), on: hstOn },
+  };
+}
+
 /** Sum of line totals per section, in SECTIONS order; lines with no section land in "Unsorted". */
 export function sectionTotals(lines: LineInput[]): Map<string, number> {
   const out = new Map<string, number>();

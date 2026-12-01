@@ -43,6 +43,28 @@ export type EditorLine = LineInput & {
   clientNote: string;
   /** The flooring line of an option offered in several floorings (2026-11-26); absent = an ordinary line. */
   choiceLine?: true;
+  /**
+   * Install Link (Albert, 2026-11-30): a key an Install line and the Materials lines tied to it share. The install's
+   * square feet flow to its materials, a material's type must fit it, and each linked flooring with choices is its own
+   * group of choices. Absent = none. See src/lib/editor/links.ts.
+   */
+  link?: string;
+  /**
+   * Glue By Width (Albert, 2026-11-30): this install was moved from Nail down to Nail + Glue Assist by the app because
+   * its flooring is 7 in or wider; it moves back with a narrower flooring. A method picked by hand never carries it.
+   */
+  glueByWidth?: true;
+  /**
+   * Choice Key (Albert, 2026-11-30): which flooring a flooring-choice line is, the same on that flooring in every
+   * combination. Two lines from one standard material at two prices are two floorings (two SKUs). Absent = worked out
+   * from the line (choices made before then). See `altKey()` in choices.ts.
+   */
+  choiceKey?: string;
+  /**
+   * Box Size (sf) typed on this line (Albert, 2026-12-01: "a tiny, tiny little edit, which is to adjust square foot per
+   * box"), when the catalogue's is wrong; absent = the catalogue's. See `roundToBoxes()`.
+   */
+  boxSf?: number;
 };
 
 export type EditorOption = {
@@ -247,8 +269,21 @@ export const materialKind = (group: string | null | undefined) => (group && /glu
 /** The line's words for its material: " · Glue: Silane, Bona R850T or equivalent". */
 export const materialPart = (group: string | null | undefined, words: string) => ` · ${materialKind(group)}: ${words}`;
 
-/** Cheapest contractor for the same work; the card lists them cheapest first. */
-export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => e.contractors[0];
+/** The installer new work goes to when he has a rate for it (Albert, 2026-12-01: "put the installer default if Roy is an option"). */
+export const DEFAULT_INSTALLER = "Roy";
+
+/**
+ * Who new work goes to when nobody is picked: Roy when he has a row for it (2026-12-01), else the cheapest (the card lists
+ * them cheapest first). An option's crew or a contractor picked on the line still comes first, where each caller looks.
+ */
+export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => {
+  // Disposal goes to John (APS) when he has the row (Albert, 2026-12-01: "The disposal can be defaulted to John AP").
+  const first = (n: string) => n.trim().toLowerCase().split(/[\s-]+/)[0];
+  const want = e.labourType.trim().toLowerCase() === "disposal" ? DEFAULT_DISPOSAL : DEFAULT_INSTALLER;
+  return e.contractors.find((c) => first(c.name) === want.toLowerCase()) ?? e.contractors[0];
+};
+/** The bin company disposal goes to when it has a row (2026-12-01): John, of APS. */
+export const DEFAULT_DISPOSAL = "John";
 
 /**
  * Picker search: every word must appear. A section shows only its own work (Albert, 2026-10-27:
@@ -310,6 +345,42 @@ export function fullBoxes(l: Pick<EditorLine, "qty" | "waste">, boxSf: number | 
   const factor = 1 + (l.waste ?? 0);
   const qty = Math.ceil(Math.round(((up * boxSf) / factor) * 1e6) / 1e4) / 100;
   return { boxes: Math.round(exact * 100) / 100, up, qty, whole: false };
+}
+
+/** A line's square feet per box: its own typed figure (2026-12-01), else its catalogue product's; null = none. */
+export function boxOf(l: Pick<EditorLine, "sourceKind" | "sourceId" | "boxSf">, catalogue: Readonly<Record<string, number | null | undefined>>): number | null {
+  if (l.boxSf && l.boxSf > 0) return l.boxSf;
+  const b = l.sourceKind === "product" && l.sourceId ? catalogue[l.sourceId] : null;
+  return b && b > 0 ? b : null;
+}
+
+/**
+ * Whole boxes, always (Albert, 2026-12-01: "a standard rule that the boxes always round up to the nearest box if there's a
+ * square foot per box"): every line with a box size whose square feet, waste, product or box size changed since `prev`
+ * (or that is new) is put on the quantity that orders the next whole box up (`fullBoxes()`); its waste stays as typed.
+ * Lines not touched keep their figures, so an older draft never moves by itself.
+ */
+export function roundToBoxes(prev: EditorQuote, next: EditorQuote, catalogue: Readonly<Record<string, number | null | undefined>>): EditorQuote {
+  const before = new Map(prev.options.flatMap((o) => o.lines.map((l) => [`${o.id}|${l.id}`, l] as const)));
+  let changed = false;
+  const options = next.options.map((o) => {
+    let touched = false;
+    const lines = o.lines.map((l) => {
+      if (sectionOf(l) !== "Materials") return l;
+      const box = boxOf(l, catalogue);
+      if (!box) return l;
+      const was = before.get(`${o.id}|${l.id}`);
+      if (was && was.qty === l.qty && was.waste === l.waste && was.sourceId === l.sourceId && was.boxSf === l.boxSf) return l;
+      const fb = fullBoxes(l, box);
+      if (!fb || fb.whole) return l;
+      touched = true;
+      return { ...l, qty: fb.qty };
+    });
+    if (!touched) return o;
+    changed = true;
+    return { ...o, lines };
+  });
+  return changed ? { ...next, options } : next;
 }
 
 // ---------- building lines ----------
@@ -570,7 +641,18 @@ export function lineFromEntry(entry: CardEntry, section: string, contractorName?
 }
 
 /** A catalogue product as the editor's Materials search finds it (2026-11-17): SKU, name, retail price and cost. */
-export type CatalogueProduct = { recordId: string; sku: string; name: string; rate: number; cost: number | null; boxSf?: number | null };
+export type CatalogueProduct = {
+  recordId: string;
+  sku: string;
+  name: string;
+  rate: number;
+  cost: number | null;
+  boxSf?: number | null;
+  /** Catalogue Category, Width (in) and Install profile (2026-11-30), for the install-fit check and the wide-plank glue. */
+  category?: string | null;
+  widthIn?: number | null;
+  profile?: string | null;
+};
 
 /** A product's box size for the pickers (2026-11-17): "22.5 sf/box", or "" when the catalogue has none. */
 export const boxText = (boxSf: number | null | undefined) => (boxSf && boxSf > 0 ? `${Math.round(boxSf * 100) / 100} sf/box` : "");
@@ -668,7 +750,7 @@ export function duplicateOption(q: EditorQuote, optionId: string): EditorQuote {
     id: newId("opt"),
     name: `${src.name} (copy)`,
     recommended: false,
-    lines: src.lines.map(({ choiceLine: _c, ...l }) => (void _c, { ...l, id: newId("line") })),
+    lines: src.lines.map(({ choiceLine: _c, choiceKey: _k, ...l }) => (void _c, void _k, { ...l, id: newId("line") })),
   };
   const i = q.options.indexOf(src);
   return { ...q, options: [...q.options.slice(0, i + 1), copy, ...q.options.slice(i + 1)] };
@@ -942,6 +1024,14 @@ export function setSqftOk(q: EditorQuote, optionId: string, key: string | null):
       return next;
     }),
   };
+}
+
+/**
+ * HST on every material line of an option at once (Albert, 2026-12-01: "HST materials is one section (it's like one line
+ * item)"): ticks or clears each line's own box. Other options and lines are untouched.
+ */
+export function setMaterialsHst(q: EditorQuote, optionId: string, on: boolean): EditorQuote {
+  return mapOption(q, optionId, (o) => ({ ...o, lines: o.lines.map((l) => (sectionOf(l) === "Materials" ? { ...l, noHst: !on } : l)) }));
 }
 
 export function setOptionHst(q: EditorQuote, optionId: string, on: boolean): EditorQuote {
@@ -1533,6 +1623,10 @@ export function fromQuote(quote: Quote): EditorQuote {
         noHst: l.noHst ?? false,
         hasSource: l.hasSource,
         ...(l.choiceLine ? { choiceLine: true as const } : {}),
+        ...(l.link ? { link: l.link } : {}),
+        ...(l.glueByWidth ? { glueByWidth: true as const } : {}),
+        ...(l.choiceKey ? { choiceKey: l.choiceKey } : {}),
+        ...(l.boxSf ? { boxSf: l.boxSf } : {}),
       })),
     })),
   };

@@ -57,7 +57,7 @@ export function CombinedPlan({
     <details className="card ed-combined">
       <summary className="card-h">
         <span className="ed-combined-t">
-          Combined options
+          Combined payment schedule
           <span className="faint">
             {combined ? `${PRESETS[combined.preset as Exclude<PresetKey, "custom">]?.name ?? "Custom"}, picked by hand` : "Automatic on what they choose"}
           </span>
