@@ -154,6 +154,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - One tick per space (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blend-one-per-space`): Financials ticks switch between options of the same Part; tabs grouped by space.
 - Won and Complete sorted by what to do (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-list-act-now`): `nextStep()` groups each job (Act now, Coming up, Nothing to do), one line each; the cards follow the view and filter.
 - No payment plan on Won (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-won-no-payment-plan`): a job won outside the app with no contract shows its balance as No payment plan, never Paid up to date.
+- The editor header's ⋯ menu (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-editor-header-more-menu`): Duplicate quote and Create CompanyCam + folder in a ⋯ beside Discard on a computer; a phone unchanged.
 
 ## Hard rules
 
