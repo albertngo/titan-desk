@@ -1,4 +1,6 @@
 import { JobFilesButton } from "@/components/JobFilesButton";
+import { QuoteMore } from "@/components/QuoteMore";
+import { quoteMoreItems } from "@/lib/quotes/moreMenu";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AcceptedCard, AcceptForCustomer, ChangeCard } from "@/components/AcceptStaff";
@@ -369,13 +371,12 @@ export default async function QuotePage({
           acceptedIds={[...acceptedIds]}
           slots={{
             description: !customer && quote.link ? <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} /> : null,
+            // Duplicate quote and Create CompanyCam + folder live in a ⋯ menu beside Discard (Albert, 2026-11-30).
             actions: !customer ? (
-              <>
-                {quote.options.length > 0 && (
-                  <Link className="btn" href={`/new?from=${quote.id}`} title="Start a new quote, for any customer, with this version's options">Duplicate quote</Link>
-                )}
-                {quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && <JobFilesButton versionId={quote.id} />}
-              </>
+              <QuoteMore
+                versionId={quote.id}
+                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null })}
+              />
             ) : null,
             top: (
               <>

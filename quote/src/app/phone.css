@@ -141,6 +141,9 @@
      version keeps its own buttons here, in the page. */
   .is-editor .ed-head .actions.is-draft { display: none; }
   .is-editor .ed-head .actions:not(.is-draft) { grid-column: 1 / -1; grid-row: 3; }
+  /* The header's ⋯ menu (2026-11-30) is for a computer: a phone has Duplicate in the phone bar's ⋯ and Create
+     CompanyCam + folder in the Job card. */
+  .ed-head .ed-more, .ed-head .actions .jf-note { display: none; }
   .pb-save { display: inline-flex; align-items: center; gap: 2px; }
   .pb-savebtn { font: inherit; display: inline-flex; align-items: center; min-height: 32px; margin: 6px var(--p-1); padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: var(--p-fs); font-weight: 600; cursor: pointer; }
   .pb-savebtn:disabled { background: var(--head); color: var(--fg-faint); cursor: default; }

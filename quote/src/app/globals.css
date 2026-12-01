@@ -2861,6 +2861,12 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .past-foot { display: flex; justify-content: flex-end; }
 /* Create CompanyCam + folder (2026-11-16): its answer under the header buttons. */
 .jf-note { flex-basis: 100%; text-align: right; margin: 4px 0 0; }
+/* The editor header's ⋯ menu (Albert, 2026-11-30): Duplicate quote and Create CompanyCam + folder beside Discard. */
+.ed-more .ed-more-btn { min-width: 38px; justify-content: center; padding-inline: 10px; font-size: 16px; line-height: 1; letter-spacing: 1px; }
+.ed-more .ed-more-btn[aria-expanded="true"] { background: var(--head); }
+.more-pop { min-width: 240px; white-space: nowrap; }
+.more-pop .acct-item { font-size: 13px; }
+.more-pop .acct-item:disabled { color: var(--fg-faint); cursor: default; background: none; }
 .jf-note.bad { color: var(--bad); }
 
 /* Each version's history under its line on All quotes (2026-11-20): who sent it, one line per option, the staff note. */

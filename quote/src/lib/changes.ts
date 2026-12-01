@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
     kind: "changed",
+    title: "Duplicate quote and Create CompanyCam + folder are in the ⋯ menu",
+    details: [
+      "On a computer, the buttons at the top of a quote are now Discard and Save, with a small ⋯ button beside them. Duplicate quote and Create CompanyCam + folder are in its menu, each only when it applies, as before.",
+      "On a phone nothing moves: Duplicate is in the phone bar's ⋯ and Create CompanyCam + folder in the Job card.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
     title: "Cash jobs: the last payment is due upon project completion",
     details: [
       "On an option with no HST (paid in cash), the last payment now reads \"Upon project completion\" instead of \"Within 48 hours of completion\". It is still paid in cash to the PM on site. Turn HST on and it goes back to the 48 hours. Wording you typed yourself is kept.",
