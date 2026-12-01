@@ -14,7 +14,7 @@ const day = (iso: string | null) => (iso ? new Date(`${torontoDay(iso)}T12:00:00
 const OUTCOME_WORDS: Record<Outcome, string> = { won: "Won", lost: "Lost", open: "Still open" };
 const SHOWN = 150;
 
-/** The page's body (2026-12-01), apart from its loader so it can be drawn from any report. Albert only: see app/time/page.tsx. */
+/** The page's body (2026-12-01), apart from its loader so it can be drawn from any report. Albert only: see app/toq/page.tsx. */
 export function TimeOnQuotes({ data }: { data: TimeReport }) {
   const measured = data.sent.filter((r) => !r.isChange && r.before > 0);
   const allBands = data.bands[0]?.rows.map((b, i) => {
@@ -34,10 +34,9 @@ export function TimeOnQuotes({ data }: { data: TimeReport }) {
       <div className="page">
         <div className="pagehead">
           <div className="titles">
-            <h1>Time on quotes</h1>
-            <p>
-              Active time only: the page on screen and someone working on it in the last 3 minutes. Counted since {data.since ?? "today"}. Only you can see this page, and nothing staff see mentions it.
-            </p>
+            {/* TOQ (Albert, 2026-12-01: "so staff doesnt easily see I have the option when im next to them"): the top of the
+                screen names nothing; what the page is sits in the footnote. */}
+            <h1>TOQ</h1>
           </div>
         </div>
         <div className="tape" aria-hidden />
@@ -243,6 +242,7 @@ export function TimeOnQuotes({ data }: { data: TimeReport }) {
             )}
           </div>
           <p className="pf-note pf-foot">
+            Active time only: the page on screen and someone working on it in the last 3 minutes, counted since {data.since ?? "today"}. Only you can see this page, and nothing staff see mentions it.{" "}
             Revised means a new version of the same quote was made within {REVISED_DAYS} days of sending. Changed after acceptance counts the changes made on the accepted version. These fill in over the coming weeks; the comparison means little until there are a few dozen quotes in each row. <Link href="/performance">Follow-up performance</Link>
           </p>
         </section>

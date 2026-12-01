@@ -816,9 +816,13 @@ describe("Time on quotes (Albert, 2026-12-01: \"just me\")", () => {
   });
 
   it("is reached only from its page, and only the server-side top bar names the link", () => {
-    expect(all.filter((f) => /@\/lib\/quotes\/timeOnQuotes/.test(f.text)).map((f) => f.rel)).toEqual(["app/time/page.tsx"]);
+    expect(all.filter((f) => /@\/lib\/quotes\/timeOnQuotes/.test(f.text)).map((f) => f.rel)).toEqual(["app/toq/page.tsx"]);
     expect(all.filter((f) => /isTimeViewer\(/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["components/TopBar.tsx", "lib/quotes/timeOnQuotes.ts"].sort());
-    expect(all.filter((f) => /Time on quotes/.test(code(f.text)) && /^\s*"use client"/.test(f.text)).map((f) => f.rel)).toEqual([]);
+    // Called TOQ on screen and at /toq (Albert, 2026-12-01: "so staff doesnt easily see I have the option"): the full name is
+    // in comments only, never in words a screen shows.
+    expect(all.filter((f) => /Time on quotes/i.test(code(f.text))).map((f) => f.rel)).toEqual([]);
+    expect(code(all.find((f) => f.rel === "components/TopBar.tsx")!.text)).toMatch(/\{ href: "\/toq", label: "TOQ" \}/);
+    expect(all.some((f) => f.rel.startsWith("app/time/"))).toBe(false);
     expect(all.find((f) => f.rel === "components/TopBar.tsx")!.text).not.toMatch(/^\s*"use client"/);
   });
 });

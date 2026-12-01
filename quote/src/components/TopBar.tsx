@@ -19,7 +19,8 @@ export async function TopBar({ email, quote = null }: { email: string; quote?: P
   const [customer, admin] = await Promise.all([customerView(), isAdminEmail(email)]);
   const files = customer ? [] : [...companySheets(), ...(await companyDocs())];
   // Time on quotes (Albert, 2026-12-01): his link alone, decided here on the server so no one else's page carries it.
-  const extra = !customer && isTimeViewer(email) ? [{ href: "/time", label: "Time on quotes" }] : [];
+  // Called TOQ (same day: "so staff doesnt easily see I have the option when im next to them").
+  const extra = !customer && isTimeViewer(email) ? [{ href: "/toq", label: "TOQ" }] : [];
   return (
     <>
     {/* On a phone (2026-11-29) this bar is hidden and PhoneBar takes its place: Back, the page's name, and ⋯. */}

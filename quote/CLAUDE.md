@@ -55,7 +55,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Follow-up tags (Albert, 2026-10-27).
 - Open tracking (Albert, 2026-10-27).
 - Time spent, by the customer and by staff (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-time-tracking-customer-and-staff`): active time only; staff time stored, shown nowhere, and never mentioned to staff, What's new included (Albert only).
-- Time on quotes (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-time-on-quotes-page`): `/time`, Albert alone (`TIME_VIEWERS`, not the admin list), read only; his menu link only; no What's new entry.
+- Time on quotes (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-time-on-quotes-page`): `/toq`, shown as TOQ (2026-12-01, vault `05_decisions/2026-12-01-quote-time-page-named-toq`), Albert alone (`TIME_VIEWERS`, not the admin list), read only; his menu link only; no What's new entry.
 - Customer view (Albert, 2026-10-15).
 - Sending (milestone 4, Albert 2026-10-15).
 - The email and the text (Albert, 2026-10-22: recreate the GHL "Rough quote is ready" template and improve on it).
