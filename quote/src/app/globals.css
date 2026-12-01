@@ -2682,6 +2682,13 @@ table.items tr.subsect td { box-shadow: none !important; border-left: 0 !importa
 .qp-bar.on i { background: var(--accent); }
 .qp-bar b { font-size: 10.5px; font-weight: 400; line-height: 12px; color: var(--fg-faint); text-align: center; white-space: nowrap; overflow: hidden; }
 .qp-bar.on b { color: var(--fg-dim); font-weight: 500; }
+.qp-bar { position: relative; }
+.qp-bar:hover i { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.qp-bar.on:hover i { background: var(--accent); }
+.qp-bar::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 5px 8px; border-radius: 6px; background: var(--fg); color: var(--card); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .08s; }
+.qp-bar:first-child::after, .qp-bar:nth-child(2)::after { left: 0; transform: none; }
+.qp-bar:last-child::after, .qp-bar:nth-child(5)::after { left: auto; right: 0; transform: none; }
+.qp-bar:hover::after { opacity: 1; }
 .ql-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--accent-soft); font-size: 13px; color: var(--fg-dim); }
 .ql-card { border-radius: 12px; overflow: hidden; }
 .ql-search input { border-color: var(--line-strong); }
