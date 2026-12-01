@@ -320,10 +320,12 @@ export const ownLine = (l: EditorLine) => !!l.choiceLine || isDiscountLine(l) ||
  * Choices across several installs have no pricing per combination (Albert, 2026-11-30: "i dont need price per flooring. i
  * jsut need to set the price rate or keep them at standard. No 'combo' pricing for each flooring option"): a flooring's
  * rate is set once and is the same in every combination with it, and the discount items are the whole option's, shared
- * like any line. The contractor 10% (worked out per option) and an accepted price set before stay each one's own; the
- * editor offers no accepted price there. With one set, every price-card line is the option's own, as before (`ownLine()`).
+ * like any line. The contractor 10% (worked out per option) stays each one's own. There is no accepted price there: one
+ * set before goes at the next edit (same day: its lock asked on every change to hold a price the picks no longer had).
+ * With one set, every price-card line is the option's own, as before (`ownLine()`).
  */
-const ownMulti = (l: EditorLine) => !!l.choiceLine || isAdjustmentLine(l) || isAcceptedLine(l) || isContractorLine(l);
+const ownMulti = (l: EditorLine) => !!l.choiceLine || isContractorLine(l);
+const acceptedPart = (l: EditorLine) => isAcceptedLine(l) || isAdjustmentLine(l);
 const ownerFor = (multi: boolean) => (multi ? ownMulti : ownLine);
 const methodless = ({ id: _i, ...l }: EditorLine) => (void _i, JSON.stringify(l));
 
@@ -398,6 +400,7 @@ export function syncChoices(prev: EditorQuote, next: EditorQuote, keepQty = fals
         } else if (!own(l)) lines.push(o.id === source.id ? l : { ...l, id: ids[k++] ?? newId("line") });
       }
       lines.push(...o.lines.filter((l) => own(l) && !l.choiceLine));
+      if (multi) for (let i = lines.length - 1; i >= 0; i--) if (acceptedPart(lines[i])) lines.splice(i, 1);
       const base: EditorOption = {
         ...o,
         name: source.name,

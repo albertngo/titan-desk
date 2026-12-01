@@ -947,9 +947,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   is going with flooring only, stairs only, or both… Or multiple flooring spaces", which is the bundle discount): a
   flooring's line (its rate, or the standard) is set once and `syncChoices()` puts it on every combination with that Choice
   Key; discount items are the whole option's, shared like any line; no accepted price is offered there (`PriceCard`, with a
-  button to clear one set before), and a new combination starts without one. The editor shows each install's floorings under
-  its flooring line; clicking one opens the combination with it and the open one's other floorings, and under the last set
-  are the open combination's total and **Show the customer this one first**. There is no list of combinations. The tab
+  button to clear one set before), a new combination starts without one, and one set before goes at the next edit
+  (`syncChoices()`; same day: its lock box came up on every change, "Why does this show up every time"). The editor shows each install's floorings under
+  its flooring line, each with a tick (same day: "No need for the open… keep the checkbox beside it to have those options
+  'show first' and we see the selected show first flooring selections for the finanacial preview card"): the ticked flooring
+  of each install is what the customer sees first; ticking one makes the combination with it and the other installs'
+  ticked floorings the group's first (`showFirst()`), and the editor and its Financials show that one. The list stays where
+  it was on screen. There is no list of combinations and no separate "open". The tab
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.

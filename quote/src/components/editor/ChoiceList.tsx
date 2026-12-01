@@ -59,41 +59,38 @@ export function ChoiceList({
   const hi = Math.max(...totals);
 
   if (multi) {
-    // No pricing per combination (Albert, 2026-11-30: "i jsut need to set the price rate or keep them at standard. No 'combo'
-    // pricing for each flooring option"): no list of combinations. A flooring opens the combination with it and the open
-    // one's other floorings, as the customer would pick them; its rate is the same in every combination with it.
+    // No pricing per combination (Albert, 2026-11-30: "No 'combo' pricing for each flooring option") and no separate
+    // "open" step (same day: "keep the checkbox beside it to have those options 'show first' and we see the selected show
+    // first flooring selections for the finanacial preview card"): one tick per install marks the flooring the customer
+    // sees first; the pick with those ticks leads the group and is what the editor and Financials show. A flooring's
+    // rate is the same in every combination with it.
     const set = slots.find((x) => x.slot === slot) ?? slots[0];
     const install = options[0].lines.find((l) => l.link === set.slot && l.section !== "Materials");
     const why = addWhy(set.slot);
-    const open = options.find((o) => o.id === editing) ?? options[0];
-    const openAt = options.indexOf(open);
+    const first = options[0];
     const keyIn = (o: EditorOption, s: string) => { const l = inSlot(o, s); return l ? altKey(l) : ""; };
     const withAlt = (key: string) =>
-      options.find((o) => keyIn(o, set.slot) === key && slots.every((x) => x.slot === set.slot || keyIn(o, x.slot) === keyIn(open, x.slot))) ?? options.find((o) => keyIn(o, set.slot) === key);
+      options.find((o) => keyIn(o, set.slot) === key && slots.every((x) => x.slot === set.slot || keyIn(o, x.slot) === keyIn(first, x.slot))) ?? options.find((o) => keyIn(o, set.slot) === key);
     return (
       <section className="ed-choices" data-choice-slot={set.slot} aria-label="Floorings the customer can choose for this install">
         <div className="ed-choices-h">
           <b>Floorings for {install ? installName(install) : "this install"}</b>
-          <span className="faint">The customer picks one for each install</span>
+          <span className="faint">Tick the one the customer sees first</span>
         </div>
         <ol className="ed-choices-l">
           {set.alts.map((a) => {
-            const on = keyIn(open, set.slot) === a.key;
+            const on = keyIn(first, set.slot) === a.key;
             const target = withAlt(a.key);
             const glue = target?.lines.some((l) => l.glueByWidth && l.link === set.slot);
             return (
-              <li key={a.key} className={on ? "editing" : undefined}>
-                <span />
+              <li key={a.key} className={on ? "first editing" : undefined}>
+                <label className="ed-choice-first" title="The flooring the customer sees first for this install">
+                  <input type="radio" name={`first-${options[0].choiceGroup}-${set.slot}`} checked={on} onChange={() => target && onShowFirst(target.id)} aria-label={`Show ${a.line.description} first`} />
+                </label>
                 <span className="ed-choice-n">
                   <span className="ed-choice-name">
-                    {on || !target ? (
-                      <b>{a.line.description}</b>
-                    ) : (
-                      <button type="button" className="linkbtn" onClick={() => onEdit(target.id)} title="Open the quote with this flooring, the other installs as they are">
-                        {a.line.description}
-                      </button>
-                    )}
-                    {on && <span className="chip ok">Open</span>}
+                    {on ? <b>{a.line.description}</b> : a.line.description}
+                    {on && <span className="chip">Shown first</span>}
                     {glue && <span className="chip glue-chip auto" title="7 in or wider: its install is nailed with glue assist">Glue assist</span>}
                   </span>
                   <small>
@@ -116,32 +113,10 @@ export function ChoiceList({
           </button>
         )}
         {combos && (
-          <div className="ed-choices-h ed-combos-h">
-            <span>
-              Open: <b>{choiceLabel(open)}</b> · {money(totals[openAt])}
-              {openAt === 0 ? (
-                <>
-                  {" · "}
-                  <span className="chip">Shown first</span>
-                </>
-              ) : (
-                <>
-                  {" · "}
-                  <button type="button" className="linkbtn" onClick={() => onShowFirst(open.id)}>
-                    Show the customer this one first
-                  </button>
-                </>
-              )}
-            </span>
-            <span className="faint">
-              Total {money(lo)} to {money(hi)}
-            </span>
-          </div>
-        )}
-        {combos && (
           <p className="note">
-            Click a flooring to open the quote with it. Set its rate on its line, or leave the standard: it is the same wherever that flooring is picked. Discounts
-            are for the whole option, and work taken together gets the bundle discount. A plank 7 in or wider gets glue assist on its install.
+            The quote and Financials show the ticked floorings ({money(totals[0])}; every pick runs {money(lo)} to {money(hi)}). A flooring&apos;s rate is set on its
+            line, or left at the standard, and is the same wherever it is picked. Discounts are for the whole option, and work taken together gets the bundle
+            discount. A plank 7 in or wider gets glue assist on its install.
           </p>
         )}
       </section>

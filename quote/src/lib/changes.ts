@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "Floorings on several installs: tick the one shown first",
+    details: [
+      "Each install's floorings now have a tick beside them for the one the customer sees first. Ticking one shows those floorings in the editor and in Financials. The Open line under the lists is gone.",
+      "An accepted price set on such an option before is removed at the next change, so the \"accepted price stays locked\" box no longer comes up every time you add or change a flooring there.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "fixed",
     title: "Clicking a flooring no longer moves the page",
     details: ["Opening another flooring from the list under a flooring line keeps that list where it was on the screen, instead of jumping as the quote redraws."],

@@ -306,6 +306,15 @@ describe("choices on several installs (2026-11-30)", () => {
     expect(group().some((o) => o.lines.some((l) => l.description === "Loyalty"))).toBe(false);
   });
 
+  it("drops an accepted price set before once an option has floorings on several installs", () => {
+    const { q: q0, opt, oak, vinyl } = twoAreas();
+    let q = startChoices(q0, opt, oak);
+    q = addLine(q, opt, { ...manualLine("Discounts", "Accepted price discount"), uom: "flat", qty: 1, unitPrice: -500 });
+    q = startChoices(q, opt, vinyl);
+    const next = syncChoices(q, updateLine(q, opt, q.options[0].lines[0].id, { area: "Main" }));
+    expect(next.options[0].lines.some((l) => l.description === "Accepted price discount")).toBe(false);
+  });
+
   it("a new combination on several installs starts with no accepted price of its own", () => {
     const { q: q0, opt, oak, vinyl } = twoAreas();
     let q = startChoices(q0, opt, oak);

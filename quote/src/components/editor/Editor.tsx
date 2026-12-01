@@ -1942,8 +1942,8 @@ export default function Editor({
                           hstOf={(o) => o.showHst ?? quote.showHst}
                           boxSf={boxSf}
                           onShowFirst={(id) => {
-                            apply(keepQty(showFirst(quote, id)));
-                            setActiveId(id);
+                            // The ticked flooring leads and is what the editor shows, the list kept in place (2026-11-30).
+                            if (apply(keepQty(showFirst(quote, id)))) openFlooring(id, slotOf(l));
                           }}
                           onRemove={(id) => {
                             const next = removeChoice(quote, id);
