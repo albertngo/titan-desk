@@ -768,6 +768,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   see may mention staff time, What's new included. Its 2026-11-28 entry was edited to drop the staff line, a one-time
   exception to rule 7's append-only rule on his instruction; never add a What's new line, label or screen about it. The quick form and
   the quote page are not timed.
+- **Time on quotes, for Albert only (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-time-on-quotes-page`: "admin
+  access (just me) to a viewable dashboard of 'times on quotes'"; asked whether Airtable embedded would look better, "yes
+  build it in the app"). Called **TOQ** on screen (Albert, same day; vault `05_decisions/2026-12-01-quote-time-page-named-toq`:
+  "so staff doesnt easily see I have the option when im next to them"):** `/toq`, read only. The menu item and the page
+  heading say TOQ, and the full name appears in no words a screen shows (the boundary test checks); what the page is
+  sits in its footnote, not under the heading. `src/lib/quotes/timeOnQuotes.ts` loads it (`server-only`; the only reader
+  of the staff time fields besides their writer) and answers not found unless the signed-in email is on `TIME_VIEWERS`
+  in `src/lib/activity/timeReport.ts`, which is Albert alone: never the admin list, which can hold others. The figures are
+  pure, in `timeReport.ts` (`tests/timeReport.test.ts`): per person, median staff minutes before sending and sittings; per
+  sent version, staff time before and after, the customer's time and the options they read longest, and what followed
+  (revised: the next ordinary version made within `REVISED_DAYS` = 7 days of sending; changes after acceptance, on the
+  accepted version; won, lost or open); "Rushed or careful" bands by time before sending, preliminary and measured apart;
+  the customer's read time by outcome; drafts being worked on. Changes after acceptance are listed but left out of the
+  medians and bands. The page body is `src/components/TimeOnQuotes.tsx`, charts `TimeCharts.tsx`. The menu link (account
+  menu and phone menu) is decided on the server in `TopBar.tsx` and passed in as `extra`, so the link is on no one
+  else's page. **No What's new entry, ever** (the 2026-11-28 rule above): this change and
+  any later one to the page skip rule 7. `tests/boundary.test.ts` pins the gate, the single importer and the link.
 - **Who worked on a version (Albert, 2026-10-22).** Quote Versions carries **Created By (app)**,
   **Last Edited By**, **Last Edited At** and an append-only **Edit Log** (one line per save, new
   version, quick-form fill or send: Toronto time, the signed-in email, what changed, e.g. `saved: 2

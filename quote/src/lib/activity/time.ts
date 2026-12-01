@@ -2,7 +2,8 @@
  * Time spent on a quote (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-time-tracking-customer-and-staff):
  * "how long per staff spends on each quote before sending it out. To understand how long a quote takes, if it is rushed
  * or not. And whether mistakes come out because of it", and how long the customer spends on their link. Pure; tested
- * in tests/time.test.ts. Stored on Quote Versions as JSON for Albert to read or ask about later; no screen shows it.
+ * in tests/time.test.ts. Stored on Quote Versions as JSON for Albert to read or ask about later; since 2026-12-01 shown on
+ * his Time on quotes page alone (src/lib/activity/timeReport.ts), and on no screen staff see.
  *
  * Only active time counts: the page on screen, and someone moving, scrolling or typing in the last few minutes
  * (`IDLE_AFTER_SECONDS`), so a tab left open overnight adds nothing.
