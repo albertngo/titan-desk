@@ -21,7 +21,8 @@ import {
   type EditorOption,
   type EditorQuote,
 } from "@/lib/editor/model";
-import { isAcceptedLine, isContractorLine, isDiscountLine, MIN_MARGIN_PCT, priceAtMargin, priceAtTotalDiscount, priceSummary } from "@/lib/pricing/discounts";
+import { isAcceptedLine, isAdjustmentLine, isContractorLine, isDiscountLine, MIN_MARGIN_PCT, priceAtMargin, priceAtTotalDiscount, priceSummary } from "@/lib/pricing/discounts";
+import { choicesOf, slotsOf } from "@/lib/editor/choices";
 
 /**
  * The option's price card, under its totals (Albert, 2026-11-04). Left: the discount items, which stay
@@ -60,6 +61,11 @@ export function PriceCard({
   const items = option.lines.filter((l) => isDiscountLine(l) && !isAcceptedLine(l));
   const hasAccepted = option.lines.some((l) => isAcceptedLine(l));
   const tipId = useId();
+  // Flooring choices on several installs have no pricing per combination (Albert, 2026-11-30: "No 'combo' pricing for each
+  // flooring option"; combined pricing is the bundle discount): no accepted price is offered, and one set before can be cleared.
+  const perCombo = !!option.choiceGroup && slotsOf(choicesOf(quote, option)).length > 1;
+  const comboAccepted = perCombo ? choicesOf(quote, option).filter((o) => o.lines.some((l) => isAcceptedLine(l) || isAdjustmentLine(l))) : [];
+  const clearCombos = () => apply(comboAccepted.reduce((q, o) => resetAccepted(q, o.id), quote));
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [bad, setBad] = useState<string | null>(null);
@@ -164,83 +170,95 @@ export function PriceCard({
         {bad && <p className="pc-bad">{bad}</p>}
       </section>
 
-      <section className="pc-col pc-acc" aria-labelledby={`${tipId}-a`}>
-        <div className="pc-h">
+      {perCombo ? (
+        <section className="pc-col pc-acc" aria-labelledby={`${tipId}-a`}>
           <h3 id={`${tipId}-a`}>Accepted price</h3>
-          {!customer && s.minPrice !== null && (
-            <span className="pc-tip">
-              <button type="button" className="pc-i" aria-describedby={`${tipId}-tip`} aria-label="Price for the 20% margin minimum">
-                i
-              </button>
-              <span role="tooltip" id={`${tipId}-tip`} className="pc-tipbox">
-                To keep the {MIN_MARGIN_PCT}% margin minimum, the price before HST should be at least <b>{money(s.minPrice)}</b> (cost {money(s.cost)}).
-              </span>
-            </span>
+          <p className="pc-mt">Not used when the customer picks a flooring for each install: set each flooring&apos;s rate on its line, and use the bundle discount for work taken together.</p>
+          {comboAccepted.length > 0 && (
+            <button type="button" className="linkbtn" onClick={clearCombos}>
+              Clear the accepted price set before ({comboAccepted.length === 1 ? "on one pick" : `on ${comboAccepted.length} picks`})
+            </button>
           )}
-          <span className="spacer" />
-          {set ? <span className="chip" title="Discounts, the slider, line changes and HST move the discount and the margin, never what the customer pays. Reset to change it.">Held</span> : <span className="faint pc-follow">Following the slider and discounts</span>}
-          <button type="button" className="btn small" disabled={!set} onClick={reset} title="Back to the price the slider and the discounts make">
-            Reset
-          </button>
-        </div>
-        <div className="pc-boxes">
-          <label>
-            Customer pays ({hstWord})
-            <Box text={String(t.total)} label={`Accepted price, what the customer pays, ${hstWord}`} num onCommit={commitTotal} />
-          </label>
-          <label>
-            Total discount %
-            <Box text={s.totalDiscountPct === null ? "" : String(s.totalDiscountPct)} label="Total discount percent" num onCommit={(v) => commit(v, (n) => priceAtTotalDiscount(s.gross, n))} />
-          </label>
-          {!customer && (
-            <label className={below ? "warn" : undefined}>
-              Margin %
-              <Box text={s.marginPct === null ? "" : String(s.marginPct)} label="Margin percent" num onCommit={(v) => commit(v, (n) => priceAtMargin(s.cost, n))} />
+        </section>
+      ) : (
+        <section className="pc-col pc-acc" aria-labelledby={`${tipId}-a`}>
+          <div className="pc-h">
+            <h3 id={`${tipId}-a`}>Accepted price</h3>
+            {!customer && s.minPrice !== null && (
+              <span className="pc-tip">
+                <button type="button" className="pc-i" aria-describedby={`${tipId}-tip`} aria-label="Price for the 20% margin minimum">
+                  i
+                </button>
+                <span role="tooltip" id={`${tipId}-tip`} className="pc-tipbox">
+                  To keep the {MIN_MARGIN_PCT}% margin minimum, the price before HST should be at least <b>{money(s.minPrice)}</b> (cost {money(s.cost)}).
+                </span>
+              </span>
+            )}
+            <span className="spacer" />
+            {set ? <span className="chip" title="Discounts, the slider, line changes and HST move the discount and the margin, never what the customer pays. Reset to change it.">Held</span> : <span className="faint pc-follow">Following the slider and discounts</span>}
+            <button type="button" className="btn small" disabled={!set} onClick={reset} title="Back to the price the slider and the discounts make">
+              Reset
+            </button>
+          </div>
+          <div className="pc-boxes">
+            <label>
+              Customer pays ({hstWord})
+              <Box text={String(t.total)} label={`Accepted price, what the customer pays, ${hstWord}`} num onCommit={commitTotal} />
+            </label>
+            <label>
+              Total discount %
+              <Box text={s.totalDiscountPct === null ? "" : String(s.totalDiscountPct)} label="Total discount percent" num onCommit={(v) => commit(v, (n) => priceAtTotalDiscount(s.gross, n))} />
+            </label>
+            {!customer && (
+              <label className={below ? "warn" : undefined}>
+                Margin %
+                <Box text={s.marginPct === null ? "" : String(s.marginPct)} label="Margin percent" num onCommit={(v) => commit(v, (n) => priceAtMargin(s.cost, n))} />
+              </label>
+            )}
+          </div>
+          {set && <p className="pc-mt">Held at {money(t.total)} ({hstWord}). Discounts, the slider, line changes and HST move the discount and the margin, never what the customer pays. Reset to change it.</p>}
+          {hasAccepted && (
+            <label className="pc-reason" title="Printed beside this option's Discount row on the customer's page and PDF, e.g. Fall promotion.">
+              Reason the customer sees
+              <Box text={acceptedReason(option)} label="Discount reason" placeholder="e.g. Fall promotion" onCommit={(v) => apply(setAcceptedReason(quote, option.id, v))} />
             </label>
           )}
-        </div>
-        {set && <p className="pc-mt">Held at {money(t.total)} ({hstWord}). Discounts, the slider, line changes and HST move the discount and the margin, never what the customer pays. Reset to change it.</p>}
-        {hasAccepted && (
-          <label className="pc-reason" title="Printed beside this option's Discount row on the customer's page and PDF, e.g. Fall promotion.">
-            Reason the customer sees
-            <Box text={acceptedReason(option)} label="Discount reason" placeholder="e.g. Fall promotion" onCommit={(v) => apply(setAcceptedReason(quote, option.id, v))} />
-          </label>
-        )}
-        {note && <p className="pc-bad">{note}</p>}
-        {/* The stairs margin floor (Albert, 2026-11-26: "our lowest is tended to be 35% for the stairs margin"). */}
-        {!customer && stairsFloor !== null && t.subtotal > 0 && t.marginPct !== null && t.marginPct < stairsFloor && !below && (
-          <p className="pc-warn">
-            Stairs at {Math.round(t.marginPct)}% margin, under the {stairsFloor}% stairs floor. At {stairsFloor}% the price before HST is{" "}
-            {money(Math.ceil((t.cost / (1 - stairsFloor / 100)) * 100) / 100)}.
-          </p>
-        )}
-        {below && s.minPrice !== null && (
-          <p className="pc-bad">
-            Under the {MIN_MARGIN_PCT}% margin minimum.{" "}
-            {ceiling !== null && s.minPrice <= ceiling ? (
-              <button type="button" className="linkbtn" onClick={() => commit(String(s.minPrice), (n) => n)}>
-                Set {money(minTotal ?? s.minPrice)}{minTotal !== null && minTotal !== s.minPrice ? ` (${money(s.minPrice)} before HST)` : ""}
-              </button>
-            ) : (
-              "Even with no accepted-price discount it is under. Raise a rate or add a Private line."
-            )}
-          </p>
-        )}
-        {!customer && (
-          <dl className="pc-sum">
-            <div><dt>List price</dt><dd>{money(s.gross)}</dd></div>
-            {s.itemsTotal !== 0 && <div><dt>Discount items</dt><dd>{money(-s.itemsTotal)}</dd></div>}
-            {s.adjustment !== 0 && <div><dt>Accepted price adjustment</dt><dd>{money(-s.adjustment)}</dd></div>}
-            <div><dt>Price before HST</dt><dd>{money(s.subtotal)}</dd></div>
-            <div><dt>HST</dt><dd>{money(t.hst)}</dd></div>
-            <div className="strong"><dt>Customer pays</dt><dd>{money(t.total)}</dd></div>
-            <div><dt>Cost</dt><dd>{money(s.cost)}</dd></div>
-            <div><dt>Profit</dt><dd>{money(s.profit)}</dd></div>
-            <div className={below ? "warn" : undefined}><dt>Margin</dt><dd>{pct(s.marginPct, 1) || "None"}</dd></div>
-          </dl>
-        )}
-        {quote.options.length > 1 && <p className="pc-mt">{quote.discountRate ? "Saved before options had their own price: every option shares one discount until you set or reset an accepted price here, then each keeps its own." : "This option only. Other options keep their own price."}</p>}
-      </section>
+          {note && <p className="pc-bad">{note}</p>}
+          {/* The stairs margin floor (Albert, 2026-11-26: "our lowest is tended to be 35% for the stairs margin"). */}
+          {!customer && stairsFloor !== null && t.subtotal > 0 && t.marginPct !== null && t.marginPct < stairsFloor && !below && (
+            <p className="pc-warn">
+              Stairs at {Math.round(t.marginPct)}% margin, under the {stairsFloor}% stairs floor. At {stairsFloor}% the price before HST is{" "}
+              {money(Math.ceil((t.cost / (1 - stairsFloor / 100)) * 100) / 100)}.
+            </p>
+          )}
+          {below && s.minPrice !== null && (
+            <p className="pc-bad">
+              Under the {MIN_MARGIN_PCT}% margin minimum.{" "}
+              {ceiling !== null && s.minPrice <= ceiling ? (
+                <button type="button" className="linkbtn" onClick={() => commit(String(s.minPrice), (n) => n)}>
+                  Set {money(minTotal ?? s.minPrice)}{minTotal !== null && minTotal !== s.minPrice ? ` (${money(s.minPrice)} before HST)` : ""}
+                </button>
+              ) : (
+                "Even with no accepted-price discount it is under. Raise a rate or add a Private line."
+              )}
+            </p>
+          )}
+          {!customer && (
+            <dl className="pc-sum">
+              <div><dt>List price</dt><dd>{money(s.gross)}</dd></div>
+              {s.itemsTotal !== 0 && <div><dt>Discount items</dt><dd>{money(-s.itemsTotal)}</dd></div>}
+              {s.adjustment !== 0 && <div><dt>Accepted price adjustment</dt><dd>{money(-s.adjustment)}</dd></div>}
+              <div><dt>Price before HST</dt><dd>{money(s.subtotal)}</dd></div>
+              <div><dt>HST</dt><dd>{money(t.hst)}</dd></div>
+              <div className="strong"><dt>Customer pays</dt><dd>{money(t.total)}</dd></div>
+              <div><dt>Cost</dt><dd>{money(s.cost)}</dd></div>
+              <div><dt>Profit</dt><dd>{money(s.profit)}</dd></div>
+              <div className={below ? "warn" : undefined}><dt>Margin</dt><dd>{pct(s.marginPct, 1) || "None"}</dd></div>
+            </dl>
+          )}
+          {quote.options.length > 1 && <p className="pc-mt">{quote.discountRate ? "Saved before options had their own price: every option shares one discount until you set or reset an accepted price here, then each keeps its own." : "This option only. Other options keep their own price."}</p>}
+        </section>
+      )}
     </div>
   );
 }

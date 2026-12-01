@@ -200,11 +200,13 @@ export function addChoice(q: EditorQuote, leadId: string, line: EditorLine, slot
   const sig = (o: EditorOption) => others.map((x) => { const l = inSlot(o, x.slot); return l ? altKey(l) : ""; }).join("|");
   const reps: EditorOption[] = [];
   for (const o of group) if (!reps.some((r) => sig(r) === sig(o))) reps.push(o);
+  // With several installs (2026-11-30) a new combination starts with no accepted price: there is no pricing per combination.
+  const multi = slots.length > 1;
   const made = reps.map((rep): EditorOption => ({
     ...rep,
     id: newId("opt"),
     recommended: false,
-    lines: rep.lines.map((l) => {
+    lines: rep.lines.filter((l) => !(multi && (isAcceptedLine(l) || isAdjustmentLine(l)))).map((l) => {
       if (!(l.choiceLine && slotOf(l) === s.slot)) return { ...l, id: newId("line") };
       const { link: _link, ...bare } = line;
       void _link;
@@ -314,9 +316,20 @@ export function roundChoices(q: EditorQuote, optionIds: string[], boxSf: Readonl
  */
 export const ownLine = (l: EditorLine) => !!l.choiceLine || isDiscountLine(l) || isAdjustmentLine(l) || isAcceptedLine(l) || isContractorLine(l);
 
-const sharedSig = (o: EditorOption) =>
+/**
+ * Choices across several installs have no pricing per combination (Albert, 2026-11-30: "i dont need price per flooring. i
+ * jsut need to set the price rate or keep them at standard. No 'combo' pricing for each flooring option"): a flooring's
+ * rate is set once and is the same in every combination with it, and the discount items are the whole option's, shared
+ * like any line. The contractor 10% (worked out per option) and an accepted price set before stay each one's own; the
+ * editor offers no accepted price there. With one set, every price-card line is the option's own, as before (`ownLine()`).
+ */
+const ownMulti = (l: EditorLine) => !!l.choiceLine || isAdjustmentLine(l) || isAcceptedLine(l) || isContractorLine(l);
+const ownerFor = (multi: boolean) => (multi ? ownMulti : ownLine);
+const methodless = ({ id: _i, ...l }: EditorLine) => (void _i, JSON.stringify(l));
+
+const sharedSig = (o: EditorOption, own: (l: EditorLine) => boolean = ownLine) =>
   JSON.stringify({
-    l: o.lines.filter((l) => !ownLine(l)).map(({ id: _i, ...l }) => (void _i, l)),
+    l: o.lines.filter((l) => !own(l)).map(({ id: _i, ...l }) => (void _i, l)),
     f: [o.name, o.description, o.serviceLevel, o.crew, o.privateLabel, o.scope, o.part, o.notOffered, o.showHst, o.schedule],
   });
 
@@ -339,8 +352,22 @@ export function syncChoices(prev: EditorQuote, next: EditorQuote, keepQty = fals
       for (const o of os) replaced.set(o.id, { ...without(o, "choiceGroup"), lines: o.lines.map((l) => plainLine(l)) });
       continue;
     }
+    // Several installs (2026-11-30): a flooring's rate is set once, so its line follows it into every combination.
+    const multi = slotsOf(os).length > 1;
+    const own = ownerFor(multi);
     // The flooring whose shared part changed is the source; with none, the first.
-    const source = os.find((o) => before.has(o.id) && sharedSig(before.get(o.id)!) !== sharedSig(o)) ?? lead;
+    const source = os.find((o) => before.has(o.id) && sharedSig(before.get(o.id)!, own) !== sharedSig(o, own)) ?? lead;
+    // The flooring line as last edited anywhere (its rate typed, or back to the standard).
+    const floorEdit = new Map<string, EditorLine>();
+    if (multi) {
+      for (const o of os) {
+        const was = before.get(o.id);
+        for (const l of choiceLinesOf(o)) {
+          const old = was?.lines.find((x) => x.id === l.id);
+          if (l.choiceKey && old && methodless(old) !== methodless(l) && !floorEdit.has(l.choiceKey)) floorEdit.set(l.choiceKey, l);
+        }
+      }
+    }
     // Square feet or waste typed on one flooring reach every flooring of its slot (2026-11-30: one set per install).
     const typed = new Map<string, { qty?: number | null; waste?: number | null }>();
     for (const o of os) {
@@ -357,18 +384,20 @@ export function syncChoices(prev: EditorQuote, next: EditorQuote, keepQty = fals
     }
     for (const o of os) {
       const mine = new Map(choiceLinesOf(o).map((l) => [slotOf(l), l]));
-      const ids = o.lines.filter((l) => !ownLine(l)).map((l) => l.id);
+      const ids = o.lines.filter((l) => !own(l)).map((l) => l.id);
       let k = 0;
       const lines: EditorLine[] = [];
       // The shared lines and each slot's flooring where the source has them, then the option's own price-card lines.
       for (const l of source.lines) {
         if (l.choiceLine) {
-          const floor = mine.get(slotOf(l)) ?? { ...l, id: newId("line") };
+          const mineNow = mine.get(slotOf(l));
+          const edited = mineNow?.choiceKey ? floorEdit.get(mineNow.choiceKey) : undefined;
+          const floor = mineNow ? (edited ? { ...edited, id: mineNow.id } : mineNow) : { ...l, id: newId("line") };
           const t = typed.get(slotOf(l)) ?? {};
           lines.push({ ...floor, ...(t.waste !== undefined ? { waste: t.waste } : {}), ...(t.qty !== undefined ? { qty: t.qty } : {}), choiceLine: true as const });
-        } else if (!ownLine(l)) lines.push(o.id === source.id ? l : { ...l, id: ids[k++] ?? newId("line") });
+        } else if (!own(l)) lines.push(o.id === source.id ? l : { ...l, id: ids[k++] ?? newId("line") });
       }
-      lines.push(...o.lines.filter((l) => ownLine(l) && !l.choiceLine));
+      lines.push(...o.lines.filter((l) => own(l) && !l.choiceLine));
       const base: EditorOption = {
         ...o,
         name: source.name,

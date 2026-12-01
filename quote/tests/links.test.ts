@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLine, blankQuote, buildCatalogue, lineFromEntry, manualLine, productLine, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
+import { addDiscount, addLine, blankQuote, buildCatalogue, lineFromEntry, manualLine, productLine, removeDiscount, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
 import { addChoice, addProblem, choicesOf, choiceLabel, inSlot, removeAlternative, slotsOf, startChoices, startProblem, syncChoices, MAX_COMBOS } from "../src/lib/editor/choices";
 import { autoLink, fits, floorType, followInstall, glueChip, glueForWidth, installKind, isLinkableInstall, linkMaterial, linkProblems, needsGlue, plankWidth, resetMethod, type FactsMap } from "../src/lib/editor/links";
 import type { MaterialRow, RateRow } from "../src/lib/quotes/types";
@@ -279,6 +279,42 @@ describe("choices on several installs (2026-11-30)", () => {
     expect(choicesOf(q, q.options[0])).toHaveLength(4);
     // The basement's set is down to one flooring: an ordinary line again.
     expect(slotsOf(choicesOf(q, q.options[0]))).toHaveLength(1);
+  });
+
+  it("sets a flooring's rate once for every combination with it, and shares discounts across all (2026-11-30)", () => {
+    // Albert: "i jsut need to set the price rate or keep them at standard. No 'combo' pricing for each flooring option".
+    const { q: q0, opt, oak, vinyl } = twoAreas();
+    let q = startChoices(q0, opt, oak);
+    const oKey = q.options[0].lines.find((l) => l.id === oak)!.link!;
+    q = addChoice(q, opt, prod("ENG75", "Oak 7.5in", 8), oKey);
+    q = startChoices(q, opt, vinyl);
+    const vKey = q.options[0].lines.find((l) => l.id === vinyl)!.link!;
+    q = addChoice(q, opt, prod("LAM", "Laminate", 3), vKey);
+    const group = () => choicesOf(q, q.options[0]);
+    const oak5 = (o: (typeof q.options)[number]) => inSlot(o, oKey)!.description.startsWith("Oak 5in");
+    const a = group().filter(oak5)[0];
+    q = syncChoices(q, updateLine(q, a.id, inSlot(a, oKey)!.id, { unitPrice: 5.5 }));
+    expect(group().filter(oak5).map((o) => inSlot(o, oKey)!.unitPrice)).toEqual([5.5, 5.5]);
+    expect(group().filter((o) => !oak5(o)).every((o) => inSlot(o, oKey)!.unitPrice !== 5.5)).toBe(true);
+    // Back to the standard rate, everywhere.
+    q = syncChoices(q, updateLine(q, a.id, inSlot(a, oKey)!.id, { unitPrice: null }));
+    expect(group().filter(oak5).every((o) => inSlot(o, oKey)!.unitPrice === null)).toBe(true);
+    // A discount added on any combination is on all of them.
+    q = syncChoices(q, addDiscount(q, group()[3].id, "Loyalty", 100));
+    expect(group().every((o) => o.lines.filter((l) => l.description === "Loyalty").length === 1)).toBe(true);
+    q = syncChoices(q, removeDiscount(q, group()[1].id, group()[1].lines.find((l) => l.description === "Loyalty")!.id));
+    expect(group().some((o) => o.lines.some((l) => l.description === "Loyalty"))).toBe(false);
+  });
+
+  it("a new combination on several installs starts with no accepted price of its own", () => {
+    const { q: q0, opt, oak, vinyl } = twoAreas();
+    let q = startChoices(q0, opt, oak);
+    const oKey = q.options[0].lines.find((l) => l.id === oak)!.link!;
+    q = startChoices(q, opt, vinyl);
+    q = updateLine(q, opt, q.options[0].lines[0].id, {});
+    q = addLine(q, opt, { ...manualLine("Discounts", "Accepted price discount"), uom: "flat", qty: 1, unitPrice: -500 });
+    q = addChoice(q, opt, prod("ENG75", "Oak 7.5in", 8), oKey);
+    expect(q.options[1].lines.some((l) => l.description === "Accepted price discount")).toBe(false);
   });
 
   it("puts glue on only the combinations whose flooring is wide", () => {

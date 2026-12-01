@@ -942,9 +942,15 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   in every combination (`altKey()`); a standard material offered twice at two prices is two floorings. Choices made before
   keys get them when their group next changes shape (`keyed()`: with one set, each option its own key). The copy's
   `choiceSlots` carry the key, so the customer's picker tells two same-named floorings apart. "Offer other floorings" shows on any square-foot material, a Rate Card material row as well
-  as a catalogue product (same day: "The other flooring options dont have offer other options to pick from here"). `syncChoices()` shares square feet and waste within a slot. The editor shows
-  each install's floorings under its flooring line and **Every combination** under the last, each priced and discounted on
-  its own; the tab reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
+  as a catalogue product (same day: "The other flooring options dont have offer other options to pick from here"). `syncChoices()` shares square feet and waste within a slot. **No pricing per combination** (same day, Albert: "i dont need price per flooring. i jsut need to
+  set the price rate or keep them at standard. No 'combo' pricing for each flooring option"; "The only combo pricing needed;
+  is going with flooring only, stairs only, or both… Or multiple flooring spaces", which is the bundle discount): a
+  flooring's line (its rate, or the standard) is set once and `syncChoices()` puts it on every combination with that Choice
+  Key; discount items are the whole option's, shared like any line; no accepted price is offered there (`PriceCard`, with a
+  button to clear one set before), and a new combination starts without one. The editor shows each install's floorings under
+  its flooring line; clicking one opens the combination with it and the open one's other floorings, and under the last set
+  are the open combination's total and **Show the customer this one first**. There is no list of combinations. The tab
+  reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.
 - **The customer's conversation (Albert, 2026-10-20).** On the quote page and the editor it is a

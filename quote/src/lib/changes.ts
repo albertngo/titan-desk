@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
     kind: "changed",
+    title: "Floorings on several installs: set each rate once, no combination list",
+    details: [
+      "When the customer picks a flooring for each install, a flooring's rate is set once on its line (or left at the standard) and is the same wherever it is picked. Discounts are for the whole option, and work taken together gets the bundle discount. There is no accepted price for these options; one set before can be cleared from the price card.",
+      "The Every combination list is gone: click a flooring under its install to open the quote with it, and use Show the customer this one first to choose what they see first.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
     title: "A standard material can be offered more than once",
     details: [
       "The same standard material (for example Material | Engineered (3/4\")) can be offered several times for one install, each at its own price, since each stands for a different SKU. Each one stays its own flooring in every combination and on the customer's page. Only a catalogue product can't be offered twice for the same install.",
