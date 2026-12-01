@@ -38,8 +38,12 @@ export function rolesForWork(labourType: string | null | undefined): string[] {
   return ["Subcontractor", "GC"];
 }
 
-/** Someone the editor's "Someone else" offers for this work: Active in Titan Team, with a role that fits it. */
-export const fitsWork = (p: { active: boolean; roles: string[] }, labourType: string | null | undefined) => p.active && p.roles.some((r) => rolesForWork(labourType).includes(r));
+/**
+ * Someone the editor's "Someone else" offers for this work: Active in Titan Team, with a role that fits it. Delivery is
+ * anyone active (Albert, 2026-12-01: "Delivery can still be selecting from all the list of the contractors in Titan Team").
+ */
+export const fitsWork = (p: { active: boolean; roles: string[] }, labourType: string | null | undefined) =>
+  p.active && ((labourType ?? "").trim().toLowerCase() === "delivery" || p.roles.some((r) => rolesForWork(labourType).includes(r)));
 
 export const nameKey = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 

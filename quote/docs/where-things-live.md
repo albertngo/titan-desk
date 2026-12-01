@@ -828,7 +828,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Roy when he has a Rate Card row for it, else the cheapest as before (`bestContractor()` / `DEFAULT_INSTALLER` in
   `model.ts`); the option's crew or a contractor picked on the line still comes first. On the payout cards, lines with
   nobody on them (Stair Items, typed lines) go on Roy's card when exactly one active Titan Team person is Roy
-  (`groupCards()` in `src/lib/payout/cards.ts`), else a card with no name as before.
+  (`groupCards()` in `src/lib/payout/cards.ts`), else a card with no name as before. **Same day, the rest** (Albert:
+  "Delivery can still be selecting from all the list of the contractors in Titan Team… materials should just show… Titan
+  Flooring… The disposal can be defaulted to John AP"; vault `05_decisions/2026-12-01-quote-delivery-materials-disposal-installers`):
+  Disposal defaults to the contractor whose name starts John (`DEFAULT_DISPOSAL`); a Delivery line's "Someone else" offers
+  anyone active in Titan Team (`fitsWork()`); a Materials line shows no supplier, its contractor cell empty.
 - **Crew per option (Albert, 2026-10-16).** Pick one contractor for a whole option (Quote Options →
   Crew) and every line that crew has a Rate Card row for moves to them; any single line can still be
   set to someone else by hand, and stays that way when the crew changes ("back to <crew>" undoes it).

@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Disposal defaults to John, delivery offers anyone, materials show no supplier",
+    details: [
+      "A new disposal line goes to John (APS) when he has a rate for it. A delivery line's contractor list offers everyone active in Titan Team. Material lines no longer show a supplier, since materials always come from Titan Flooring.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Roy is the default installer",
     details: [
       "New flooring and stairs work goes to Roy when he has a rate for it, instead of the cheapest contractor. An option's crew, or a contractor you pick on a line, still comes first.",

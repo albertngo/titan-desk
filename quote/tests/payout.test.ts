@@ -1,3 +1,4 @@
+import { fitsWork } from "../src/lib/payout/team";
 import { describe, expect, it } from "vitest";
 import { payoutAmount, payoutTotal } from "../src/lib/calc";
 import {
@@ -391,6 +392,12 @@ describe("one name: the Titan Team person, picked from a list (2026-11-28)", () 
     { id: M3, name: "Sam Sales", oldName: null, active: true, roles: ["Sales"] },
     { id: M4, name: "Bin Co", oldName: null, active: false, roles: [] },
   ];
+
+  it("offers anyone active for Delivery (2026-12-01)", () => {
+    expect(fitsWork({ active: true, roles: ["Subcontractor"] }, "Delivery")).toBe(true);
+    expect(fitsWork({ active: false, roles: ["Delivery"] }, "Delivery")).toBe(false);
+    expect(fitsWork({ active: true, roles: ["Subcontractor"] }, "Disposal")).toBe(false);
+  });
 
   it("lists the people a card can go to, active first, staff-only rows left out", () => {
     expect(payeeList(team).map((p) => p.name)).toEqual(["Crew A", "Bin Co", "Jo Helper"]);

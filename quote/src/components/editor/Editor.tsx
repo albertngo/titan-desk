@@ -865,7 +865,10 @@ export default function Editor({
     // The line sheet on a phone reads as a settings list (Albert, 2026-11-29, option A; vault
     // `05_decisions/2026-11-29-quote-phone-line-sheet-settings-list`): grouped rows, label left, a small box right.
     // The phone-only cells below (ph-grp, ph-mrow, ph-tail) are hidden on a computer, like ph-head and ph-foot.
-    const hasCrew = contractors.length > 0 || canCopy(l) || Boolean(l.contractor);
+    // Materials come from us (Albert, 2026-12-01: "materials should just show… Titan Flooring. There's no other… not show
+    // the material supplier"): no supplier on a material line, so its contractor cell stays empty.
+    const supplied = sectionOf(l) === "Materials";
+    const hasCrew = !supplied && (contractors.length > 0 || canCopy(l) || Boolean(l.contractor));
     const hasWork = methods.length > 1 || mat.choices.length > 0 || (!customer && hasCrew);
     return (
       <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
@@ -1015,6 +1018,8 @@ export default function Editor({
         </td>
         {!customer && (
           <td data-label="Contractor" className={hasCrew ? undefined : "phs-none"}>
+            {!supplied && (
+              <>
             {contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
@@ -1048,6 +1053,8 @@ export default function Editor({
               <span className="muted">{l.contractor ?? "-"}</span>
             )}
             {crewMark(l)}
+              </>
+            )}
           </td>
         )}
         <td className="ph-grp g-amt">Amount</td>

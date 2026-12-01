@@ -93,6 +93,9 @@ describe("catalogue", () => {
     // Roy, when he has a row for the work, whatever it costs (Albert, 2026-12-01).
     const withRoy = buildCatalogue([...rates, R({ id: "recRateRoy0000001", contractor: "Roy", cost: 1.5 })], stairs).find((e) => e.key === "Install|CLICK PLANK") as Extract<CardEntry, { kind: "rate" }>;
     expect(bestContractor(withRoy).name).toBe("Roy");
+    // Disposal goes to John (APS) when he has a row (2026-12-01).
+    const bins = buildCatalogue([R({ id: "recRateBinA000001", labourType: "Disposal", spec: "BIN", contractor: "Bin Co", uom: "flat", cost: 200 }), R({ id: "recRateBinJ000001", labourType: "Disposal", spec: "BIN", contractor: "John - APS Disposal", uom: "flat", cost: 400 })], []).find((e) => e.key === "Disposal|BIN") as Extract<CardEntry, { kind: "rate" }>;
+    expect(bestContractor(bins).name).toBe("John - APS Disposal");
     expect(cat.filter((e) => e.kind === "rate")).toHaveLength(4);
   });
 

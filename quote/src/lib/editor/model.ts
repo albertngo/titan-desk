@@ -276,7 +276,14 @@ export const DEFAULT_INSTALLER = "Roy";
  * Who new work goes to when nobody is picked: Roy when he has a row for it (2026-12-01), else the cheapest (the card lists
  * them cheapest first). An option's crew or a contractor picked on the line still comes first, where each caller looks.
  */
-export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => e.contractors.find((c) => sameCrew(c.name, DEFAULT_INSTALLER)) ?? e.contractors[0];
+export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => {
+  // Disposal goes to John (APS) when he has the row (Albert, 2026-12-01: "The disposal can be defaulted to John AP").
+  const first = (n: string) => n.trim().toLowerCase().split(/[\s-]+/)[0];
+  const want = e.labourType.trim().toLowerCase() === "disposal" ? DEFAULT_DISPOSAL : DEFAULT_INSTALLER;
+  return e.contractors.find((c) => first(c.name) === want.toLowerCase()) ?? e.contractors[0];
+};
+/** The bin company disposal goes to when it has a row (2026-12-01): John, of APS. */
+export const DEFAULT_DISPOSAL = "John";
 
 /**
  * Picker search: every word must appear. A section shows only its own work (Albert, 2026-10-27:
