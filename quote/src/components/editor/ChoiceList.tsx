@@ -120,7 +120,10 @@ export function ChoiceList({
             <span>
               Open: <b>{choiceLabel(open)}</b> · {money(totals[openAt])}
               {openAt === 0 ? (
-                <span className="chip">Shown first</span>
+                <>
+                  {" · "}
+                  <span className="chip">Shown first</span>
+                </>
               ) : (
                 <>
                   {" · "}
