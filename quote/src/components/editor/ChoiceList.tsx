@@ -5,6 +5,7 @@ import { lineTotal, optionTotals, priceUsed } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { altKey, choiceLabel, choiceLineOf, inSlot, MAX_CHOICES, slotsOf } from "@/lib/editor/choices";
 import { installName, isLinkableInstall, methodLabel } from "@/lib/editor/links";
+import { Info } from "../Info";
 import { boxOf, fullBoxes, type EditorLine, type EditorOption } from "@/lib/editor/model";
 
 /**
@@ -93,15 +94,24 @@ function Handle({ name, first, last, onStep, drag }: { name: string; first: bool
   );
 }
 /**
- * The install's method and its price with this flooring (Albert, 2026-12-01: "It should just display what install style
- * is currently on that particular install and the pricing that it is reflecting as selected"), whether the plank-width
- * rule set it or it was picked by hand.
+ * The install with this flooring, behind an (i) (Albert, 2026-12-01: "make it more of a hoverable eye for the install and
+ * then the rates that are attached to this at the moment"): its name, method, glue and rate, and what it comes to, whether
+ * the plank-width rule set the method or it was picked by hand. Nothing shows on the row itself.
  */
-function MethodChip({ l }: { l: EditorLine }) {
+function InstallInfo({ l }: { l: EditorLine }) {
+  const glue = l.description.split(" · ").find((p) => /^glue:/i.test(p.trim()));
   return (
-    <span className="chip" title={`${l.description} · ${money(priceUsed(l))} / ${l.uom ?? "sf"}`}>
-      {methodLabel(l)} · {money(priceUsed(l))}/{l.uom ?? "sf"}
-    </span>
+    <Info label={`Install for this flooring: ${methodLabel(l)}`}>
+      <span className="info-line">
+        <b>{installName(l)}</b>
+      </span>
+      <span className="info-line">Method: {methodLabel(l)}</span>
+      {glue && <span className="info-line">{glue.trim()}</span>}
+      <span className="info-line">
+        Rate: {money(priceUsed(l))} / {l.uom ?? "sf"}
+        {l.qty != null ? ` · ${Math.round(l.qty * 100) / 100} ${l.uom ?? "sf"} = ${money(lineTotal(l) ?? 0)}` : ""}
+      </span>
+    </Info>
   );
 }
 
@@ -195,7 +205,7 @@ export function ChoiceList({
                     )}
                     {i === 0 && <span className="chip">Shown first</span>}
                     {editingThis && <span className="chip ok">Editing</span>}
-                    {inst && <MethodChip l={inst} />}
+                    {inst && <InstallInfo l={inst} />}
                   </span>
                   <small>
                     {money(priceUsed(a.line))} / {a.line.uom ?? "sf"}
@@ -263,7 +273,7 @@ export function ChoiceList({
                   {/* The plank-width rule (2026-11-30): this flooring's install has glue assist the others don't. */}
                   {(() => {
                     const inst = l?.link ? o.lines.find((x) => x.link === l.link && isLinkableInstall(x)) : undefined;
-                    return inst ? <MethodChip l={inst} /> : null;
+                    return inst ? <InstallInfo l={inst} /> : null;
                   })()}
                 </span>
                 <small>

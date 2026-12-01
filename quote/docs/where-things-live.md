@@ -924,8 +924,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). Since 2026-12-01 a hand switch says its
   dropped keys as undefined (`switchMethod()`), since the editor merges it over the old line and a left-off key kept the
   old mark, and `glueForWidth()` drops a mark on any line no longer on its assist row. The flooring lists show each
-  flooring's install method and its price, "Full Gluedown · $3.85/sf" (`methodLabel()`, Albert: "It should just display
-  what install style is currently on that particular install and the pricing"), never "Glue assist". **Reset** (Albert, same day: "What about
+  flooring's install behind an (i) (`InstallInfo` in `ChoiceList.tsx`; same day, Albert: "make it more of a hoverable eye
+  for the install and then the rates that are attached to this at the moment"): its name, method (`methodLabel()`), glue,
+  rate and what it comes to. Nothing about the install shows on the row itself, never "Glue assist". **Reset** (Albert, same day: "What about
   'reseting it'"): a hand-picked method shows **Reset to the width rule** (`resetMethod()`), which puts the install back on
   Nail down so the rule decides again, flooring by flooring. **The glue** (Albert, same day: "standard is the bona
   sausage"): with no assist glue picked on the option's floorings, the rule takes the assist group's Bona R850T sausage

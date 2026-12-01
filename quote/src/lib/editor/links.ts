@@ -442,7 +442,10 @@ export function methodLabel(l: Pick<EditorLine, "sourceKind" | "spec" | "descrip
   const inParens = /\(([^)]+)\)\s*$/.exec(spec)?.[1];
   if (inParens) return inParens;
   if (isNailDown(l)) return "Nail down";
-  return (l.description || spec || "Install").split(" · ")[0];
+  // The line's own words: "Engineered T&G install · Full gluedown · Glue: …" says its method second.
+  const parts = (l.description || "").split(" · ").map((p) => p.trim());
+  const method = parts.slice(1).find((p) => p && !/^glue:/i.test(p));
+  return method ?? (parts[0] || spec || "Install");
 }
 
 /** The width rule's words on the install line: what it did, or that the method is the one picked. */
