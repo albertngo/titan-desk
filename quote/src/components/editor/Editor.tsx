@@ -86,8 +86,8 @@ import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
-import { addChoice, addProblem, choiceCount, choiceLabel, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
-import { autoLink, fits, followInstall, glueChip, glueForWidth, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
+import { addChoice, addProblem, choiceCount, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
+import { autoLink, fits, followInstall, glueChip, glueForWidth, installName, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
 const keepsQty = new WeakSet<object>();
@@ -590,7 +590,14 @@ export default function Editor({
     const grp = choicesOf(quote, option);
     if (grp.length < 2 || slotsOf(grp).length < 2) return null;
     const totals = grp.map((o) => optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst).total);
-    return { label: choiceLabel(option), low: Math.min(...totals), high: Math.max(...totals) };
+    // One row per install (2026-12-01: "the wording on top… is not right"): the install, and the flooring open on it.
+    const rows = option.lines
+      .filter((l) => l.choiceLine)
+      .map((l) => {
+        const inst = option.lines.find((x) => x.link && x.link === l.link && isLinkableInstall(x));
+        return { install: inst ? installName(inst) : "Flooring", flooring: l.description.replace(/^material\s*\|\s*/i, "") };
+      });
+    return { rows, low: Math.min(...totals), high: Math.max(...totals) };
   }, [quote, option]);
   // A change is the whole project, every option of it (2026-10-31: options stay apart), so it compares as one sum.
   const changeTotal = version.change ? quote.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, quote.discountRate, (o.showHst ?? quote.showHst)).total, 0) : null;
@@ -599,8 +606,15 @@ export default function Editor({
   const blendKey = customer ? null : version.id;
   const acceptedSet = useMemo(() => new Set(acceptedIds), [acceptedIds]);
   const blendFigures = useMemo<BlendFigures[]>(
-    () => quote.options.map((o) => ({ id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, o), totals: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst), lines: o.lines, hstAll: o.showHst ?? quote.showHst })),
-    [quote, acceptedSet],
+    () =>
+      quote.options.map((o) => {
+        // An option in several floorings is ticked on its tab, which is its first flooring's: the blend adds up the
+        // flooring open in the editor instead, when it is one of them (Albert, 2026-12-01: "changing the selected flooring
+        // option. The blended does not make the change").
+        const f = o.choiceGroup && option?.choiceGroup === o.choiceGroup && !isFollower(quote, o) ? option : o;
+        return { id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, f), totals: optionTotals(f.lines, quote.discountRate, f.showHst ?? quote.showHst), lines: f.lines, hstAll: f.showHst ?? quote.showHst };
+      }),
+    [quote, acceptedSet, option],
   );
   // What this option would cost with each crew (lines set by hand stay as they are).
   const crews = useMemo(() => (option && !customer ? compareCrews(quote, option.id, pricing) : []), [quote, option, pricing, customer]);

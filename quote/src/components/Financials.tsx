@@ -39,7 +39,7 @@ export function Financials({
   title?: string | null;
   parts?: { name: string; total: number; margin: number | null }[];
   /** Floorings on several installs (Albert, 2026-11-30): the floorings open, and what every pick of them runs. */
-  picks?: { label: string; low: number; high: number } | null;
+  picks?: { rows: { install: string; flooring: string }[]; low: number; high: number } | null;
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
   // What came off the list price: the options' own discount lines, not only an old version-wide rate (2026-11-29).
@@ -54,12 +54,20 @@ export function Financials({
       <section className="card">
         <div className="card-h">{title ?? (customer ? "Price" : "Financials")}</div>
         {picks && (
-          <p className="fin-picks">
-            {picks.label}
-            <span className="faint">
-              Picks run {money(picks.low)} to {money(picks.high)}
-            </span>
-          </p>
+          <ul className="fin-parts fin-picks" aria-label="Floorings shown">
+            {picks.rows.map((r, i) => (
+              <li key={i}>
+                <span className="fin-parts-n faint">{r.install}</span>
+                <span className="fin-parts-v">{r.flooring}</span>
+              </li>
+            ))}
+            <li className="fin-parts-sum">
+              <span className="fin-parts-n">Every pick</span>
+              <span className="fin-parts-v">
+                {money(picks.low)} to {money(picks.high)}
+              </span>
+            </li>
+          </ul>
         )}
         {parts.length > 0 && (
           <ul className="fin-parts">

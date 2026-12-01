@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "fixed",
+    title: "Blended Financials follow the flooring you open",
+    details: [
+      "With an option ticked into Financials, opening another of its floorings now changes the blended figures to that flooring. Before, they kept adding up the first one.",
+      "On an option with floorings on several installs, Financials lists each install with the flooring open on it, and what every pick runs, laid out like the card's other rows.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "changed",
     title: "Click anywhere on a flooring to edit it; drag only by the handle",
     details: ["In the flooring lists, a click anywhere on a flooring's row opens it to edit. Dragging to reorder now starts only from the ⠿ handle, so a click never moves a row by accident."],

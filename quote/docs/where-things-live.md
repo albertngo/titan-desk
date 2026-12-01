@@ -959,8 +959,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (`phone.css`). The same goes for the one-install list. **A name opens a
   flooring to edit** (2026-12-01: "'selecting' it from the middle words puts it in the 'editable' stage so i can alter
   rates"), wherever it sits: the pick with it and the open one's other floorings, marked **Editing**, and Financials follow
-  it. **Financials** names the floorings open and "Picks run $X to $Y" (`picks` on `Financials`, the money strip's sheet
-  too). There is no list of combinations. The tab
+  it. **Financials** lists each install and the flooring open on it, and "Every pick $X to $Y" (`picks` on `Financials`,
+  the money strip's sheet too; laid out as the blend's rows since 2026-12-01). **Blended Financials** add up the flooring
+  open in the editor for its group, not the group's first (same day: "changing the selected flooring option. The blended
+  does not make the change"): the tick stays on the tab, the figures come from the open flooring. There is no list of combinations. The tab
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.
