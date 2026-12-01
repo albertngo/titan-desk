@@ -1070,8 +1070,10 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .glue-reset { font-size: 11.5px; margin-left: 2px; }
 .ed-combos-h { border-top: 1px solid var(--line); }
 /* Floorings on several installs (2026-12-01): the install, the flooring open on it, and what every pick runs. */
-.fin-picks li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-.fin-picks .fin-parts-v { font-weight: 600; justify-content: flex-end; text-align: right; overflow-wrap: anywhere; }
+/* Stacked, the install small over its flooring: a long product name never squeezes the install's name (2026-12-01). */
+.fin-picks li.fin-pick { display: block; }
+.fin-picks li.fin-pick .fin-parts-n { display: block; font-size: 11.5px; color: var(--fg-faint); }
+.fin-picks li.fin-pick .fin-parts-v { display: block; font-weight: 600; overflow-wrap: break-word; }
 /* Drag to order the floorings (Albert, 2026-12-01): the top one is shown first; ↑ ↓ on a phone (phone.css). */
 .ed-drag { display: flex; align-items: center; justify-content: center; }
 .ed-drag-h { cursor: grab; color: var(--fg-faint); font-size: 15px; line-height: 1; user-select: none; }

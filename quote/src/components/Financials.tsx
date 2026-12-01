@@ -56,8 +56,8 @@ export function Financials({
         {picks && (
           <ul className="fin-parts fin-picks" aria-label="Floorings shown">
             {picks.rows.map((r, i) => (
-              <li key={i}>
-                <span className="fin-parts-n faint">{r.install}</span>
+              <li key={i} className="fin-pick">
+                <span className="fin-parts-n">{r.install}</span>
                 <span className="fin-parts-v">{r.flooring}</span>
               </li>
             ))}
