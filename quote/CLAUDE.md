@@ -243,7 +243,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    Airtable and is reached only from `src/app/c/`.
 2c'''. **A fourth path without a sign-in: `/api/followups` (Albert, 2026-11-09: "I like the app sending out the
    messages… make this a norm for the measured quote").** Stage 2 of the app's measured follow-ups, called hourly by
-   `.github/workflows/quote-followups.yml`. The route and `runAutoFollowUps()` in `src/lib/quotes/followup.ts` check
+   Vercel's cron (`quote/vercel.json`, since 2026-12-01, `GET` with `CRON_SECRET`, checked by `cronOk()` in `src/lib/cron.ts`;
+   `.github/workflows/quote-followups.yml` is now its manual Run button only). The route and `runAutoFollowUps()` in `src/lib/quotes/followup.ts` check
    `QUOTE_FOLLOWUP_KEY` first (constant-time; unset = off), and it sends nothing unless `QUOTE_AUTO_FOLLOWUPS` is exactly
    `on`, which is Albert's switch, flipped only as a dated vault decision. It sends only a text or an email to the
    customer (`deliver()`), only rows `autoBlock()` in `src/lib/followup/autosend.ts` clears (measured, due, a current
@@ -255,7 +256,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `runRecheck()`, same key: it sends nothing, writes Quotes → Follow Up and a History line, and adds a price given
    outside the app only through `src/lib/quotes/outside.ts` (one option, one line, a Draft only). **The automatic payment
    reminder (2026-11-27)** is `/api/followups/payments`, `runPaymentReminders()` in `src/lib/quotes/paymentRequest.ts`, same
-   key, called by the same workflow: as the office only, writes only Quotes → Payment Requests and a history line, and
+   key, called by its own Vercel cron (2026-12-01): as the office only, writes only Quotes → Payment Requests and a history line, and
    reaches a customer only once Settings' "Payment requests go to customers" is on (until then the office's own GHL
    contact). Since 2026-11-28 it also sends the deposit reminder, and nothing for a contract paid on completion. `tests/boundary.test.ts` pins all of this.
 2d. **Customer links live on the customer deployment only.** There the proxy serves `/c/<token>`

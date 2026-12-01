@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-01",
+    kind: "fixed",
+    title: "Follow-ups and payment reminders check every hour",
+    details: [
+      "The app now checks for follow-ups and payment reminders to send every hour from 9 am to 7 pm, Monday to Saturday. Before, the check often ran only at night, outside those hours, so little went out on time.",
+      "What gets sent, and the Settings switches that allow it, are unchanged.",
+    ],
+  },
+  {
     date: "2026-11-30",
     kind: "changed",
     title: "Duplicate quote and Create CompanyCam + folder are in the ⋯ menu",

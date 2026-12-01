@@ -459,6 +459,15 @@ describe("automatic follow-ups (2026-11-09: no sign-in, key-gated, off unless Al
     expect(all.filter((f) => /from ["']@\/lib\/quotes\/followup["']/.test(f.text) && /runAutoFollowUps/.test(f.text)).map((f) => f.rel)).toEqual([ROUTE]);
   });
 
+  it("Vercel's cron (2026-12-01) calls GET with CRON_SECRET, then the same key-checked run", () => {
+    const route = code(all.find((f) => f.rel === ROUTE)!.text);
+    expect(route).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*return run\(process\.env\.QUOTE_FOLLOWUP_KEY \?\? null\);/);
+    const cron = code(all.find((f) => f.rel === "lib/cron.ts")!.text);
+    expect(cron).toMatch(/const secret = process\.env\.CRON_SECRET\?\.trim\(\);\s*if \(!secret \|\| !authorization \|\| isCustomerDeployment\(\)\) return false;/);
+    expect(cron).toMatch(/timingSafeEqual\(a, b\)/);
+    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/followups/payments/route.ts", ROUTE]);
+  });
+
   it("sends only texts and emails to the customer, never a GHL write of any other kind", () => {
     const text = code(all.find((f) => f.rel === FU)!.text);
     const deliver = text.slice(text.indexOf("async function deliver("), text.indexOf("async function recordSend("));
@@ -587,6 +596,7 @@ describe("Payment requests (2026-11-27)", () => {
   it("the automatic reminder (2026-11-27) is key-gated, goes only as the office, and to customers only with the switch on", () => {
     const route = code(all.find((f) => f.rel === "app/api/followups/payments/route.ts")!.text);
     expect(route).toMatch(/if \(!followUpKeyOk\(key\)\) return NextResponse\.json/);
+    expect(route).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*return run\(process\.env\.QUOTE_FOLLOWUP_KEY \?\? null\);/);
     const run = text().slice(text().indexOf("export async function runPaymentReminders"));
     expect(run).toMatch(/^export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/);
     expect(run).toMatch(/if \(!st\.autoPaymentReminders\) return/);

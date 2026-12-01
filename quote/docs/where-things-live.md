@@ -1804,7 +1804,7 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   buttons-and-auto-second`: "the second payment should be a reminder from office probably automatic"; "send even the 2nd
   request even IF the job is 1 day. If there is only 2 payments; then we can STILL send the reminder for the second payment
   to be READY when the project finishes").** `runPaymentReminders()` in `src/lib/quotes/paymentRequest.ts`, at
-  `/api/followups/payments`, called hourly by `.github/workflows/quote-followups.yml` with the follow-ups' key
+  `/api/followups/payments`, called hourly by Vercel's cron (since 2026-12-01; `CRON_SECRET`, then the follow-ups' key; the workflow is manual only) with the follow-ups' key
   (`QUOTE_FOLLOWUP_KEY`, checked in the route and again in the run; the proxy already lets `/api/followups` through). Who is
   due is `reminderFor()` in `src/lib/projects/request.ts`, from the first day on site (Confirmed Start Date) until the
   project's end date: a plan of **3+ installments** gets the second-payment request while what is due by the first day

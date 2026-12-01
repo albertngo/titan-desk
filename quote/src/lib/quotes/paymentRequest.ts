@@ -198,7 +198,7 @@ export type ReminderRunResult = { ok: true; sent: number; notes: string[] } | { 
 
 /**
  * The automatic payment reminder (step 2b, Albert 2026-11-27; vault 05_decisions/2026-11-27-quote-payment-request-buttons-
- * and-auto-second). Called hourly by .github/workflows/quote-followups.yml at /api/followups/payments, with the follow-ups'
+ * and-auto-second). Called hourly by Vercel's cron (since 2026-12-01) at /api/followups/payments, with the follow-ups'
  * key (QUOTE_FOLLOWUP_KEY, checked first). Rules in `reminderFor()` and `reminderWindow()` (src/lib/projects/request.ts):
  * from the first day on site, the second payment on a plan of 3+ installments, or on a 2-installment plan a reminder that
  * the final is due when the project finishes; once per project; 9 am to 7 pm, Monday to Saturday, Toronto.
