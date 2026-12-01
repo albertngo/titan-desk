@@ -2967,7 +2967,7 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .ed-more .ed-more-btn { min-width: 38px; justify-content: center; padding-inline: 10px; font-size: 16px; line-height: 1; letter-spacing: 1px; }
 .ed-more .ed-more-btn[aria-expanded="true"] { background: var(--head); }
 .more-pop { min-width: 240px; white-space: nowrap; }
-.more-pop .acct-item { font-size: 13px; }
+.more-pop .acct-item { display: block; font-size: 13px; }
 /* Delete quote, project and opportunity (2026-12-01): last in the ⋯ menu, red; the confirm box lists each part. */
 .more-pop .more-del { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; padding-top: 10px; }
 .del-q .card-b { display: grid; gap: 12px; }
