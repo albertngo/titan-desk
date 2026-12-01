@@ -10,7 +10,8 @@ import { str } from "./values";
  * rushed or not. And whether mistakes come out because of it"; "only store the data so I can look at it later"). The
  * editor reports the active seconds it counted (`StaffTimer`); they are added to the signed-in person's time on the
  * version, as before sending while it is a Draft and after once it is not (`addStaffTime()`). Writes Quote Versions →
- * Staff Time and Staff Minutes Before Send only, and nothing else; no screen shows them. A report that fails is dropped.
+ * Staff Time and Staff Minutes Before Send only, and nothing else; only Albert's Time on quotes page shows them (2026-12-01). A
+ * report that fails is dropped.
  */
 export async function logStaffTime(versionId: string, seconds: unknown, now = new Date()): Promise<{ ok: boolean }> {
   const person = await requireQuoterPerson();

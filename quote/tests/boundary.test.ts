@@ -795,9 +795,31 @@ describe("staff time (2026-11-28: stored only, for Albert)", () => {
     expect([...text().matchAll(/\[VERSION\.(\w+)\]:/g)].map((m) => m[1]).sort()).toEqual(["staffMinutesBeforeSend", "staffTime"]);
   });
 
-  it("is reached only from the editor's server action, and shown nowhere", () => {
+  it("is reached only from the editor's server action, and read only by Albert's Time on quotes page (2026-12-01)", () => {
     expect(all.filter((f) => /@\/lib\/quotes\/staffTime/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/edit/actions.ts"]);
-    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel)).toEqual([rel]);
+    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([rel, "lib/quotes/timeOnQuotes.ts"].sort());
+  });
+});
+
+describe("Time on quotes (Albert, 2026-12-01: \"just me\")", () => {
+  const rel = "lib/quotes/timeOnQuotes.ts";
+  const text = () => code(all.find((f) => f.rel === rel)!.text);
+
+  it("is server-only, turns away anyone but Albert before reading anything, and writes nothing", () => {
+    expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
+    const t = text();
+    const gate = t.indexOf("if (!isTimeViewer(person.email)) notFound();");
+    expect(gate).toBeGreaterThan(t.indexOf("const person = await requireQuoterPerson();"));
+    expect(t.indexOf("listRecords(")).toBeGreaterThan(gate);
+    expect(t).not.toMatch(/createRecords?\(|updateRecords?\(|write\(|uploadAttachment\(/);
+    expect(all.find((f) => f.rel === "lib/activity/timeReport.ts")!.text).toMatch(/TIME_VIEWERS: readonly string\[\] = \["albert@titanfloors\.ca"\];/);
+  });
+
+  it("is reached only from its page, and only the server-side top bar names the link", () => {
+    expect(all.filter((f) => /@\/lib\/quotes\/timeOnQuotes/.test(f.text)).map((f) => f.rel)).toEqual(["app/time/page.tsx"]);
+    expect(all.filter((f) => /isTimeViewer\(/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["components/TopBar.tsx", "lib/quotes/timeOnQuotes.ts"].sort());
+    expect(all.filter((f) => /Time on quotes/.test(code(f.text)) && /^\s*"use client"/.test(f.text)).map((f) => f.rel)).toEqual([]);
+    expect(all.find((f) => f.rel === "components/TopBar.tsx")!.text).not.toMatch(/^\s*"use client"/);
   });
 });
 

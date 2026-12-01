@@ -54,7 +54,8 @@ const onPhone = (cb: () => void) => {
 /** The quote page's own actions (Albert, 2026-11-29): Edit beside ⋯, Duplicate inside it. Null leaves either out. */
 export type PhoneQuoteActions = { editHref: string | null; duplicateHref: string | null };
 
-export function PhoneBar({ email, admin, customer, files, bugs, quote = null }: { email: string; admin: boolean; customer: boolean; files: MenuFile[]; bugs: boolean; quote?: PhoneQuoteActions | null }) {
+/** `extra`: account links the server decided this person gets (2026-12-01), words and all. */
+export function PhoneBar({ email, admin, customer, files, bugs, quote = null, extra = [] }: { email: string; admin: boolean; customer: boolean; files: MenuFile[]; bugs: boolean; quote?: PhoneQuoteActions | null; extra?: { href: string; label: string }[] }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -196,6 +197,13 @@ export function PhoneBar({ email, admin, customer, files, bugs, quote = null }: 
               <span>Settings</span>
             </Link>
           )}
+          {!customer &&
+            extra.map((x) => (
+              <Link key={x.href} className="pm-item" href={x.href}>
+                <Icon d="M3 3v18h18M7 15l4-4 3 3 5-6" />
+                <span>{x.label}</span>
+              </Link>
+            ))}
           <form action="/auth/signout" method="post">
             <button className="pm-item pm-out">
               <Icon d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />

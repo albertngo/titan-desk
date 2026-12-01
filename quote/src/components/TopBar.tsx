@@ -4,6 +4,7 @@ import { CHANGES } from "@/lib/changes";
 import { companySheets } from "@/lib/files/sheets";
 import { companyDocs } from "@/lib/files/live";
 import { isAdminEmail } from "@/lib/settings/settings";
+import { isTimeViewer } from "@/lib/activity/timeReport";
 import { customerView } from "@/lib/view";
 import { AccountMenu } from "./AccountMenu";
 import { BuildLine } from "./BuildLine";
@@ -17,10 +18,12 @@ import { ViewSwitch } from "./ViewSwitch";
 export async function TopBar({ email, quote = null }: { email: string; quote?: PhoneQuoteActions | null }) {
   const [customer, admin] = await Promise.all([customerView(), isAdminEmail(email)]);
   const files = customer ? [] : [...companySheets(), ...(await companyDocs())];
+  // Time on quotes (Albert, 2026-12-01): his link alone, decided here on the server so no one else's page carries it.
+  const extra = !customer && isTimeViewer(email) ? [{ href: "/time", label: "Time on quotes" }] : [];
   return (
     <>
     {/* On a phone (2026-11-29) this bar is hidden and PhoneBar takes its place: Back, the page's name, and ⋯. */}
-    <PhoneBar email={email} admin={admin} customer={customer} files={files} bugs={bugReportsOn()} quote={quote} />
+    <PhoneBar email={email} admin={admin} customer={customer} files={files} bugs={bugReportsOn()} quote={quote} extra={extra} />
     <header className="topbar">
       {/* Which build is running (2026-11-03): internal, so not while a customer is looking. */}
       {!customer && <BuildLine />}
@@ -66,7 +69,7 @@ export async function TopBar({ email, quote = null }: { email: string; quote?: P
         )}
         <span className="tb-sep" aria-hidden />
         {/* Settings is for admins, and internal, so not while a customer is looking (2026-11-17). */}
-        <AccountMenu email={email} admin={admin && !customer} />
+        <AccountMenu email={email} admin={admin && !customer} extra={extra} />
       </div>
     </header>
     </>
