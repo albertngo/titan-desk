@@ -43,6 +43,17 @@ export type EditorLine = LineInput & {
   clientNote: string;
   /** The flooring line of an option offered in several floorings (2026-11-26); absent = an ordinary line. */
   choiceLine?: true;
+  /**
+   * Install Link (Albert, 2026-11-30): a key an Install line and the Materials lines tied to it share. The install's
+   * square feet flow to its materials, a material's type must fit it, and each linked flooring with choices is its own
+   * group of choices. Absent = none. See src/lib/editor/links.ts.
+   */
+  link?: string;
+  /**
+   * Glue By Width (Albert, 2026-11-30): this install was moved from Nail down to Nail + Glue Assist by the app because
+   * its flooring is 7 in or wider; it moves back with a narrower flooring. A method picked by hand never carries it.
+   */
+  glueByWidth?: true;
 };
 
 export type EditorOption = {
@@ -570,7 +581,18 @@ export function lineFromEntry(entry: CardEntry, section: string, contractorName?
 }
 
 /** A catalogue product as the editor's Materials search finds it (2026-11-17): SKU, name, retail price and cost. */
-export type CatalogueProduct = { recordId: string; sku: string; name: string; rate: number; cost: number | null; boxSf?: number | null };
+export type CatalogueProduct = {
+  recordId: string;
+  sku: string;
+  name: string;
+  rate: number;
+  cost: number | null;
+  boxSf?: number | null;
+  /** Catalogue Category, Width (in) and Install profile (2026-11-30), for the install-fit check and the wide-plank glue. */
+  category?: string | null;
+  widthIn?: number | null;
+  profile?: string | null;
+};
 
 /** A product's box size for the pickers (2026-11-17): "22.5 sf/box", or "" when the catalogue has none. */
 export const boxText = (boxSf: number | null | undefined) => (boxSf && boxSf > 0 ? `${Math.round(boxSf * 100) / 100} sf/box` : "");
@@ -1533,6 +1555,8 @@ export function fromQuote(quote: Quote): EditorQuote {
         noHst: l.noHst ?? false,
         hasSource: l.hasSource,
         ...(l.choiceLine ? { choiceLine: true as const } : {}),
+        ...(l.link ? { link: l.link } : {}),
+        ...(l.glueByWidth ? { glueByWidth: true as const } : {}),
       })),
     })),
   };

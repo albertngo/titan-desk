@@ -260,6 +260,13 @@ export const LINE = {
   noHst: "fldq8sPfy3iaBFJu5",
   /** 2026-11-26: the flooring line that differs between an option's flooring choices; every other line is shared. */
   choiceLine: "fldiC59rGgwg3RZt0",
+  /**
+   * 2026-11-30 (Albert): a short key shared by an Install line and the Materials lines tied to it (Install Link, text).
+   * The install's square feet flow to its materials, and a material's type must fit its install. See src/lib/editor/links.ts.
+   */
+  installLink: "fld9y35zhW94TcI9M",
+  /** 2026-11-30: ticked = the app moved this install to Nail + Glue Assist because its flooring is 7 in or wider. */
+  glueByWidth: "fldbga2mbK7bWEV2Q",
   /** 2026-10-16: the Install Material picked for a Rate Card line; its price and cost are in the snaps. */
   installMaterial: "fldLHVDiQWa3lOIcq",
   /** 2026-11-06: lookup of the Rate Card row's Material Group; with no Install Material, the glue isn't picked yet. */
@@ -477,6 +484,13 @@ export const CAT = {
   /** Box Size (sf): square feet in one box (2026-11-17, shown beside a product in the pickers). */
   boxSf: "fldFXyeHxIVYjWM4R",
   active: "fldPsKISM495IjaWU",
+  /**
+   * 2026-11-30 (Albert): what a material is and how wide, so a material can only be linked to an install it fits and a
+   * plank 7 in or wider gets glue. Category (LVP, Engineered hardwood…), Width (in), Install profile (T&G, Click…).
+   */
+  category: "fldPPKZFhN91SDDbI",
+  widthIn: "fldb9VH0GrYL2y8OK",
+  profile: "fldAxs1u4wam2TuNe",
 } as const;
 
 /**

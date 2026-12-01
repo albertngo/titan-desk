@@ -487,3 +487,20 @@ describe("quick form: flooring and stairs are two options (Albert, 2026-11-06)",
     expect([l.unitPriceSnap, l.unitPrice, l.unitCostSnap]).toEqual([3, 4.25, 2]);
   });
 });
+
+describe("quick form: a tied material is linked to its install (2026-11-30)", () => {
+  const TG = choice({ id: "recEngTG00000000A", label: "Engineered T&G > Nail down", parts: [part({ recordId: "recRateEngTG000AA", spec: "ENGINEERED HARDWOOD - T&G", description: "Engineered hardwood install" })] });
+  const OAK: QuickProduct = { recordId: "recProdOak0000AAA", sku: "OAK-1", name: "Oak plank", rate: 6, cost: 4, category: "Engineered hardwood", widthIn: 5 };
+  const VINYL: QuickProduct = { recordId: "recProdVinyl00AAA", sku: "VIN-1", name: "Vinyl plank", rate: 3, cost: 2, category: "LVP" };
+  const MAT_OAK = choice({ id: "recMatOak0000000A", group: "Material", label: "Engineered", product: OAK });
+  const MAT_VINYL = choice({ id: "recMatVinyl00000A", group: "Material", label: "Vinyl", product: VINYL });
+  const all = [TG, MAT_OAK, MAT_VINYL];
+
+  it("shares an Install Link when the material fits, and none when it doesn't", () => {
+    const ok = buildPreliminary(all, parseWork({ rows: [{ choiceId: TG.id, amount: 600 }, { choiceId: MAT_OAK.id, amount: 600 }] }), new Map()).lines;
+    expect(ok[0].link).toBeTruthy();
+    expect(ok[1].link).toBe(ok[0].link);
+    const wrong = buildPreliminary(all, parseWork({ rows: [{ choiceId: TG.id, amount: 600 }, { choiceId: MAT_VINYL.id, amount: 600 }] }), new Map()).lines;
+    expect(wrong.map((l) => l.link)).toEqual([undefined, undefined]);
+  });
+});

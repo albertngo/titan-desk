@@ -126,6 +126,13 @@ export type CopyOption = {
    */
   choiceGroup?: string;
   choiceLabel?: string;
+  /**
+   * Choices on several installs (2026-11-30): one entry per install with choices, in order, naming the install and this
+   * option's flooring for it, so the customer picks one per install. Absent with one set (`choiceLabel` says it all).
+   */
+  choiceSlots?: { install: string; label: string }[];
+  /** The plank-width rule (2026-11-30): this option's install was given glue assist because its flooring is 7 in or wider. */
+  widthGlue?: true;
   /** The email's view only (`emailView()` in plan.ts): how many floorings this option comes in. Never frozen. */
   floorings?: number;
   /** "Stairs" on a stairs option (2026-10-28); absent = Flooring, which every copy frozen before then is. */
@@ -508,11 +515,30 @@ function copyOption(given: QuoteOption, discountRate: number, showHst: boolean, 
     schedule: copyStages(schedule, o, discountRate, showHst, t.total, ranged && t.subtotal > 0),
     plan: schedule,
     planFacts: scheduleFacts({ lines: scheduleLines(o), showHst, discountRate }),
-    ...(o.choiceGroup ? { choiceGroup: o.choiceGroup, choiceLabel: clean(o.lines.find((l) => l.choiceLine)?.customerWording ?? o.lines.find((l) => l.choiceLine)?.description ?? null) ?? o.name } : {}),
+    ...(o.choiceGroup ? choiceFields(o) : {}),
+    ...(o.lines.some((l) => l.glueByWidth && l.include) ? { widthGlue: true as const } : {}),
     ...(optionScope(o) === "Stairs" ? { scope: "Stairs" as const } : {}),
     ...(o.part ? { part: o.part } : {}),
     ...(discounts.length ? { discounts } : {}),
   };
+}
+
+/**
+ * An option offered in several floorings (2026-11-26): its group, its flooring's name and, with choices on several
+ * installs (2026-11-30), each install's name and this option's flooring for it ("Oak 7in + Vinyl B" as the label).
+ */
+function choiceFields(o: QuoteOption): Pick<CopyOption, "choiceGroup" | "choiceLabel" | "choiceSlots"> {
+  const floors = o.lines.filter((l) => l.choiceLine);
+  const word = (l: QuoteLine) => clean(l.customerWording ?? l.description ?? null);
+  const label = floors.map(word).filter(Boolean).join(" + ") || o.name;
+  if (floors.length < 2) return { choiceGroup: o.choiceGroup!, choiceLabel: label };
+  const installOf = (f: QuoteLine) => o.lines.find((l) => l.link && l.link === f.link && l.section !== "Materials" && !l.choiceLine);
+  const slots = floors.map((f, i) => {
+    const inst = installOf(f);
+    const name = inst ? `${(word(inst) ?? "Install").split(" · ")[0]}${clean(inst.area) ? ` (${clean(inst.area)})` : ""}` : `Flooring ${i + 1}`;
+    return { install: name, label: word(f) ?? `Flooring ${i + 1}` };
+  });
+  return { choiceGroup: o.choiceGroup!, choiceLabel: label, choiceSlots: slots };
 }
 
 /* ---------- scopes (2026-10-28) ---------- */

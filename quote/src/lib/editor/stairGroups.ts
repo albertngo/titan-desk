@@ -86,7 +86,7 @@ export function sectionLinesInOrder<T extends { stairCategory?: string | null }>
  * No Private or Other section (Albert, 2026-11-06: "simply eliminate the PRIVATE logic in stairs altogether"). A Flooring option: every work section but Stairs. Lines already on an option are untouched.
  */
 /** `choice` (2026-11-26): the pick is another flooring for the option, not a new line. */
-export type AddChoice = { label: string; section: string; category?: string; stairsOnly?: true; typed?: true; choice?: true };
+export type AddChoice = { label: string; section: string; category?: string; stairsOnly?: true; typed?: true; choice?: true; /** The set of flooring choices a choice goes to (2026-11-30): its install's link, "" for the unlinked one. */ slot?: string };
 
 export function addChoices(scope: "Flooring" | "Stairs", categories: (string | null | undefined)[], sections: readonly string[]): AddChoice[] {
   if (scope === "Flooring") return sections.filter((s) => s !== "Stairs").map((s) => ({ label: s, section: s }));

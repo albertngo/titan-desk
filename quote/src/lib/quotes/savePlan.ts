@@ -88,6 +88,8 @@ function cleanLine(raw: unknown, i: number): EditorLine {
     minChargeSnap: num(r.minChargeSnap),
     noHst: r.noHst === true,
     ...(r.choiceLine === true ? { choiceLine: true as const } : {}),
+    ...(typeof r.link === "string" && /^[a-z0-9]{2,16}$/.test(r.link) ? { link: r.link } : {}),
+    ...(r.glueByWidth === true ? { glueByWidth: true as const } : {}),
     hasSource: Boolean(sourceId),
   };
 }
@@ -158,6 +160,8 @@ export function lineFields(l: EditorLine, sortOrder: number): Fields {
     [LINE.section]: oneOf(LINE_SECTIONS, l.section),
     [LINE.sortOrder]: sortOrder,
     [LINE.choiceLine]: l.choiceLine === true,
+    [LINE.installLink]: l.link ?? null,
+    [LINE.glueByWidth]: l.glueByWidth === true,
     [LINE.area]: orNull(l.area),
     [LINE.qty]: l.qty,
     [LINE.uom]: oneOf(LINE_UOMS, l.uom),

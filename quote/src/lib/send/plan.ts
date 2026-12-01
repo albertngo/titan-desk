@@ -2,6 +2,7 @@ import { optionHst, optionTotals, parityDiffs, round2, stageAmountProblems, stag
 import type { Quote } from "@/lib/quotes/types";
 import { scheduleLines } from "@/lib/quotes/scope";
 import { sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
+import { linkProblems } from "@/lib/editor/links";
 import { MATERIAL_PURPOSE, paidOnCompletion, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
 import type { Acceptance } from "@/lib/accept/plan";
 import { CHANGE_ACCEPTED_WORDS, changeWords as changeLine, paidLeft } from "@/lib/change/diff";
@@ -95,6 +96,10 @@ export function optionProblem(quote: Pick<Quote, "discountRate" | "showHst" | "s
   // Never a default (Albert, 2026-11-06): a line whose work takes a glue goes only once its glue is picked.
   const noGlue = o.lines.find((l) => l.sourceKind === "rate" && l.materialGroup && !l.materialId);
   if (noGlue) return `${o.name}: pick the glue on "${noGlue.description ?? "a glue-down line"}" in the editor.`;
+  // A material linked to an install it doesn't fit (Albert, 2026-11-30: "vinyl in a engineer T&G install… not allow"). The
+  // editor blocks the link with the catalogue's category; here the line's own words are the check, for one that slipped through.
+  const wrong = linkProblems(o, {})[0];
+  if (wrong) return `${o.name}: "${o.lines.find((l) => l.id === wrong.lineId)?.description ?? "a material"}" ${wrong.why.charAt(0).toLowerCase()}${wrong.why.slice(1)}`;
   if (parityDiffs(t, o.airtable).length > 0) return `The app and Airtable disagree on ${o.name}. Fix that before sending.`;
   // The schedule's own amounts on this option (2026-10-27): nothing negative, and a deposit that is something.
   // Its own schedule since 2026-11-26.

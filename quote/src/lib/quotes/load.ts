@@ -7,6 +7,7 @@ import { AirtableError, getRecord, listByIds, listRecords, type AirtableRecord }
 import { CAT, CATALOGUE_TABLE, LINE, MATERIAL, MATERIAL_TABLE, OPTION, PROFILE, PROFILE_TABLE, QUICK, QUICK_TABLE, QUOTE, RATE, RATE_TABLE, STAIR, STAIR_TABLE, T, VERSION } from "@/lib/airtable/fields";
 import { QUICK_GROUPS, quickProfiles, splitPath, type QuickChoice, type QuickGroup, type QuickPart, type QuickPartMaterial, type QuickProduct, type QuickProfile } from "@/lib/quick/plan";
 import { buildCatalogue, materialWords, rankProducts } from "@/lib/editor/model";
+import type { ProductFacts } from "@/lib/editor/links";
 import { stairLineUom } from "@/lib/editor/stairGroups";
 import { parseAcceptance } from "@/lib/accept/plan";
 import { cleanCombined, cleanSchedule } from "@/lib/pricing/schedule";
@@ -142,6 +143,9 @@ function lookupText(v: unknown): string | null {
   return t?.trim() || null;
 }
 
+/** Install Link (2026-11-30): a key the app wrote, or nothing; anything else typed into Airtable is ignored. */
+const linkKeyOf = (s: string | null) => (s && /^[a-z0-9]{2,16}$/.test(s) ? s : null);
+
 function toLine(r: AirtableRecord): QuoteLine {
   const f = r.fields;
   return {
@@ -159,6 +163,8 @@ function toLine(r: AirtableRecord): QuoteLine {
     minChargeSnap: num(f[LINE.minChargeSnap]),
     noHst: bool(f[LINE.noHst]),
     choiceLine: bool(f[LINE.choiceLine]),
+    link: linkKeyOf(str(f[LINE.installLink])),
+    glueByWidth: bool(f[LINE.glueByWidth]),
     hasSource: [LINE.rateItem, LINE.stairItem, LINE.product, LINE.stairProfile].some((k) => ids(f[k]).length > 0),
     ...source(f),
     labourType: str(f[LINE.rateLaborType]),
@@ -525,7 +531,18 @@ function toProduct(r: AirtableRecord): QuickProduct | null {
   const name = str(f[CAT.name]);
   if (rate === null || !name) return null;
   const box = num(f[CAT.boxSf]);
-  return { recordId: r.id, sku: str(f[CAT.sku]) ?? "", name, rate, cost: num(f[CAT.cost]), boxSf: box !== null && box > 0 ? box : null };
+  const width = num(f[CAT.widthIn]);
+  return {
+    recordId: r.id,
+    sku: str(f[CAT.sku]) ?? "",
+    name,
+    rate,
+    cost: num(f[CAT.cost]),
+    boxSf: box !== null && box > 0 ? box : null,
+    category: lookupText(f[CAT.category]),
+    widthIn: width !== null && width > 0 ? width : null,
+    profile: lookupText(f[CAT.profile]),
+  };
 }
 
 const skuFormula = (skus: string[]) => `OR(${skus.map((s) => `{${CAT.sku}}='${s.replace(/[\\']/g, "")}'`).join(",")})`;
@@ -609,9 +626,25 @@ export async function searchProducts(query: string): Promise<QuickProduct[]> {
 }
 
 /**
- * Box Size (sf) of catalogue products by record id (2026-11-17), for the editor's whole-boxes button on product lines.
- * Read-only; any product, active or not, since a saved line may point at one switched off since. Absent = none on file.
+ * What the editor needs to know about the catalogue products on its lines (2026-11-30): box size (the whole-boxes button,
+ * 2026-11-17), Category, Width (in) and Install profile (the install-fit check and the wide-plank glue). Read-only; any
+ * product, active or not, since a saved line may point at one switched off since. Absent = not found.
  */
+export async function productFacts(recordIds: string[]): Promise<Record<string, ProductFacts>> {
+  await requireQuoter();
+  const wanted = [...new Set(recordIds.filter((id) => /^rec[A-Za-z0-9]{14}$/.test(id)))].slice(0, 100);
+  if (wanted.length === 0) return {};
+  const recs = await listByIds(CATALOGUE_TABLE, wanted, [CAT.name, CAT.boxSf, CAT.category, CAT.widthIn, CAT.profile]);
+  const out: Record<string, ProductFacts> = {};
+  for (const r of recs) {
+    const b = num(r.fields[CAT.boxSf]);
+    const w = num(r.fields[CAT.widthIn]);
+    out[r.id] = { boxSf: b !== null && b > 0 ? b : null, category: lookupText(r.fields[CAT.category]), widthIn: w !== null && w > 0 ? w : null, profile: lookupText(r.fields[CAT.profile]) };
+  }
+  return out;
+}
+
+/** Box Size (sf) of catalogue products by record id (2026-11-17). Superseded in the editor by `productFacts()` (2026-11-30). */
 export async function productBoxes(recordIds: string[]): Promise<Record<string, number>> {
   await requireQuoter();
   const wanted = [...new Set(recordIds.filter((id) => /^rec[A-Za-z0-9]{14}$/.test(id)))].slice(0, 100);

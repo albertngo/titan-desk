@@ -58,7 +58,8 @@ export function Picker({
   /** A stairs option's Private section (2026-10-30): Stair Items and typed lines only, never the rate card. */
   stairsOnly?: boolean;
   catalogue: CardEntry[];
-  onPick: (l: EditorLine) => void;
+  /** `product` is the catalogue product picked (2026-11-30), so its type and width are known before the line is placed. */
+  onPick: (l: EditorLine, product?: CatalogueProduct) => void;
   onClose: () => void;
   customer: boolean;
   /** The option's service level: Premium shows, and adds, labour at its Premium price. */
@@ -190,7 +191,7 @@ export function Picker({
               <span>
                 {famBuilt.missing ?? `${famBuilt.lines.length} line${famBuilt.lines.length === 1 ? "" : "s"} · ${famBuilt.lines.map((l) => `${money(l.unitPriceSnap ?? 0)} / ${l.uom ?? "unit"}`).join(" + ")}`}
               </span>
-              <button className="btn small primary" disabled={famBuilt.missing !== null} onClick={() => (onPickMany ? onPickMany(famBuilt.lines, []) : famBuilt.lines.forEach(onPick))}>
+              <button className="btn small primary" disabled={famBuilt.missing !== null} onClick={() => (onPickMany ? onPickMany(famBuilt.lines, []) : famBuilt.lines.forEach((x) => onPick(x)))}>
                 Add
               </button>
             </div>
@@ -243,7 +244,7 @@ export function Picker({
                 )}
                 <div className="sb-sum">
                   <span>{built.lines.length} line{built.lines.length === 1 ? "" : "s"} · {money(optionTotals(built.lines, 0, false).preDiscount)}</span>
-                  <button className="btn small primary" disabled={built.lines.length === 0} onClick={() => (onPickMany ?? ((ls) => ls.forEach(onPick)))(built.lines, replace ? replacing : [])}>
+                  <button className="btn small primary" disabled={built.lines.length === 0} onClick={() => (onPickMany ?? ((ls) => ls.forEach((x) => onPick(x))))(built.lines, replace ? replacing : [])}>
                     Add staircase
                   </button>
                 </div>
@@ -297,7 +298,7 @@ export function Picker({
             !fam &&
             shownProducts.map((p) => (
               <li key={`product|${p.recordId}`}>
-                <button className="pick" onClick={() => onPick(productLine(p, section))}>
+                <button className="pick" onClick={() => onPick(productLine(p, section), p)}>
                   <span className="nm">{p.name}</span>
                   <span className="mt">
                     {p.sku ? `${p.sku} · ` : ""}catalogue · {money(p.rate)} / sqft{boxText(p.boxSf) ? ` · ${boxText(p.boxSf)}` : ""}{customer ? "" : p.cost === null ? " · no cost on file" : ` · cost ${money(p.cost)}`}

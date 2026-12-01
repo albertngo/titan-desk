@@ -235,8 +235,29 @@ function EntryBlock({ e, copy, numbered, end, lone = false }: { e: OptionEntry; 
     headline = `From ${dollars(lows[lo])} (${labels[lo]}) to ${dollars(highs[hi])} (${labels[hi]})`;
     why = "Your flooring choice sets most of the price. Each range covers the space until we've measured.";
   }
+  // Choices on several installs (2026-11-30): one picker per install, from each member's flooring for it.
+  const n = grp[0].choiceSlots?.length ?? 0;
+  const slots =
+    n > 1 && grp.every((o) => o.choiceSlots?.length === n)
+      ? grp[0].choiceSlots!.map((x, k) => {
+          const names: string[] = [];
+          for (const o of grp) if (!names.includes(o.choiceSlots![k].label)) names.push(o.choiceSlots![k].label);
+          return { title: x.install, labels: names, pick: grp.map((o) => names.indexOf(o.choiceSlots![k].label)) };
+        })
+      : undefined;
   return (
-    <FlooringChoices labels={labels} figures={figures} diffs={diffs} headline={headline} why={why} members={e.members} lone={lone}>
+    <FlooringChoices
+      labels={labels}
+      figures={figures}
+      diffs={diffs}
+      headline={headline}
+      why={why}
+      members={e.members}
+      lone={lone}
+      slots={slots}
+      amounts={ranged ? undefined : grp.map(amount)}
+      glue={grp.map((o) => o.widthGlue === true)}
+    >
       {grp.map((o, k) => <OptionBlock key={k} o={o} i={no} copy={copy} end={end} />)}
     </FlooringChoices>
   );

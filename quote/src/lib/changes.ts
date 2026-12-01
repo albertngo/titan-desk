@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "new",
+    title: "Materials link to their install, and wide planks get glue",
+    details: [
+      "A square-foot material now has an Install select under it: pick the install it goes with and it takes that install's square feet, and follows them whenever the install changes. On an option with only one install, a new material is linked to it for you. Installs a material doesn't fit (vinyl on an engineered T&G install, a click plank on a hardwood T&G install, and so on) are greyed out, the search won't add a wrong flooring to a linked install's choices, and a wrong link shows in red and stops the send.",
+      "A solid or engineered hardwood 7 in or wider, linked to a Nail down install, moves that install to Nail + glue assist, with the glue already picked on another assist line, else the standard assist glue. A narrower flooring puts Nail down back. A popup says what changed and what it does to the price, in the editor and on the customer's page when they pick a flooring. The install line shows \"Glue set by plank width\" or \"Method picked by hand\": a method you pick yourself (glue assist on a 5 in plank, a full gluedown) is locked and kept for every flooring.",
+      "Flooring choices can now go on more than one install: link each flooring to its install, then press \"Offer floorings for this install too\". The customer picks one flooring per install, and every combination (8 at most) is priced, opened and discounted on its own, listed under Every combination.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "changed",
     title: "Cash jobs: the last payment is due upon project completion",
     details: [

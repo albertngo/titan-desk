@@ -889,6 +889,52 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the highest high, each flooring keeping its own range. The Accept panel and the bottom schedule name each flooring
   ("Main floor: Vinyl B"). The email and text fold each into one option (`emailView()`), "N floorings to choose from",
   priced "from" its lowest. Tested in `tests/choices.test.ts` and `tests/accept.test.ts`.
+- **Linked materials, wide-plank glue and choices on several installs (Albert, 2026-11-30; vault
+  `05_decisions/2026-11-30-quote-wide-plank-glue-and-linked-materials`).** Asked for: "When the hardwood/engineer flooring
+  option reaches width 7in+. The installation should always have a glue option… the editor AND the customer screen should
+  have some sort of notification or 'popup'"; "the material(s) multiple options should have a select to link to the install
+  in question. Changing the install sqft should also adjust the linked material(s) sqft… multiple groups of multiple
+  selects"; "If a material type is wrongfully chosen (vinyl in a engineer T&G install) it should flag and/or not allow".
+  He chose "Nail + glue assist, same glue", "Every combination, picked per install" and "Block it". All in
+  `src/lib/editor/links.ts` (pure) and `choices.ts`; tested in `tests/links.test.ts`, `tests/send.test.ts`, `tests/quick.test.ts`.
+  **The link:** Quote Lines → **Install Link** (text, made that day) holds a short key an Install line and its Materials
+  lines share; absent on every line saved before. A square-foot Materials line shows an **Install** select of the option's
+  linkable installs (`isLinkableInstall()`: square feet of a floor being laid, never subfloor, a stand-alone glue add-on,
+  cork, screws or refinishing); `linkMaterial()` puts the material on the install's square feet, and `followInstall()`
+  (after every edit, in the editor's `apply`) puts every linked material on the install's new square feet; the material's
+  waste stays its own and a whole-boxes rounding stays until the install changes. A new material on an option with exactly
+  one install is linked to it when it fits (`autoLink()`); the quick form links its tied material the same way
+  (`buildPreliminary()`). The install line says where its square feet flow. Older quotes are not linked on open.
+  **Wrong type, blocked:** `installKind()` reads the Rate Card spec (hardwood T&G, engineered click, vinyl/laminate click,
+  the vinyl/laminate/eng click row, herringbone 3/4" or click, vinyl glue-down, tile) and `floorType()` / `profileOf()` the
+  catalogue's **Category** and **Install profile** (Master Flooring Catalogue, read through `productFacts()` with box size
+  and **Width (in)**; the picker hands the product's own), else the line's words. `fits()`: solid and engineered hardwood
+  on either hardwood T&G install (Albert), never a click plank there; not knowing either side never blocks. The select
+  greys out installs that don't fit, a flooring choice that doesn't fit its install's set is refused with a popup, a new
+  material that doesn't fit the only install goes in unlinked with a popup, and `linkProblems()` flags a link that slipped
+  through and, in `optionProblem()`, stops the send (there from the line's words alone).
+  **Wide planks:** `needsGlue()`: solid or engineered hardwood whose catalogue Width (else a width in its words, never a
+  thickness like 3/4") is 7 in or more. `glueForWidth()` (after every edit, and once the catalogue facts arrive) moves a
+  linked **Nail down** hardwood T&G install (`SOLID / ENGINEERED HARDWOOD - T&G`) to its **(Nail + Glue Assist)** row at the
+  same contractor, with the glue already picked on an assist line of the option's floorings, else the row's standard glue
+  (the one place "never a default" bends, Albert's pick), and ticks Quote Lines → **Glue By Width** (checkbox, made that day).
+  A ticked install whose flooring is no longer wide goes back to Nail down; moving back and forth restores the method as it
+  was (glue and typed prices). **The lock** (Albert, same day: "Is there a way to 'lock' the install method… Or what if its a
+  full gluedown?"): a method picked by hand (`switchMethod()` drops the tick) is never touched, whatever the width; the line
+  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). Popups: the editor names the flooring, the
+  install, the glue and the change on the install line (`glueNoticesFor()` in `Editor.tsx`); the customer's "Choose your
+  flooring" says glue assist is now included, or no longer (`GLUE_ADDED` / `GLUE_REMOVED` in `FlooringChoices.tsx`, from
+  the copy's `widthGlue`).
+  **Several installs:** each flooring with choices is a slot keyed by its Install Link (`slotOf()`, "" for the one unlinked
+  set, which a group with one slot still is); every option of the group holds one choice line per slot and the group is
+  every combination (`addChoice(q, lead, line, slot)` copies one option per combination of the other slots;
+  `removeAlternative()` drops every combination with a flooring; a slot left with one flooring is ordinary again). A second
+  set needs its flooring linked to an install no other set uses (`startProblem()`); at most 4 floorings a slot and
+  `MAX_COMBOS` 8 combinations (`addProblem()`). `syncChoices()` shares square feet and waste within a slot. The editor shows
+  each install's floorings under its flooring line and **Every combination** under the last, each priced and discounted on
+  its own; the tab reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
+  X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
+  with what it adds or takes off against the combination picked.
 - **The customer's conversation (Albert, 2026-10-20).** On the quote page and the editor it is a
   **drawer docked to the right edge**: a tab with the message and photo counts, a click opens a
   panel beside the quote (a wide screen makes room for it, a narrow one is slid over; remembered
