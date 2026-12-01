@@ -38,6 +38,8 @@ export type QuoteLine = LineInput & {
   link?: string | null;
   /** Quote Lines → Glue By Width (2026-11-30): the app moved this install to glue assist for a 7 in+ plank. */
   glueByWidth?: boolean;
+  /** Quote Lines → Choice Key (2026-11-30): which flooring a flooring-choice line is; null = worked out from its words. */
+  choiceKey?: string | null;
   /** Airtable's own Line Total / Line Cost, for the per-line parity check. */
   airtableTotal: number | null;
   airtableCost: number | null;

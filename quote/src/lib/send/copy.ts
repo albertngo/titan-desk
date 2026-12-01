@@ -130,7 +130,7 @@ export type CopyOption = {
    * Choices on several installs (2026-11-30): one entry per install with choices, in order, naming the install and this
    * option's flooring for it, so the customer picks one per install. Absent with one set (`choiceLabel` says it all).
    */
-  choiceSlots?: { install: string; label: string }[];
+  choiceSlots?: { install: string; label: string; /** Which flooring it is (its Choice Key): two may read the same. */ key?: string }[];
   /** The plank-width rule (2026-11-30): this option's install was given glue assist because its flooring is 7 in or wider. */
   widthGlue?: true;
   /** The email's view only (`emailView()` in plan.ts): how many floorings this option comes in. Never frozen. */
@@ -536,7 +536,7 @@ function choiceFields(o: QuoteOption): Pick<CopyOption, "choiceGroup" | "choiceL
   const slots = floors.map((f, i) => {
     const inst = installOf(f);
     const name = inst ? `${(word(inst) ?? "Install").split(" · ")[0]}${clean(inst.area) ? ` (${clean(inst.area)})` : ""}` : `Flooring ${i + 1}`;
-    return { install: name, label: word(f) ?? `Flooring ${i + 1}` };
+    return { install: name, label: word(f) ?? `Flooring ${i + 1}`, ...(f.choiceKey ? { key: f.choiceKey } : {}) };
   });
   return { choiceGroup: o.choiceGroup!, choiceLabel: label, choiceSlots: slots };
 }

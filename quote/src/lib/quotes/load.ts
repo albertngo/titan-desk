@@ -146,6 +146,9 @@ function lookupText(v: unknown): string | null {
 /** Install Link (2026-11-30): a key the app wrote, or nothing; anything else typed into Airtable is ignored. */
 const linkKeyOf = (s: string | null) => (s && /^[a-z0-9]{2,16}$/.test(s) ? s : null);
 
+/** Choice Key (2026-11-30): a key the app wrote, or nothing. */
+const choiceKeyOf = (s: string | null) => (s && /^ck[a-z0-9]{4,16}$/.test(s) ? s : null);
+
 function toLine(r: AirtableRecord): QuoteLine {
   const f = r.fields;
   return {
@@ -165,6 +168,7 @@ function toLine(r: AirtableRecord): QuoteLine {
     choiceLine: bool(f[LINE.choiceLine]),
     link: linkKeyOf(str(f[LINE.installLink])),
     glueByWidth: bool(f[LINE.glueByWidth]),
+    choiceKey: choiceKeyOf(str(f[LINE.choiceKey])),
     hasSource: [LINE.rateItem, LINE.stairItem, LINE.product, LINE.stairProfile].some((k) => ids(f[k]).length > 0),
     ...source(f),
     labourType: str(f[LINE.rateLaborType]),

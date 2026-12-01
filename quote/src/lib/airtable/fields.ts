@@ -267,6 +267,11 @@ export const LINE = {
   installLink: "fld9y35zhW94TcI9M",
   /** 2026-11-30: ticked = the app moved this install to Nail + Glue Assist because its flooring is 7 in or wider. */
   glueByWidth: "fldbga2mbK7bWEV2Q",
+  /**
+   * 2026-11-30 (Albert: the standard material "can be in different lines with different prices as they represent different
+   * skus"): which flooring a flooring-choice line is, so it is recognised in every combination. Text, app-written.
+   */
+  choiceKey: "fldnwypmeDUPCx4hP",
   /** 2026-10-16: the Install Material picked for a Rate Card line; its price and cost are in the snaps. */
   installMaterial: "fldLHVDiQWa3lOIcq",
   /** 2026-11-06: lookup of the Rate Card row's Material Group; with no Install Material, the glue isn't picked yet. */

@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "A standard material can be offered more than once",
+    details: [
+      "The same standard material (for example Material | Engineered (3/4\")) can be offered several times for one install, each at its own price, since each stands for a different SKU. Each one stays its own flooring in every combination and on the customer's page. Only a catalogue product can't be offered twice for the same install.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "fixed",
     title: "Offer other floorings on any material, never the same one twice",
     details: [

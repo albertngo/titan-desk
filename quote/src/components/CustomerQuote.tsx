@@ -240,9 +240,16 @@ function EntryBlock({ e, copy, numbered, end, lone = false }: { e: OptionEntry; 
   const slots =
     n > 1 && grp.every((o) => o.choiceSlots?.length === n)
       ? grp[0].choiceSlots!.map((x, k) => {
+          // Floorings told apart by their key (2026-11-30: one standard material at two prices is two SKUs), shown by name.
+          const id = (o: CopyOption) => o.choiceSlots![k].key ?? o.choiceSlots![k].label;
+          const ids: string[] = [];
           const names: string[] = [];
-          for (const o of grp) if (!names.includes(o.choiceSlots![k].label)) names.push(o.choiceSlots![k].label);
-          return { title: x.install, labels: names, pick: grp.map((o) => names.indexOf(o.choiceSlots![k].label)) };
+          for (const o of grp) {
+            if (ids.includes(id(o))) continue;
+            ids.push(id(o));
+            names.push(o.choiceSlots![k].label);
+          }
+          return { title: x.install, labels: names, pick: grp.map((o) => ids.indexOf(id(o))) };
         })
       : undefined;
   return (

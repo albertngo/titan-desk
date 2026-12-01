@@ -49,8 +49,33 @@ export const choiceLineOf = (o: Pick<EditorOption, "lines">) => o.lines.find((l)
 export const choiceLinesOf = (o: Pick<EditorOption, "lines">) => o.lines.filter((l) => l.choiceLine);
 /** The slot a flooring line belongs to: its install's link, or "" for the one unlinked set of choices. */
 export const slotOf = (l: Pick<EditorLine, "link">) => l.link ?? "";
-/** Which flooring a line is, so the same flooring is recognised in each combination. */
-export const altKey = (l: Pick<EditorLine, "sourceKind" | "sourceId" | "description">) => `${l.sourceKind}:${l.sourceId ?? ""}:${l.description.trim().toLowerCase()}`;
+/**
+ * Which flooring a line is, so the same flooring is recognised in each combination: its Choice Key (2026-11-30), else (a
+ * choice made before then) its source and words. Albert, same day: the standard material "can be in different lines with
+ * different prices as they represent different skus", so the words alone never decide it for a new choice.
+ */
+export const altKey = (l: Pick<EditorLine, "sourceKind" | "sourceId" | "description" | "choiceKey">) => l.choiceKey ?? `${l.sourceKind}:${l.sourceId ?? ""}:${l.description.trim().toLowerCase()}`;
+const choiceKeyNew = () => `ck${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * Every flooring line of a group gets its Choice Key before the group changes shape (2026-11-30). A line without one was
+ * made before keys: in a group with one set each option is its own flooring, so each gets its own key; with several
+ * sets, lines that read the same share one.
+ */
+function keyed(q: EditorQuote, groupKey: string): EditorQuote {
+  const group = q.options.filter((o) => o.choiceGroup === groupKey);
+  if (group.every((o) => choiceLinesOf(o).every((l) => l.choiceKey))) return q;
+  const single = slotsOf(group).length <= 1;
+  const byWords = new Map<string, string>();
+  const keyFor = (l: EditorLine) => {
+    if (l.choiceKey) return l.choiceKey;
+    if (single) return choiceKeyNew();
+    const k = altKey(l);
+    if (!byWords.has(k)) byWords.set(k, choiceKeyNew());
+    return byWords.get(k)!;
+  };
+  return { ...q, options: q.options.map((o) => (o.choiceGroup !== groupKey ? o : { ...o, lines: o.lines.map((l) => (l.choiceLine ? { ...l, choiceKey: keyFor(l) } : l)) })) };
+}
 
 /** The flooring's name for the staff and the customer: its line's wording, each slot's joined with " + ". */
 export const choiceLabel = (o: Pick<EditorOption, "lines" | "name">) =>
@@ -79,6 +104,14 @@ export const choiceCount = (group: Pick<EditorOption, "lines">[]) => `${group.le
 
 /** The flooring line an option has in a slot. */
 export const inSlot = (o: Pick<EditorOption, "lines">, slot: string) => choiceLinesOf(o).find((l) => slotOf(l) === slot);
+
+/** A line that is no longer a flooring choice: no choice mark and no Choice Key (2026-11-30). */
+const plainLine = (l: EditorLine): EditorLine => {
+  const { choiceLine: _c, choiceKey: _k, ...rest } = l;
+  void _c;
+  void _k;
+  return rest;
+};
 
 const groupKey = () => `cg_${Math.random().toString(36).slice(2, 10)}`;
 
@@ -116,12 +149,14 @@ export function startChoices(q: EditorQuote, optionId: string, lineId: string): 
     if (startProblem(q, optionId, lineId)) return q;
     // Every option of the group holds the shared lines in the same order (syncChoices), so the line is found by its place.
     const i = at.lines.findIndex((l) => l.id === lineId);
-    return { ...q, options: q.options.map((o) => (o.choiceGroup !== at.choiceGroup || !o.lines[i] ? o : { ...o, lines: o.lines.map((l, k) => (k === i ? { ...l, choiceLine: true as const } : l)) })) };
+    const k0 = choiceKeyNew();
+    const ready = keyed(q, at.choiceGroup);
+    return { ...ready, options: ready.options.map((o) => (o.choiceGroup !== at.choiceGroup || !o.lines[i] ? o : { ...o, lines: o.lines.map((l, k) => (k === i ? { ...l, choiceLine: true as const, choiceKey: k0 } : l)) })) };
   }
   return {
     ...q,
     options: q.options.map((o) =>
-      o.id !== optionId ? o : { ...o, choiceGroup: o.choiceGroup ?? groupKey(), lines: o.lines.map((l) => (l.id === lineId ? { ...l, choiceLine: true as const } : without(l, "choiceLine"))) },
+      o.id !== optionId ? o : { ...o, choiceGroup: o.choiceGroup ?? groupKey(), lines: o.lines.map((l) => (l.id === lineId ? { ...l, choiceLine: true as const, choiceKey: l.choiceKey ?? choiceKeyNew() } : plainLine(l))) },
     ),
   };
 }
@@ -136,8 +171,11 @@ export function addProblem(q: EditorQuote, leadId: string, slot?: string, line?:
   const slots = slotsOf(choicesOf(q, lead));
   const s = slots.find((x) => x.slot === (slot ?? slots[0]?.slot)) ?? slots[0];
   if (!s) return "Not found.";
-  // The same flooring twice in one set (2026-11-30, seen on a real quote): two copies the customer can't tell apart.
-  if (line && s.alts.some((a) => a.key === altKey(line))) return `${line.description || "That flooring"} is already offered for this install.`;
+  // The same catalogue product twice in one set (2026-11-30). A standard material may be offered more than once, at
+  // different prices: each stands for a different SKU (Albert, same day).
+  if (line?.sourceKind === "product" && line.sourceId && s.alts.some((a) => a.line.sourceKind === "product" && a.line.sourceId === line.sourceId)) {
+    return `${line.description || "That product"} is already offered for this install.`;
+  }
   if (s.alts.length >= MAX_CHOICES) return `At most ${MAX_CHOICES} floorings for one install.`;
   const combos = slots.reduce((n, x) => n * (x === s ? x.alts.length + 1 : x.alts.length), 1);
   if (combos > MAX_COMBOS) return `That would make ${combos} combinations; ${MAX_COMBOS} at most on one option.`;
@@ -153,7 +191,9 @@ export function addProblem(q: EditorQuote, leadId: string, slot?: string, line?:
 export function addChoice(q: EditorQuote, leadId: string, line: EditorLine, slot?: string): EditorQuote {
   const lead = q.options.find((o) => o.id === leadId);
   if (!lead || !choiceLineOf(lead) || !lead.choiceGroup || addProblem(q, leadId, slot, line)) return q;
+  q = keyed(q, lead.choiceGroup);
   const group = choicesOf(q, lead);
+  const fresh = choiceKeyNew();
   const slots = slotsOf(group);
   const s = slots.find((x) => x.slot === (slot ?? slots[0].slot)) ?? slots[0];
   const others = slots.filter((x) => x !== s);
@@ -168,7 +208,7 @@ export function addChoice(q: EditorQuote, leadId: string, line: EditorLine, slot
       if (!(l.choiceLine && slotOf(l) === s.slot)) return { ...l, id: newId("line") };
       const { link: _link, ...bare } = line;
       void _link;
-      return { ...bare, id: newId("line"), section: l.section, qty: l.qty, waste: l.waste, choiceLine: true as const, ...(l.link ? { link: l.link } : {}) };
+      return { ...bare, id: newId("line"), section: l.section, qty: l.qty, waste: l.waste, choiceLine: true as const, choiceKey: fresh, ...(l.link ? { link: l.link } : {}) };
     }),
   }));
   const at = q.options.indexOf(group[group.length - 1]) + 1;
@@ -207,7 +247,7 @@ function unslot(q: EditorQuote, groupKey: string, slot: string): EditorQuote {
     ...q,
     options: q.options.map((o) => {
       if (o.choiceGroup !== groupKey) return o;
-      const plain = (l: EditorLine): EditorLine => without(l, "choiceLine");
+      const plain = plainLine;
       const lines = o.lines.map((l) => (l.choiceLine && slotOf(l) === slot ? plain(l) : l));
       return left.length && group.length > 1 ? { ...o, lines } : { ...without(o, "choiceGroup"), lines: lines.map(plain) };
     }),
@@ -227,7 +267,7 @@ export function removeChoice(q: EditorQuote, optionId: string): EditorQuote {
       if (x.choiceGroup !== o.choiceGroup) return x;
       // Removing the lead hands its Recommended to the next flooring.
       const rec = lead.id === o.id && x.id === rest[0]?.id ? { recommended: o.recommended } : {};
-      return rest.length === 1 ? { ...without(x, "choiceGroup"), ...rec, lines: x.lines.map((l) => without(l, "choiceLine")) } : { ...x, ...rec };
+      return rest.length === 1 ? { ...without(x, "choiceGroup"), ...rec, lines: x.lines.map((l) => plainLine(l)) } : { ...x, ...rec };
     }),
   };
 }
@@ -296,7 +336,7 @@ export function syncChoices(prev: EditorQuote, next: EditorQuote, keepQty = fals
   for (const os of groups.values()) {
     const lead = os[0];
     if (!choiceLineOf(lead)) {
-      for (const o of os) replaced.set(o.id, { ...without(o, "choiceGroup"), lines: o.lines.map((l) => without(l, "choiceLine")) });
+      for (const o of os) replaced.set(o.id, { ...without(o, "choiceGroup"), lines: o.lines.map((l) => plainLine(l)) });
       continue;
     }
     // The flooring whose shared part changed is the source; with none, the first.

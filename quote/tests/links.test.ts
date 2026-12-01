@@ -231,13 +231,35 @@ describe("choices on several installs (2026-11-30)", () => {
     for (const o of choicesOf(q2, q2.options[0])) expect(inSlot(o, oKey)!.qty).toBe(800);
   });
 
-  it("never offers the same flooring twice for one install", () => {
+  it("never offers the same catalogue product twice for one install", () => {
     const { q: q0, opt, oak } = twoAreas();
     const q = startChoices(q0, opt, oak);
     const key = q.options[0].lines.find((l) => l.id === oak)!.link;
     expect(addProblem(q, opt, key, prod("ENG5", "Oak 5in", 6))).toMatch(/already offered/);
     expect(addChoice(q, opt, prod("ENG5", "Oak 5in", 6), key)).toBe(q);
     expect(addProblem(q, opt, key, prod("ENG75", "Oak 7.5in", 8))).toBeNull();
+  });
+
+  it("keeps one standard material at two prices as two floorings, in every combination", () => {
+    // Albert: the standard material "can be in different lines with different prices as they represent different skus".
+    const { q: q0, opt, oak, vinyl } = twoAreas();
+    const std = (price: number) => ({ ...lineFromEntry(entry("ENGINEERED HARDWOOD - T&G"), "Materials", "Crew A"), sourceKind: "rate" as const, labourType: "Material", spec: "Engineered (3/4\")", description: "Material | Engineered (3/4\")", uom: "sqft", unitPrice: price });
+    let q = startChoices(q0, opt, oak);
+    const oKey = q.options[0].lines.find((l) => l.id === oak)!.link!;
+    expect(addProblem(q, opt, oKey, std(4.2))).toBeNull();
+    q = addChoice(q, opt, std(4.2), oKey);
+    q = addChoice(q, opt, std(5.1), oKey);
+    expect(choicesOf(q, q.options[0])).toHaveLength(3);
+    q = startChoices(q, opt, vinyl);
+    const vKey = q.options[0].lines.find((l) => l.id === vinyl)!.link!;
+    q = addChoice(q, opt, prod("LAM", "Laminate", 3), vKey);
+    const group = choicesOf(q, q.options[0]);
+    // 3 floorings on the main floor (two of them the same row at two prices) x 2 in the basement.
+    expect(slotsOf(group).map((s) => s.alts.length)).toEqual([3, 2]);
+    expect(group).toHaveLength(6);
+    const prices = group.map((o) => inSlot(o, oKey)!.unitPrice ?? null);
+    expect(prices.filter((p) => p === 4.2)).toHaveLength(2);
+    expect(prices.filter((p) => p === 5.1)).toHaveLength(2);
   });
 
   it("caps combinations, and comes apart one flooring at a time", () => {

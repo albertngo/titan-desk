@@ -65,7 +65,7 @@ export function copyPastOptions(q: EditorQuote, picked: EditorOption[], entries:
     const { choiceGroup: oldKey, ...bare } = src0;
     const src: EditorOption = together
       ? { ...bare, choiceGroup: newKey.get(oldKey!) ?? (newKey.set(oldKey!, `cg_${Math.random().toString(36).slice(2, 10)}`), newKey.get(oldKey!)!) }
-      : { ...bare, lines: bare.lines.map(({ choiceLine: _c, ...l }) => (void _c, l)) };
+      : { ...bare, lines: bare.lines.map(({ choiceLine: _c, choiceKey: _k, ...l }) => (void _c, void _k, l)) };
     const level = levelOf(src);
     const lines = src.lines.map((l) => {
       const now = cardPriceNow(l, entries, level);

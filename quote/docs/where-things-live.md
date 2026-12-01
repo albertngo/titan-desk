@@ -936,8 +936,12 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   every combination (`addChoice(q, lead, line, slot)` copies one option per combination of the other slots;
   `removeAlternative()` drops every combination with a flooring; a slot left with one flooring is ordinary again). A second
   set needs its flooring linked to an install no other set uses (`startProblem()`); at most 4 floorings a slot and
-  `MAX_COMBOS` 8 combinations (`addProblem()`), and never the same flooring twice in one set (same day, after Q-1115 showed
-  one flooring offered twice). "Offer other floorings" shows on any square-foot material, a Rate Card material row as well
+  `MAX_COMBOS` 8 combinations (`addProblem()`), and never the same catalogue product twice in one set. **Which flooring a
+  line is** (same day, Albert: the standard material "can be in different lines with different prices as they represent
+  different skus"): Quote Lines → **Choice Key** (text, made that day) on each flooring-choice line, the same on that flooring
+  in every combination (`altKey()`); a standard material offered twice at two prices is two floorings. Choices made before
+  keys get them when their group next changes shape (`keyed()`: with one set, each option its own key). The copy's
+  `choiceSlots` carry the key, so the customer's picker tells two same-named floorings apart. "Offer other floorings" shows on any square-foot material, a Rate Card material row as well
   as a catalogue product (same day: "The other flooring options dont have offer other options to pick from here"). `syncChoices()` shares square feet and waste within a slot. The editor shows
   each install's floorings under its flooring line and **Every combination** under the last, each priced and discounted on
   its own; the tab reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl

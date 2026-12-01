@@ -54,6 +54,12 @@ export type EditorLine = LineInput & {
    * its flooring is 7 in or wider; it moves back with a narrower flooring. A method picked by hand never carries it.
    */
   glueByWidth?: true;
+  /**
+   * Choice Key (Albert, 2026-11-30): which flooring a flooring-choice line is, the same on that flooring in every
+   * combination. Two lines from one standard material at two prices are two floorings (two SKUs). Absent = worked out
+   * from the line (choices made before then). See `altKey()` in choices.ts.
+   */
+  choiceKey?: string;
 };
 
 export type EditorOption = {
@@ -690,7 +696,7 @@ export function duplicateOption(q: EditorQuote, optionId: string): EditorQuote {
     id: newId("opt"),
     name: `${src.name} (copy)`,
     recommended: false,
-    lines: src.lines.map(({ choiceLine: _c, ...l }) => (void _c, { ...l, id: newId("line") })),
+    lines: src.lines.map(({ choiceLine: _c, choiceKey: _k, ...l }) => (void _c, void _k, { ...l, id: newId("line") })),
   };
   const i = q.options.indexOf(src);
   return { ...q, options: [...q.options.slice(0, i + 1), copy, ...q.options.slice(i + 1)] };
@@ -1557,6 +1563,7 @@ export function fromQuote(quote: Quote): EditorQuote {
         ...(l.choiceLine ? { choiceLine: true as const } : {}),
         ...(l.link ? { link: l.link } : {}),
         ...(l.glueByWidth ? { glueByWidth: true as const } : {}),
+        ...(l.choiceKey ? { choiceKey: l.choiceKey } : {}),
       })),
     })),
   };
