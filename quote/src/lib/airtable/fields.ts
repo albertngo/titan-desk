@@ -104,6 +104,11 @@ export const QUOTE = {
    * quotes so several quotes for one customer at one address can be told apart. Never in the customer copy.
    */
   description: "fldEZNhUAPfh3U97x",
+  /**
+   * Building Type (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-building-type-field): House, Townhouse, Condo /
+   * Apartment or Commercial, required on the new-quote screen and editable in the quote header. The first-day text reads it.
+   */
+  buildingType: "fldXyiQiCkkB1Ncn9",
   /** 2026-11-04 (Albert): contractor payout cards, JSON written by the app only (src/lib/payout/cards.ts). Labour only. */
   payouts: "fldKyEJcSb5yhclaD",
   /** 2026-11-04: each payout card image as pushed to the job's CompanyCam project. Attachments, app-written only. */

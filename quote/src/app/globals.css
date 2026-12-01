@@ -3364,3 +3364,8 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 @media (max-width: 560px) { .cq .cq-bundle { padding: 16px; } .cq .cq-bundle-step { margin-left: 16px; margin-right: 16px; } }
 .cq .acc-bundle dt, .cq .acc-bundle dd { color: var(--orange-fill) !important; font-weight: 500; }
 .cq .acc-bundle-step { margin: 0; font-size: 15px; font-weight: 500; color: var(--orange-fill); }
+
+/* ---------- Building Type in the quote header (2026-12-01): src/components/QuoteBuilding.tsx ---------- */
+.qb { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 13px; }
+.qb-in { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+.qb-missing .qb-in { border-color: var(--warn); color: var(--warn); }

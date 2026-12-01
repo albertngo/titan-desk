@@ -112,6 +112,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - A new contractor is picked on the quote (Albert, 2026-11-28; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`): the save makes their Titan Team row and Needs Review Rate Card copies that follow their source.
 - Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends up being SENT… make it so t…
 - All quotes (2026-10-15).
+- Building Type (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-building-type-field`): required on New quote for either basis, saved to Quotes → Building Type, changeable in the quote header; the first-day text reads it.
 - Quote Description (Albert, 2026-11-03: "When we are quoting lets say; AMICA Stephen. It is ALWAYS at 200 Kenneth… But a different unit; o…
 - Value, Follow up and the strip on All quotes (Albert, 2026-11-07: "Build value, follow up filter and summary strip").
 - Won, Complete and collecting (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-complete-filter-and-final-payment`): Complete after Won from the Notion end date, Ready to Collect mirrored, second payment due, the payment plan popout. Read only.

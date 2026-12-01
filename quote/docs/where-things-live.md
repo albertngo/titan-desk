@@ -1801,6 +1801,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   **Requested, not paid** and Won **Second payment requested**; each leaves when Notion's payments clear it. Step 2b, the
   automatic reminder (3+ installments: the second on the start day; 2 installments: the final to have ready), is not
   built. Tested in `tests/paymentRequest.test.ts`; pinned in `tests/boundary.test.ts`.
+- **Building Type (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-building-type-field`: "yes required, add the
+  field and build it"; "it should be in the new quote screen too").** Quotes → Building Type (`QUOTE.buildingType`, single
+  select: House, Townhouse, Condo / Apartment, Commercial; `BUILDINGS` and `buildingType()` in `src/lib/quick/plan.ts`).
+  Required on the new-quote screen for either basis (a chip row under Timeline; `parseNewQuote()` refuses without one) and
+  written by `startQuote()`, which keeps the "Building: …" Notes line too; the quick form's own Building chips are hidden
+  there. Set or changed in the quote header beside the description (`QuoteBuilding`, `saveBuilding()` in
+  `src/lib/quotes/describe.ts`, checked against what the page opened with). The first-day text reads the field, then the
+  old Notes line (`buildingOf()`). The 24 quotes with only the Notes line were backfilled.
 - **The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`:
   "yes build them"; "No 'fix' wording please").** `finalAsk()` in `src/lib/projects/request.ts`, used by the Request card
   (`RequestPayment`, from the project's Work Order Statuses) and by `requestPayment()` (work orders read from the project

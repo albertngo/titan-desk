@@ -5,7 +5,7 @@ import { confirmAddress, createJobForQuote, linkToJob } from "@/lib/quotes/link"
 import { makeChange, type SaveResult } from "@/lib/quotes/save";
 import { saveRooms } from "@/lib/quotes/rooms";
 import { savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
-import { saveDescription } from "@/lib/quotes/describe";
+import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
 import { clearSheet, jobCamPhotos, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
 import type { CompanyCamResult } from "@/lib/quotes/companycam";
@@ -62,6 +62,11 @@ export async function makeChangeAction(versionId: string): Promise<SaveResult> {
 
 export async function saveRoomsAction(quoteRecordId: string, seen: string, rooms: unknown): Promise<SaveRoomsResult> {
   return saveRooms(String(quoteRecordId ?? ""), String(seen ?? ""), rooms);
+}
+
+/** The quote's Building Type (2026-12-01): one of the four, set or changed from the quote header. */
+export async function saveBuildingAction(quoteRecordId: string, seen: string, building: string): Promise<SaveBuildingResult> {
+  return saveBuilding(String(quoteRecordId ?? ""), String(seen ?? ""), String(building ?? ""));
 }
 
 /** The quote's description (2026-11-03): a staff-only label shown under the customer on All quotes. */

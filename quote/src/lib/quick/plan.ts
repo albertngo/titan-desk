@@ -170,6 +170,9 @@ export function stairAreas(types: string[]): string[] {
 }
 
 export const BUILDINGS = ["House", "Townhouse", "Condo / Apartment", "Commercial"] as const;
+export type BuildingType = (typeof BUILDINGS)[number];
+/** One of the four building types (2026-12-01: also Quotes → Building Type's choices), or null. */
+export const buildingType = (v: unknown): BuildingType | null => (typeof v === "string" && (BUILDINGS as readonly string[]).includes(v) ? (v as BuildingType) : null);
 
 const REC = /^rec[A-Za-z0-9]{14}$/;
 const amountOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v < 1_000_000 ? Math.round(v * 100) / 100 : null);
