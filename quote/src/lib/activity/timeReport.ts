@@ -92,6 +92,9 @@ export type TimeReport = {
   sent: TimeRow[];
   drafts: TimeRow[];
   people: PersonStat[];
+  /** The same per-person figures for measured and preliminary quotes apart, Measured first. */
+  peopleByBasis: { basis: string; people: PersonStat[] }[];
+  medianByBasis: { basis: string; sent: number; median: number | null }[];
   bands: { basis: string; rows: BandStat[] }[];
   customerByOutcome: { outcome: Outcome; quotes: number; medianMinutes: number | null }[];
 };
@@ -173,44 +176,20 @@ export function buildTimeReport(versions: TimeVersionIn[], quotes: TimeQuoteIn[]
   const sent = rows.filter((r) => r.sentAt).sort((a, b) => (b.sentAt as string).localeCompare(a.sentAt as string));
   const drafts = rows.filter((r) => !r.sentAt && r.status === "Draft" && r.people.length).sort((a, b) => b.before - a.before);
   // The comparisons use ordinary versions with staff time before sending: a change after acceptance is its own kind of work.
-  const measured = sent.filter((r) => !r.isChange && r.before > 0);
+  const counted = sent.filter((r) => !r.isChange && r.before > 0);
 
-  const perPerson = new Map<string, { name: string; befores: number[]; sittings: number[]; revised: number; won: number; lost: number; drafting: number }>();
-  const of = (email: string, name: string) => {
-    if (!perPerson.has(email)) perPerson.set(email, { name, befores: [], sittings: [], revised: 0, won: 0, lost: 0, drafting: 0 });
-    return perPerson.get(email) as NonNullable<ReturnType<typeof perPerson.get>>;
-  };
-  for (const r of measured)
-    for (const p of r.people.filter((x) => x.before > 0)) {
-      const s = of(p.email, p.name);
-      s.befores.push(p.before);
-      s.sittings.push(p.sittings);
-      if (r.revisedInDays !== null) s.revised++;
-      if (r.outcome === "won") s.won++;
-      if (r.outcome === "lost") s.lost++;
-    }
-  for (const r of drafts) for (const p of r.people) of(p.email, p.name).drafting += p.before;
-  const people: PersonStat[] = [...perPerson.entries()]
-    .map(([email, s]) => ({
-      name: s.name,
-      email,
-      sent: s.befores.length,
-      medianBefore: median(s.befores),
-      medianSittings: median(s.sittings),
-      totalBefore: Math.round(s.befores.reduce((a, b) => a + b, 0) * 10) / 10,
-      revised: s.revised,
-      won: s.won,
-      lost: s.lost,
-      drafting: Math.round(s.drafting * 10) / 10,
-    }))
-    .sort((a, b) => b.sent - a.sent || a.name.localeCompare(b.name));
+  // Preliminary and measured apart (Albert, 2026-12-01: "preliminaries tend ot be shorter; while measured tend to be longer
+  // to setup"): `people` is everyone across both, `peopleByBasis` the same figures for each type on its own.
+  const people = personStats(counted, drafts);
+  const bases = [...new Set([...counted, ...drafts].map(basisOf))].sort(byBasis);
+  const peopleByBasis = bases.map((basis) => ({ basis, people: personStats(counted.filter((r) => basisOf(r) === basis), drafts.filter((r) => basisOf(r) === basis)) }));
+  const medianByBasis = bases.map((basis) => ({ basis, sent: counted.filter((r) => basisOf(r) === basis).length, median: median(counted.filter((r) => basisOf(r) === basis).map((r) => r.before)) }));
 
-  const bases = [...new Set(measured.map((r) => r.basis ?? "Other"))].sort();
-  const bands = bases.map((basis) => ({
+  const bands = [...new Set(counted.map(basisOf))].sort(byBasis).map((basis) => ({
     basis,
     rows: BANDS.map((band, i) => {
       const lo = i ? BANDS[i - 1].under : 0;
-      const inBand = measured.filter((r) => (r.basis ?? "Other") === basis && r.before >= lo && r.before < band.under);
+      const inBand = counted.filter((r) => basisOf(r) === basis && r.before >= lo && r.before < band.under);
       return {
         label: band.label,
         sent: inBand.length,
@@ -235,5 +214,43 @@ export function buildTimeReport(versions: TimeVersionIn[], quotes: TimeQuoteIn[]
     return { outcome, quotes: xs.length, medianMinutes: median(xs) };
   });
 
-  return { since: since ? since.slice(0, 10) : null, sent, drafts, people, bands, customerByOutcome };
+  return { since: since ? since.slice(0, 10) : null, sent, drafts, people, peopleByBasis, medianByBasis, bands, customerByOutcome };
+}
+
+/** A version's type as the page groups it: Measured, Preliminary, or Other when it has none. */
+export const basisOf = (r: Pick<TimeRow, "basis">): string => r.basis ?? "Other";
+const BASIS_ORDER = ["Measured", "Preliminary"];
+const byBasis = (a: string, b: string) => (BASIS_ORDER.indexOf(a) + 1 || 9) - (BASIS_ORDER.indexOf(b) + 1 || 9) || a.localeCompare(b);
+
+/** Per person, from sent versions with time before sending and drafts still being worked on. */
+function personStats(counted: TimeRow[], drafts: TimeRow[]): PersonStat[] {
+  const perPerson = new Map<string, { name: string; befores: number[]; sittings: number[]; revised: number; won: number; lost: number; drafting: number }>();
+  const of = (email: string, name: string) => {
+    if (!perPerson.has(email)) perPerson.set(email, { name, befores: [], sittings: [], revised: 0, won: 0, lost: 0, drafting: 0 });
+    return perPerson.get(email) as NonNullable<ReturnType<typeof perPerson.get>>;
+  };
+  for (const r of counted)
+    for (const p of r.people.filter((x) => x.before > 0)) {
+      const s = of(p.email, p.name);
+      s.befores.push(p.before);
+      s.sittings.push(p.sittings);
+      if (r.revisedInDays !== null) s.revised++;
+      if (r.outcome === "won") s.won++;
+      if (r.outcome === "lost") s.lost++;
+    }
+  for (const r of drafts) for (const p of r.people) of(p.email, p.name).drafting += p.before;
+  return [...perPerson.entries()]
+    .map(([email, s]) => ({
+      name: s.name,
+      email,
+      sent: s.befores.length,
+      medianBefore: median(s.befores),
+      medianSittings: median(s.sittings),
+      totalBefore: Math.round(s.befores.reduce((a, b) => a + b, 0) * 10) / 10,
+      revised: s.revised,
+      won: s.won,
+      lost: s.lost,
+      drafting: Math.round(s.drafting * 10) / 10,
+    }))
+    .sort((a, b) => b.sent - a.sent || a.name.localeCompare(b.name));
 }

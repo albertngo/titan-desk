@@ -780,7 +780,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   sent version, staff time before and after, the customer's time and the options they read longest, and what followed
   (revised: the next ordinary version made within `REVISED_DAYS` = 7 days of sending; changes after acceptance, on the
   accepted version; won, lost or open); "Rushed or careful" bands by time before sending, preliminary and measured apart;
-  the customer's read time by outcome; drafts being worked on. Changes after acceptance are listed but left out of the
+  the customer's read time by outcome; drafts being worked on. **Preliminary and measured apart (Albert, 2026-12-01; vault
+  `05_decisions/2026-12-01-quote-toq-split-preliminary-measured`: "preliminaries tend ot be shorter; while measured tend to
+  be longer to setup"):** per-person figures (`peopleByBasis`), the summary medians (`medianByBasis`), the median charts
+  and the revised-by-time chart (measured only) are per type, and every row carries a Measured or Preliminary tag. The type
+  is the version's Basis as it is now. Changes after acceptance are listed but left out of the
   medians and bands. The page body is `src/components/TimeOnQuotes.tsx`, charts `TimeCharts.tsx`. The menu link (account
   menu and phone menu) is decided on the server in `TopBar.tsx` and passed in as `extra`, so the link is on no one
   else's page. **No What's new entry, ever** (the 2026-11-28 rule above): this change and
