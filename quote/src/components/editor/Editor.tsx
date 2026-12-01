@@ -86,7 +86,7 @@ import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
-import { addChoice, addProblem, choiceCount, choicesOf, isFollower, removeAlternative, removeChoice, roundChoices, showFirst, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
+import { addChoice, addProblem, choiceCount, choiceLabel, choicesOf, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, showFirst, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
 import { autoLink, fits, followInstall, glueChip, glueForWidth, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
@@ -584,6 +584,14 @@ export default function Editor({
   // HST is the option's own (Albert, 2026-11-04), the version's only where the option has none set.
   const hstOn = option ? (option.showHst ?? quote.showHst) : quote.showHst;
   const t = option ? optionTotals(option.lines, quote.discountRate, hstOn) : null;
+  // Floorings on several installs (Albert, 2026-11-30): Financials names the floorings open and what every pick runs.
+  const picks = useMemo(() => {
+    if (!option?.choiceGroup) return null;
+    const grp = choicesOf(quote, option);
+    if (grp.length < 2 || slotsOf(grp).length < 2) return null;
+    const totals = grp.map((o) => optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst).total);
+    return { label: choiceLabel(option), low: Math.min(...totals), high: Math.max(...totals) };
+  }, [quote, option]);
   // A change is the whole project, every option of it (2026-10-31: options stay apart), so it compares as one sum.
   const changeTotal = version.change ? quote.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, quote.discountRate, (o.showHst ?? quote.showHst)).total, 0) : null;
   // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
@@ -1506,10 +1514,10 @@ export default function Editor({
               <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
                 {blendKey ? (
                   <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
                   </BlendSheet>
                 ) : (
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
                 )}
               </MoneyStrip>
             </Ph>
@@ -1942,8 +1950,9 @@ export default function Editor({
                           hstOf={(o) => o.showHst ?? quote.showHst}
                           boxSf={boxSf}
                           onShowFirst={(id) => {
-                            // The ticked flooring leads and is what the editor shows, the list kept in place (2026-11-30).
-                            if (apply(keepQty(showFirst(quote, id)))) openFlooring(id, slotOf(l));
+                            // The tick only says what the customer sees first (2026-11-30); a name opens a flooring to edit.
+                            apply(keepQty(showFirst(quote, id)));
+                            if (option.choiceGroup && slotsOf(choicesOf(quote, option)).length < 2) setActiveId(id);
                           }}
                           onRemove={(id) => {
                             const next = removeChoice(quote, id);
@@ -2173,10 +2182,10 @@ export default function Editor({
             <Ph tab="none">
               {blendKey ? (
                 <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
                 </BlendFinancials>
               ) : (
-                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule />
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
               )}
             </Ph>
           )}

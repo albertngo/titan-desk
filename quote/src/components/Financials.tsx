@@ -20,6 +20,7 @@ export function Financials({
   hideSchedule = false,
   title = null,
   parts = [],
+  picks = null,
 }: {
   /** The version's payment schedule (2026-10-27); null = 35 / 35 / balance. */
   schedule?: PaymentSchedule | null;
@@ -37,6 +38,8 @@ export function Financials({
    */
   title?: string | null;
   parts?: { name: string; total: number; margin: number | null }[];
+  /** Floorings on several installs (Albert, 2026-11-30): the floorings open, and what every pick of them runs. */
+  picks?: { label: string; low: number; high: number } | null;
 }) {
   const costShare = t.subtotal > 0 ? (t.cost / t.subtotal) * 100 : null;
   // What came off the list price: the options' own discount lines, not only an old version-wide rate (2026-11-29).
@@ -50,6 +53,14 @@ export function Financials({
     <aside className="stack">
       <section className="card">
         <div className="card-h">{title ?? (customer ? "Price" : "Financials")}</div>
+        {picks && (
+          <p className="fin-picks">
+            {picks.label}
+            <span className="faint">
+              Picks run {money(picks.low)} to {money(picks.high)}
+            </span>
+          </p>
+        )}
         {parts.length > 0 && (
           <ul className="fin-parts">
             {parts.map((p, i) => (

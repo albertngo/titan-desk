@@ -952,8 +952,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   its flooring line, each with a tick (same day: "No need for the open… keep the checkbox beside it to have those options
   'show first' and we see the selected show first flooring selections for the finanacial preview card"): the ticked flooring
   of each install is what the customer sees first; ticking one makes the combination with it and the other installs'
-  ticked floorings the group's first (`showFirst()`), and the editor and its Financials show that one. The list stays where
-  it was on screen. There is no list of combinations and no separate "open". The tab
+  ticked floorings the group's first (`showFirst()`). **A name opens a flooring to edit** (same day: "'selecting' it from the
+  middle words puts it in the 'editable' stage so i can alter rates"): the pick with it and the open one's other floorings,
+  marked **Editing**; the tick and the one being edited may differ. The list stays where it was on screen. **Financials**
+  names the floorings open and "Picks run $X to $Y" (`picks` on `Financials`, the money strip's sheet too), so the list
+  carries no prices but each flooring's own. There is no list of combinations. The tab
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.

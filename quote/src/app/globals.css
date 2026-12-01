@@ -1069,6 +1069,8 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .glue-chip.hand { background: var(--accent-soft); color: var(--accent); }
 .glue-reset { font-size: 11.5px; margin-left: 2px; }
 .ed-combos-h { border-top: 1px solid var(--line); }
+.fin-picks { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; display: grid; gap: 2px; }
+.fin-picks .faint { font-weight: 400; }
 .t-choices { font-weight: 400; color: var(--fg-dim); font-size: .9em; }
 @media (max-width: 640px) { .ed-choices-l li { grid-template-columns: 24px minmax(0, 1fr) 90px 24px; } .ed-choice-m { display: none; } }
 .sched { container-type: inline-size; }

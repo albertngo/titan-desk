@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
     kind: "changed",
+    title: "Floorings on several installs: click a name to edit, price range on Financials",
+    details: [
+      "The tick beside a flooring still sets what the customer sees first. Clicking a flooring's name now opens it to edit its rate, marked Editing, without changing what is shown first.",
+      "Financials names the floorings open and what every pick runs, from lowest to highest. The sentence with the prices under the flooring list is gone.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
     title: "Floorings on several installs: tick the one shown first",
     details: [
       "Each install's floorings now have a tick beside them for the one the customer sees first. Ticking one shows those floorings in the editor and in Financials. The Open line under the lists is gone.",
