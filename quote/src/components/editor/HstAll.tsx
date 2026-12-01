@@ -63,7 +63,7 @@ export function HstAll({ options, discountRate, onApply }: { options: Opt[]; dis
                 </tbody>
               </table>
               <div className="hst-all-acts">
-                <button type="button" ref={first} className="btn primary" disabled={allOn} onClick={() => pick(true)}>
+                <button type="button" ref={first} className="btn" disabled={allOn} onClick={() => pick(true)}>
                   Charge HST on all
                 </button>
                 <button type="button" className="btn" disabled={allOff} onClick={() => pick(false)}>

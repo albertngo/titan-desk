@@ -438,3 +438,26 @@ describe("whole boxes, always (2026-12-01)", () => {
     expect(next.options[0].lines[1].qty).toBe(613.64);
   });
 });
+
+describe("HST in two parts on the totals (2026-12-01)", () => {
+  it("splits HST into materials and the rest, adding up to the option's HST", async () => {
+    const { hstSplit, optionTotals } = await import("../src/lib/calc");
+    const { setMaterialsHst } = await import("../src/lib/editor/model");
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, { ...manualLine("Install", "Install"), qty: 100, unitPrice: 3 });
+    q = addLine(q, opt, { ...prod("ENG5", "Oak", 5), qty: 100, waste: 0 });
+    q = addLine(q, opt, { ...prod("LAM", "Underpad", 1), qty: 100, waste: 0, noHst: true });
+    const lines = () => q.options[0].lines;
+    const h = hstSplit(lines(), 0, false);
+    // Labour off; one of two material lines charged.
+    expect(h.materials).toEqual({ base: 600, hst: 65, taxed: 1, count: 2 });
+    expect(h.labour).toEqual({ base: 300, hst: 0, on: false });
+    expect(h.materials.hst + h.labour.hst).toBe(optionTotals(lines(), 0, false).hst);
+    // The materials tick sets every material line.
+    q = setMaterialsHst(q, opt, true);
+    expect(hstSplit(lines(), 0, true)).toMatchObject({ materials: { hst: 78, taxed: 2 }, labour: { hst: 39 } });
+    q = setMaterialsHst(q, opt, false);
+    expect(hstSplit(lines(), 0, true).materials.taxed).toBe(0);
+  });
+});

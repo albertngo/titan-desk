@@ -990,9 +990,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `05_decisions/2026-12-01-quote-schedule-card-names-hst-button`).** The terms card is **Payment schedule for [option]**
   (it was "Customer and terms"), with no customer strip ("get rid of the item that says customer name… We already have
   information at the top": the header's customer card has it); the combined card is **Combined payment schedule** (it was
-  "Combined options"). **Charge HST** is a button beside the HST row in the totals under the line items ("right beside the
-  HST… Having a button there might be more intuitive"), with Set HST for all options… beside it; it sets this option's
-  HST only, as the checkbox did, and the materials keep their own boxes.
+  "Combined options"). **HST in two rows with ticks** in the totals under the line items (same day, after a button there: "HST materials is
+  one section (it's like one line item), and then HST on labor for the others. The checkbox is on the HST"; vault
+  `05_decisions/2026-12-01-quote-hst-two-rows-in-totals`): **HST on materials** ticks or clears every material line's own
+  box at once (`setMaterialsHst()`; partly ticked, "2 of 3 lines", when they differ) and **HST on labour and the rest** is
+  the option's own HST (`setOptionHst()`); each says what it is charged on and adds (`hstSplit()` in `calc.ts`, the two
+  always adding up to the option's HST). **Set HST for all options…** is small grey text under them ("very, very small…
+  less prominent"), its confirmation kept but not blue ("Confirmation is always good").
 - **Cards never move (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-cards-never-move-details-behind-info`: "NOT
   move the screen or cards. So either it is scrrollable or in an 'i' hover. Keep this rules for all aspects of the app since
   I dont like the un-predicatbility of it moving any cards or apps").** What someone picks or changes never makes a card grow

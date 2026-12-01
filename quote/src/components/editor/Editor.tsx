@@ -19,7 +19,7 @@ import { methodChoices, switchMethod } from "@/lib/editor/waterfall";
 import { sqftCheck, sqftWords } from "@/lib/quotes/sqftCheck";
 import { newOptionIds, withFees } from "@/lib/quotes/fees";
 import { Financials } from "@/components/Financials";
-import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
+import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, hstSplit, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
 import { manualLine,
   UOMS,
   addLine,
@@ -53,6 +53,7 @@ import { manualLine,
   setOptionSchedule,
   setAllHst,
   setOptionHst,
+  setMaterialsHst,
   showsWaste,
   fullBoxes,
   boxOf,
@@ -2096,36 +2097,55 @@ export default function Editor({
                     );
                   })()}
                   <div className="ov-row"><span className="k">Subtotal</span><span className="v">{money(t.subtotal)}</span></div>
-                  {/* Charge HST beside the HST it changes (Albert, 2026-12-01: "inside the summary pricing, right under the line
-                      items, right beside the HST… Having a button there might be more intuitive"). This option only; the
-                      materials keep their own boxes, and Set HST for all options… changes every one. */}
-                  <div className="ov-row ov-hst">
-                    <span className="k">
-                      HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}
-                      {!customer && (
-                        <>
-                          <button
-                            type="button"
-                            className={`hst-toggle${hstOn ? " on" : ""}`}
-                            aria-pressed={hstOn}
-                            disabled={readOnly}
-                            title="This option only: its labour and everything else. Each material line keeps its own HST box."
-                            onClick={() => apply(setOptionHst(quote, option.id, !hstOn))}
-                          >
-                            {hstOn ? "Charging HST" : "Charge HST"}
-                          </button>
-                          {!readOnly && (
+                  {/* HST in two rows, each with its tick (Albert, 2026-12-01: "HST materials is one section… and then HST on
+                      labor for the others… The checkbox is on the HST"): the material lines (each keeps its own box; the tick
+                      sets them all) and everything else (the option's own HST). "on $…" is what each is charged on. */}
+                  {(() => {
+                    const h = hstSplit(option.lines, quote.discountRate, hstOn);
+                    const partly = h.materials.taxed > 0 && h.materials.taxed < h.materials.count;
+                    if (customer) return <div className="ov-row"><span className="k">HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}</span><span className="v">{money(t.hst)}</span></div>;
+                    return (
+                      <>
+                        {h.materials.count > 0 && (
+                          <div className="ov-row ov-hst">
+                            <label className="k check-in">
+                              <input
+                                type="checkbox"
+                                checked={h.materials.taxed === h.materials.count}
+                                ref={(el) => {
+                                  if (el) el.indeterminate = partly;
+                                }}
+                                disabled={readOnly}
+                                onChange={() => apply(setMaterialsHst(quote, option.id, h.materials.taxed < h.materials.count))}
+                              />
+                              HST on materials (13%)
+                              <span className="faint">
+                                {partly ? `${h.materials.taxed} of ${h.materials.count} lines · ` : ""}on {money(h.materials.base)}
+                              </span>
+                            </label>
+                            <span className="v">{money(h.materials.hst)}</span>
+                          </div>
+                        )}
+                        <div className="ov-row ov-hst">
+                          <label className="k check-in">
+                            <input type="checkbox" checked={hstOn} disabled={readOnly} onChange={(e) => apply(setOptionHst(quote, option.id, e.target.checked))} />
+                            HST on labour and the rest (13%)
+                            <span className="faint">on {money(h.labour.base)}</span>
+                          </label>
+                          <span className="v">{money(h.labour.hst)}</span>
+                        </div>
+                        {!readOnly && (
+                          <div className="ov-hst-all">
                             <HstAll
                               options={quote.options.map((o) => ({ id: o.id, name: o.name, lines: o.lines, hst: o.showHst ?? quote.showHst }))}
                               discountRate={quote.discountRate}
                               onApply={(on) => apply(setAllHst(quote, on))}
                             />
-                          )}
-                        </>
-                      )}
-                    </span>
-                    <span className="v">{money(t.hst)}</span>
-                  </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                   <div className="ov-total"><span>Total</span><span className="v">{money(t.total)}</span></div>
                   </div>
                 </div>

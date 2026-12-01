@@ -215,11 +215,10 @@ table.items tr.off td { color: var(--fg-faint); }
 .notes h3 { font-size: 12px; font-weight: 600; color: var(--fg-faint); }
 .ov-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .ov-row .v { font-variant-numeric: tabular-nums; }
-/* Charge HST beside the HST it changes (2026-12-01): one press turns this option's HST on or off. */
-.ov-hst .k { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.hst-toggle { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--card); color: var(--fg-dim); cursor: pointer; }
-.hst-toggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.hst-toggle:disabled { opacity: .6; cursor: default; }
+/* HST in two rows with their ticks (2026-12-01); "Set HST for all options…" small under them. */
+.ov-hst .k { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.ov-hst .k .faint { font-size: 12px; }
+.ov-hst-all { padding: 2px 16px 8px; text-align: right; border-bottom: 1px solid var(--line); }
 .ov-row.bullet .k::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
 .ov-total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; background: var(--accent); color: var(--accent-ink); font-weight: 600; border-radius: 0 0 var(--radius) var(--radius); }
 .ov-total .v { font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -2299,7 +2298,9 @@ table.items tr.subsect td, table.items.edit tr.subsect td {
 
 /* HST for all options (2026-11-04): the per-option switch with "Set HST for all options…" beside it, and its modal. */
 .hst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.hst-all-btn { color: var(--accent); font-weight: 600; }
+/* Small and grey, no blue (Albert, 2026-12-01: "very, very small… less prominent"; the confirmation stays, "just… not blue"). */
+.hst-all-btn { color: var(--fg-faint); font-weight: 400; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+.hst-all-btn:hover { color: var(--fg-dim); }
 .hst-all .card-b { display: grid; gap: 14px; overflow: auto; }
 .hst-all-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .hst-all-tbl th { text-align: left; font-size: 12px; font-weight: 500; color: var(--fg-dim); padding: 6px 8px; border-bottom: 1px solid var(--line-strong); }

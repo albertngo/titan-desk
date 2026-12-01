@@ -1026,6 +1026,14 @@ export function setSqftOk(q: EditorQuote, optionId: string, key: string | null):
   };
 }
 
+/**
+ * HST on every material line of an option at once (Albert, 2026-12-01: "HST materials is one section (it's like one line
+ * item)"): ticks or clears each line's own box. Other options and lines are untouched.
+ */
+export function setMaterialsHst(q: EditorQuote, optionId: string, on: boolean): EditorQuote {
+  return mapOption(q, optionId, (o) => ({ ...o, lines: o.lines.map((l) => (sectionOf(l) === "Materials" ? { ...l, noHst: !on } : l)) }));
+}
+
 export function setOptionHst(q: EditorQuote, optionId: string, on: boolean): EditorQuote {
   return { ...q, options: q.options.map((o) => (o.id === optionId ? { ...o, showHst: on } : o)) };
 }

@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "HST in two rows: materials, and labour and the rest",
+    details: [
+      "The totals under the line items now show HST on materials and HST on labour and the rest, each with its own tick, what it is charged on and what it adds. Ticking materials sets every material line at once; labour is this option's HST, as before. They replace the Charge HST button.",
+      "Set HST for all options is now small grey text under them, and its confirmation is no longer blue.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Charge HST beside the HST, and clearer schedule names",
     details: [
       "Charge HST is now a button right beside the HST figure in the totals under the line items, with Set HST for all options next to it. It still changes this option only.",
