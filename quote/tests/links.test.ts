@@ -45,8 +45,10 @@ function hardwoodQuote(): { q: EditorQuote; opt: string; install: string; floor:
 describe("what an install lays, and what fits it (2026-11-30)", () => {
   it("reads the Rate Card's install rows", () => {
     expect(installKind({ spec: "SOLID HARDWOOD - T&G (Nail + Full Gluedown)", description: "" })).toBe("hardwood-tg");
-    expect(installKind({ spec: "ENGINEERED - Click", description: "" })).toBe("engineered-click");
-    expect(installKind({ spec: "VINYL / LAMINATE - Click", description: "" })).toBe("resilient-click");
+    // One click install for vinyl, laminate and engineered (2026-12-01).
+    expect(installKind({ spec: "ENGINEERED - Click", description: "" })).toBe("click-any");
+    expect(installKind({ spec: "VINYL / LAMINATE / ENGINEERED - Click", description: "" })).toBe("click-any");
+    expect(installKind({ spec: "VINYL / LAMINATE - Click", description: "" })).toBe("click-any");
     expect(installKind({ spec: "VINYL | LAMINATE | ENG - Click", description: "" })).toBe("click-any");
     expect(installKind({ spec: "Herringbone. - 3/4\" (Staple + Glue Assist)", description: "" })).toBe("herringbone-wood");
     expect(installKind({ spec: "GLUE - Vinyl Full Gluedown", description: "" })).toBe("vinyl-glue");
@@ -71,7 +73,11 @@ describe("what an install lays, and what fits it (2026-11-30)", () => {
     expect(fits({ spec: "SOLID HARDWOOD - T&G", description: "" }, prod("ENG5", "Oak 5in", 6), facts).ok).toBe(true);
     // A click engineered plank never goes on a T&G install.
     expect(fits(tg, { sourceKind: "rate", sourceId: "recRateMat0000001", spec: "Engineered (Click)", description: "Engineered (Click)" }, facts).ok).toBe(false);
-    // Not knowing what either is never blocks.
+    // A click install takes an engineered click plank as well as vinyl (2026-12-01).
+    const click = { spec: "VINYL / LAMINATE / ENGINEERED - Click", description: "" };
+    expect(fits(click, { sourceKind: "rate", sourceId: "recRateMat0000001", spec: "Engineered (Click)", description: "Engineered (Click)" }, facts).ok).toBe(true);
+    expect(fits(click, vinyl, facts).ok).toBe(true);
+        // Not knowing what either is never blocks.
     expect(fits({ spec: null, description: "Special install" }, vinyl, facts).ok).toBe(true);
   });
 

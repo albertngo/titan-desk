@@ -65,12 +65,9 @@ export function isLinkableInstall(l: Pick<EditorLine, "section" | "lineType" | "
 export function installKind(l: Words): InstallKind | null {
   const t = (l.spec || l.description || "").toLowerCase();
   if (/herringbone/.test(t)) return /click/.test(t) ? "herringbone-click" : "herringbone-wood";
-  if (/click/.test(t)) {
-    if (/(vinyl|lvp|laminate)/.test(t) && /\beng/.test(t)) return "click-any";
-    if (/(vinyl|lvp|laminate)/.test(t)) return "resilient-click";
-    if (/engineer/.test(t)) return "engineered-click";
-    return null;
-  }
+  // Every click install lays any click floor, vinyl, laminate or engineered (Albert, 2026-12-01: "fold in vinyl laminate
+  // click install to include engineer as well, as they will be the same, so that it will accept all types of click").
+  if (/click/.test(t)) return "click-any";
   if (/hardwood/.test(t) && /t&g|tongue/.test(t)) return "hardwood-tg";
   if (/vinyl/.test(t) && /glue ?down|gluedown/.test(t)) return "vinyl-glue";
   if (/\btiles?\b/.test(t)) return "tile";

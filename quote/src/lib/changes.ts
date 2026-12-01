@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "One click install for vinyl, laminate and engineered",
+    details: [
+      "The click install is now Vinyl / laminate / engineered click install, at the same rate, and any click flooring (vinyl, laminate or engineered click) can be linked to it or offered on it. The quick form's Engineered Click uses it too, and still starts on the Engineered (Click) material.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "HST in two rows: materials, and labour and the rest",
     details: [
       "The totals under the line items now show HST on materials and HST on labour and the rest, each with its own tick, what it is charged on and what it adds. Ticking materials sets every material line at once; labour is this option's HST, as before. They replace the Charge HST button.",

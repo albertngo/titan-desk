@@ -915,8 +915,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   waste stays its own and a whole-boxes rounding stays until the install changes. A new material on an option with exactly
   one install is linked to it when it fits (`autoLink()`); the quick form links its tied material the same way
   (`buildPreliminary()`). The install line says where its square feet flow. Older quotes are not linked on open.
-  **Wrong type, blocked:** `installKind()` reads the Rate Card spec (hardwood T&G, engineered click, vinyl/laminate click,
-  the vinyl/laminate/eng click row, herringbone 3/4" or click, vinyl glue-down, tile) and `floorType()` / `profileOf()` the
+  **Wrong type, blocked:** `installKind()` reads the Rate Card spec (hardwood T&G, any click install, herringbone 3/4" or
+  click, vinyl glue-down, tile; every non-herringbone click install lays vinyl, laminate or engineered click since
+  2026-12-01, vault `05_decisions/2026-12-01-quote-one-click-install`: the Rate Card's VINYL / LAMINATE - Click rows were
+  renamed VINYL / LAMINATE / ENGINEERED - Click, and the quick form's Engineered Click choice links them, still suggesting
+  Engineered (Click); ENGINEERED - Click stays active for the quotes that use it) and `floorType()` / `profileOf()` the
   catalogue's **Category** and **Install profile** (Master Flooring Catalogue, read through `productFacts()` with box size
   and **Width (in)**; the picker hands the product's own), else the line's words. `fits()`: solid and engineered hardwood
   on either hardwood T&G install (Albert), never a click plank there; not knowing either side never blocks. The select
