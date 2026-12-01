@@ -232,12 +232,12 @@ describe("deposits and paid on completion (Albert, 2026-11-28)", () => {
     expect(depositReminderFor({ start: null }, plan3(0), "2026-12-05", [test], "2026-12-11", false)).toBe(false);
   });
 
-  it("paid on completion: no second-payment or ready reminder, and a follow-up two months after the end", () => {
+  it("paid on completion: no second-payment or ready reminder, and a follow-up a month after the end", () => {
     expect(onCompletionPlan(onCompletion)).toBe(true);
     expect(onCompletionPlan(stages)).toBe(false);
     const p = planProgress(onCompletion, 1000, 0);
     expect(reminderFor({ start: "2026-12-01", end: null }, p, [], TODAY, true)).toBeNull();
-    expect(completionFollowUp({ end: "2026-12-01" }, p)).toBe("2027-01-30");
+    expect(completionFollowUp({ end: "2026-12-01" }, p)).toBe("2026-12-31");
     expect(completionFollowUp({ end: "2026-12-01" }, planProgress(onCompletion, 1000, 1000))).toBeNull();
     expect(completionFollowUp({ end: "2026-12-01" }, plan3(0))).toBeNull();
   });

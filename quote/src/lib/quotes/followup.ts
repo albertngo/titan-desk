@@ -1010,7 +1010,7 @@ const AUTO_PER_RUN = 10;
 /**
  * Stage 2 (built 2026-11-09, off until Albert switches QUOTE_AUTO_FOLLOWUPS on): the routine measured follow-ups go
  * on their own, each only when `autoBlock()` finds nothing in the way, written from a brief that is current, from
- * the quote's last sender. Called hourly by .github/workflows/quote-followups.yml.
+ * the quote's last sender. Called hourly by Vercel's cron (quote/vercel.json, since 2026-12-01).
  */
 export type AutoRunResult = { ok: true; sent: number; skipped: number; notes: string[] } | { ok: false; status: number; message: string };
 

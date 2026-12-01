@@ -1534,8 +1534,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     stage's "when" says completion) gets no automatic payment message at all: no deposit, second or ready reminder.
     - The buttons still work.
     - Its rows say "Paid on completion".
-    - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
-      months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
+    - On Complete, with a balance, the follow-up comes due 30 days after the end ("Follow up from …", then "Follow up: a
+      month since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months;
+      2026-12-01: "make it 1 month and applies to amica in practice" (was 60 days).
     - **The "Paid on completion" plan** (editor's payment schedule, `PRESETS.completion`): one stage, "Payment in full",
       within 48 hours of completion, the balance, nothing up front. `paidOnCompletion()` in
       `src/lib/pricing/schedule.ts` is the one test, used by the reminders above and by the customer's words.
@@ -1800,11 +1801,36 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   **Requested, not paid** and Won **Second payment requested**; each leaves when Notion's payments clear it. Step 2b, the
   automatic reminder (3+ installments: the second on the start day; 2 installments: the final to have ready), is not
   built. Tested in `tests/paymentRequest.test.ts`; pinned in `tests/boundary.test.ts`.
+- **The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`:
+  "yes build them"; "No 'fix' wording please").** `finalAsk()` in `src/lib/projects/request.ts`, used by the Request card
+  (`RequestPayment`, from the project's Work Order Statuses) and by `requestPayment()` (work orders read from the project
+  page the moment it goes, `projectFacts()`). On a 3+ installment plan whose payments due by day one aren't all in:
+  `workOrder` (an open QA work order, not Done or Dropped) asks only for what is behind and holds the rest as the final,
+  "due once the work order is complete and you're happy with everything", logged with `held`; `behind` (none on file) asks
+  for the whole balance shown as Behind and Final, "If anything still needs our attention, just let us know." Otherwise
+  the final is unchanged. Tested in `tests/finalAsk.test.ts`; the words never say "fix".
+- **The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-carries-second-payment` and
+  `-day-one-text-details`: "it always goes out regardless of the payment statuses ... but rather as a goodwill text").**
+  It replaces the automatic second-payment and "ready" reminders below (`reminderFor()` is no longer called by the run;
+  the Request buttons are unchanged). `runPaymentReminders()` sends it on the project's Confirmed Start Date, from 8 am to
+  noon Toronto, any day (`dayOneWindow()`; the payments cron runs at :20 from 12:00 UTC so 8:20 am lands in both EST and
+  EDT), once per project (`dayOneDue()`, kind `dayone` on Quotes → Payment Requests). A text only, as the office, through
+  the office's own GHL number; test until Settings' "Payment requests go to customers" is on. Paid on completion jobs get
+  it too. The words are `dayOneText()` in `src/lib/projects/dayOne.ts`, tested in `tests/dayOne.test.ts`:
+  - Arrival, "unless otherwise stated": a condo gets "at your booked elevator time", a house or townhome "close to
+    10:30 am" (Albert, same day), from the quote's Notes line "Building: …" (`buildingOf()`); unknown says both.
+  - A house (or unknown) gets the driveway line: cleared "for our truck to back in and offload, or for the bin to be
+    dropped if there is one". Everyone gets: mention furniture or anything to cover, and clear rooms and the walkway.
+  - The PM's name and Titan Team Phone (`pmFor()` now carries `phone`), then the payment reminder under it.
+  - The payment follows the plan, never the payments (`dayOnePayment()`): 3+ installments, "your second payment of $X is
+    due by the end of today ... If you've already sent it, thank you, and please ignore this part" (the scheduled amount
+    of the stages between the deposit and the final); 2 installments, "your final payment of $X will be due when we
+    finish"; Paid on completion, none.
 - **Automatic payment reminders (Albert, 2026-11-27, step 2b; vault `05_decisions/2026-11-27-quote-payment-request-
   buttons-and-auto-second`: "the second payment should be a reminder from office probably automatic"; "send even the 2nd
   request even IF the job is 1 day. If there is only 2 payments; then we can STILL send the reminder for the second payment
   to be READY when the project finishes").** `runPaymentReminders()` in `src/lib/quotes/paymentRequest.ts`, at
-  `/api/followups/payments`, called hourly by `.github/workflows/quote-followups.yml` with the follow-ups' key
+  `/api/followups/payments`, called hourly by Vercel's cron (since 2026-12-01; `CRON_SECRET`, then the follow-ups' key; the workflow is manual only) with the follow-ups' key
   (`QUOTE_FOLLOWUP_KEY`, checked in the route and again in the run; the proxy already lets `/api/followups` through). Who is
   due is `reminderFor()` in `src/lib/projects/request.ts`, from the first day on site (Confirmed Start Date) until the
   project's end date: a plan of **3+ installments** gets the second-payment request while what is due by the first day

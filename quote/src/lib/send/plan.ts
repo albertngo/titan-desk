@@ -1125,6 +1125,11 @@ export type PaymentAsk = {
   count?: number;
   /** On a "ready" reminder: the day the project should finish, when Notion has it (YYYY-MM-DD). */
   endsOn?: string | null;
+  /**
+   * On a final request (2026-12-01, `finalAsk()`): behind on the second payment, with an open work order (only the
+   * behind amount asked, the rest held) or without one (both shown, both due now). Absent when up to date.
+   */
+  final?: { case: "workOrder" | "behind"; behind: number; held: number } | null;
   /** What is asked for now. */
   due: number;
   total: number;
@@ -1148,11 +1153,18 @@ const askLead = (ask: PaymentAsk) =>
       : `Your project is under way. As set out in your payment plan, your second payment of ${cad.format(ask.due)} is due now.`
     : ask.kind === "ready"
       ? `Your project is under way. Your final payment of ${cad.format(ask.due)} will be due when we finish${ask.endsOn ? `, which we expect on ${longDate(ask.endsOn)}` : ""}. Nothing is due today; this is just so it's ready.`
-      : `Your project is complete. Thank you for choosing us! The balance of ${cad.format(ask.due)} is now due.`;
+      : ask.final?.case === "workOrder"
+        ? `We see you have an open work order, and we're looking after it: it's being reviewed and scheduled now. Your ${behindNoun(ask)} of ${cad.format(ask.final.behind)} hasn't come in yet, so please bring that up to date. The last ${cad.format(ask.final.held)} stays as your final payment, due once the work order is complete and you're happy with everything.`
+        : ask.final?.case === "behind"
+          ? `Your project is complete, thank you for choosing us! You're behind on a payment: your ${behindNoun(ask)} of ${cad.format(ask.final.behind)} is still outstanding. Your final payment of ${cad.format(ask.final.held)} is also due now, for ${cad.format(ask.due)} in total. If anything still needs our attention, just let us know.`
+          : `Your project is complete. Thank you for choosing us! The balance of ${cad.format(ask.due)} is now due.`;
+
+/** What a final request that is behind names (2026-12-01): the second payment, or the deposit and second payment. */
+const behindNoun = (ask: PaymentAsk) => (ask.depositToo ? "deposit and second payment" : "second payment");
 
 export function paymentRequestEmailMessage(copy: CustomerCopy, ask: PaymentAsk, to: { contactId: string; firstName: string | null }, ctx: { etransfer: string }, sender: Sender | null = null, options: { emailFrom?: string | null; cc?: string[]; attach?: boolean } = {}): GhlMessage {
   const hi = greetingName(to.firstName);
-  const noun = ask.kind === "deposit" ? "deposit" : ask.kind === "second" ? (ask.depositToo ? "deposit and second payment" : "second payment") : "final payment";
+  const noun = ask.kind === "deposit" ? "deposit" : ask.kind === "second" || ask.final?.case === "workOrder" ? (ask.depositToo ? "deposit and second payment" : "second payment") : "final payment";
   const test = ask.testFor ? `[Test for ${ask.testFor}] ` : "";
   const subject = ask.kind === "ready" ? `${test}Your final payment for ${copy.quoteNumber}, ${copy.company.name}: due when we finish` : `${test}Your ${noun} for ${copy.quoteNumber}, ${copy.company.name}`;
   const preheader = ask.kind === "ready" ? `${cad.format(ask.due)} due when we finish. Nothing is due today.` : `${cad.format(ask.due)} due now. Total ${cad.format(ask.total)}, paid so far ${cad.format(ask.paid)}.`;
@@ -1162,13 +1174,15 @@ export function paymentRequestEmailMessage(copy: CustomerCopy, ask: PaymentAsk, 
   const rows = [
     `<tr>${cell("Project total")}${cell(cad.format(ask.total), true)}</tr>`,
     `<tr>${cell("Paid so far")}${cell(cad.format(ask.paid), true)}</tr>`,
+    ...(ask.final?.case === "behind" ? [`<tr>${cell(`Behind (${behindNoun(ask)})`)}${cell(cad.format(ask.final.behind), true)}</tr>`, `<tr>${cell("Final payment")}${cell(cad.format(ask.final.held), true)}</tr>`] : []),
     `<tr>${cell(ask.kind === "ready" ? "Due when we finish" : "Due now", false, true)}${cell(cad.format(ask.due), true, true)}</tr>`,
+    ...(ask.final?.case === "workOrder" ? [`<tr>${cell("Final, once the work order is complete")}${cell(cad.format(ask.final.held), true)}</tr>`] : []),
   ].join("");
   const signoff = sender?.firstName ? `${esc(sender.firstName)} &middot; ${esc(copy.company.name)}` : `The ${esc(copy.company.name)} team`;
   const body =
     row(
       eyebrow(`${esc(copy.quoteNumber)} &middot; ${esc(noun)}`) +
-        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, your` : "Your"} ${esc(noun)} ${ask.kind === "ready" ? "is due when we finish" : ask.kind === "second" && ask.depositToo ? "are due" : "is due"}.</h1>` +
+        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, your` : "Your"} ${esc(noun)} ${ask.kind === "ready" ? "is due when we finish" : (ask.kind === "second" || ask.final?.case === "workOrder") && ask.depositToo ? "are due" : "is due"}.</h1>` +
         para(esc(askLead(ask))),
       "40px 40px 16px",
     ) +
@@ -1206,7 +1220,11 @@ const textLead = (ask: PaymentAsk) =>
       : "Your project is under way, and your second payment is due now."
     : ask.kind === "ready"
       ? `Your project is under way. Your final payment will be due when we finish${ask.endsOn ? `, which we expect on ${longDate(ask.endsOn)}` : ""}. Nothing is due today; this is just so it's ready.`
-      : "Your project is complete. Thank you for choosing us! Your final payment is due now.";
+      : ask.final?.case === "workOrder"
+        ? `We see you have an open work order, and we're looking after it: it's being reviewed and scheduled now. Your ${behindNoun(ask)} hasn't come in yet, so please bring that up to date. The rest stays as your final payment, due once the work order is complete and you're happy with everything.`
+        : ask.final?.case === "behind"
+          ? "Your project is complete. Thank you for choosing us! You're behind on a payment, and your final payment is also due now. If anything still needs our attention, just let us know."
+          : "Your project is complete. Thank you for choosing us! Your final payment is due now.";
 
 /**
  * The payment request text (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-payment-text-totals-and-references):
@@ -1224,7 +1242,9 @@ export function paymentRequestSmsMessage(copy: CustomerCopy, ask: PaymentAsk, to
     "",
     `Total bill: ${cad.format(ask.total)}`,
     `Total paid so far: ${cad.format(ask.paid)}${typeof n === "number" ? ` (${n} payment${n === 1 ? "" : "s"})` : ""}`,
+    ...(ask.final?.case === "behind" ? [`Behind (${behindNoun(ask)}): ${cad.format(ask.final.behind)}`, `Final payment: ${cad.format(ask.final.held)}`] : []),
     `${ask.kind === "ready" ? "Owing when we finish" : "Total owing now"}: ${cad.format(ask.due)} (${how})`,
+    ...(ask.final?.case === "workOrder" ? [`Final, once the work order is complete: ${cad.format(ask.final.held)}`] : []),
   ];
   const doc = ask.doc ? `\n\nYour ${ask.doc.title.toLowerCase()}:\n${ask.doc.pdfUrl}` : "";
   return { type: "SMS", contactId: to.contactId, message: lines.map((l) => (l ? gsmPlain(l) : "")).join("\n") + doc };

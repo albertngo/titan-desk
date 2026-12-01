@@ -101,7 +101,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Invoices and receipts (Albert, 2026-10-30).
 - Statement until paid in full, then Receipt (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-statement-until-paid-then-receipt`): the R- document's title follows its balance; number and file name unchanged.
 - How the documents go out, and the payment text (Albert, 2026-11-28): statement projects text first, no link, email manual and link only; invoices text and email with the link; the text shows Total bill / paid so far / owing now; references on invoices only.
-- Deposit reminders and paid on completion (Albert, 2026-11-28): automatic deposit reminder 7 days before the start (skipped if the acceptance or a reminder already landed that week), or 5 days after acceptance for a job with no start date; the "Paid on completion" plan (editor preset) gets no automatic payment messages, customer words with no deposit, and a 2-month follow-up.
+- Deposit reminders and paid on completion (Albert, 2026-11-28): automatic deposit reminder 7 days before the start (skipped if the acceptance or a reminder already landed that week), or 5 days after acceptance for a job with no start date; the "Paid on completion" plan (editor preset) gets no automatic payment messages, customer words with no deposit, and a follow-up a month after the end (2 months until 2026-12-01; AMICA in practice).
 - The HST flips after a number was issued (Albert, 2026-10-31,
 - An overpayment can read as Paid in full (Albert, 2026-10-31: "in case it backfires on us, I would rather it be paid in full").
 - Photos (Albert, 2026-10-30: "display all those photos with their proper timestamps and descriptions, mirroring company cam itself").
@@ -116,7 +116,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Value, Follow up and the strip on All quotes (Albert, 2026-11-07: "Build value, follow up filter and summary strip").
 - Won, Complete and collecting (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-complete-filter-and-final-payment`): Complete after Won from the Notion end date, Ready to Collect mirrored, second payment due, the payment plan popout. Read only.
 - +C/O, the quick change order (Albert, 2026-11-27, step 3): lines added from Won and Complete to the project's change through Make a change and the editor's save; a Draft to review and send for the record.
+- The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-details`): 8 am on the start day, what to expect and prepare, the PM and their phone, the plan's day-one payment reminder whatever was paid; replaces the automatic second-payment and "ready" reminders. `src/lib/projects/dayOne.ts`.
 - Automatic payment reminders (Albert, 2026-11-27, step 2b): hourly from the first day on site, the second payment on 3+ installments or the final-ready reminder on 2, as the office, once per project, test until Settings says customers.
+- The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`): behind on the second payment with an open work order asks only for what is behind and holds the rest; with none, Behind and Final shown apart, both due; never "fix". `finalAsk()`.
 - Request payment (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-payment-request-buttons-and-auto-second`): 2nd and final payment requests from Won and Complete, email and text, test to the sender until Settings turns it on.
 - Follow up (Albert, 2026-11-07; vault `05_decisions/2026-11-07-quote-follow-up-worklist`: "a place where we can 'followup'… a brief or a s…
 - The follow-up score (Albert, 2026-11-09; vault `05_decisions/2026-11-07-quote-follow-up-worklist`, addendum 2026-11-09: "handle the preliminaries automatically; notify IF human intervention is best").
@@ -243,7 +245,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    Airtable and is reached only from `src/app/c/`.
 2c'''. **A fourth path without a sign-in: `/api/followups` (Albert, 2026-11-09: "I like the app sending out the
    messages… make this a norm for the measured quote").** Stage 2 of the app's measured follow-ups, called hourly by
-   `.github/workflows/quote-followups.yml`. The route and `runAutoFollowUps()` in `src/lib/quotes/followup.ts` check
+   Vercel's cron (`quote/vercel.json`, since 2026-12-01, `GET` with `CRON_SECRET`, checked by `cronOk()` in `src/lib/cron.ts`;
+   `.github/workflows/quote-followups.yml` is now its manual Run button only). The route and `runAutoFollowUps()` in `src/lib/quotes/followup.ts` check
    `QUOTE_FOLLOWUP_KEY` first (constant-time; unset = off), and it sends nothing unless `QUOTE_AUTO_FOLLOWUPS` is exactly
    `on`, which is Albert's switch, flipped only as a dated vault decision. It sends only a text or an email to the
    customer (`deliver()`), only rows `autoBlock()` in `src/lib/followup/autosend.ts` clears (measured, due, a current
@@ -255,7 +258,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `runRecheck()`, same key: it sends nothing, writes Quotes → Follow Up and a History line, and adds a price given
    outside the app only through `src/lib/quotes/outside.ts` (one option, one line, a Draft only). **The automatic payment
    reminder (2026-11-27)** is `/api/followups/payments`, `runPaymentReminders()` in `src/lib/quotes/paymentRequest.ts`, same
-   key, called by the same workflow: as the office only, writes only Quotes → Payment Requests and a history line, and
+   key, called by its own Vercel cron (2026-12-01): as the office only, writes only Quotes → Payment Requests and a history line, and
    reaches a customer only once Settings' "Payment requests go to customers" is on (until then the office's own GHL
    contact). Since 2026-11-28 it also sends the deposit reminder, and nothing for a contract paid on completion. `tests/boundary.test.ts` pins all of this.
 2d. **Customer links live on the customer deployment only.** There the proxy serves `/c/<token>`
@@ -292,7 +295,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    list of contractors: one query of Titan Team, and since the same day one write, creating a Titan Team row for a
    contractor named on a quote (Name, Role, Active), imported only by `src/lib/quotes/payouts.ts`,
    `src/lib/notion/projectCosts.ts` and `src/lib/quotes/newContractor.ts`; never from the payout card), `src/lib/notion/projectStatus.ts` (since 2026-11-27, the Won and Complete views on All quotes and
-   payment requests: queries of Titan Projects and Titan Team and one project page read for its PM, never a write,
+   payment requests: queries of Titan Projects and Titan Team and one project page read for its PM and (2026-12-01) its work orders, never a write,
    imported only by `src/lib/quotes/projects.ts` and `src/lib/quotes/paymentRequest.ts`), `src/lib/notion/projectCosts.ts` (the only Project Costs writer:
    only lines carrying its card mark, never once paid; called only from `src/lib/quotes/payouts.ts`) and
    `src/lib/projectWeek/run.ts` (deletes blocks only on an installer's page under the boards page; on a Titan Team row sets

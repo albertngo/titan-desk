@@ -51,7 +51,8 @@ repo with Root Directory `quote`. Rules for changing it: `CLAUDE.md` in this fol
 | `QUOTE_MAKE_GHL_HOOK` | the "Quote app → GHL" Make webhook address. Set only once that scenario is on |
 | `QUOTE_MAKE_GHL_KEY` | the shared key that scenario's filters check. Kept in Make and Vercel only |
 | `QUOTE_ALERT_TO` | the WhatsApp number hot follow-up alerts go to (2026-11-09), through the scenario's `alert` route. A test number until Albert switches it. Unset = alerts off |
-| `QUOTE_FOLLOWUP_KEY` | the key `.github/workflows/quote-followups.yml` sends to `/api/followups` (2026-11-09), also a GitHub secret. Unset = the run is off |
+| `QUOTE_FOLLOWUP_KEY` | the key `/api/followups` and `/api/followups/payments` check (2026-11-09); the workflow's manual Run button sends it, also a GitHub secret. Unset = the run is off |
+| `CRON_SECRET` | Vercel's cron sends it as `Authorization: Bearer` to `/api/followups`, `/api/followups/payments` (hourly, 2026-12-01) and `/api/project-week` (nightly). Staff deployment only. Unset = the crons are refused |
 | `QUOTE_AUTO_FOLLOWUPS` | Albert's switch for automatic measured follow-ups: exactly `on`, else off. Flip only as a dated vault decision |
 | `QUOTE_ADMIN_EMAILS` | who may open `/performance` (2026-11-10), comma-separated; they must also be on `QUOTE_ALLOWED_EMAILS`. Empty = nobody |
 | `QUOTE_MAKE_BOOKING_HOOK` | the address of Make 3453735's webhook (the one GHL's Estimate Scheduled workflow calls), for **Create CompanyCam + folder** (2026-11-16). Set it only after that scenario's first request passes `quoteRecordId` and `manual` on to `/api/booking`: without that, the run would be read as a booking and confirm the site. Unset = the button says it's off |

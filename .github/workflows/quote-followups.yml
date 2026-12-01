@@ -1,14 +1,13 @@
 name: Quote follow-ups
 
 # The app sends measured follow-ups (Albert, 2026-11-09; vault 05_decisions/2026-11-07-quote-follow-up-worklist,
-# round 3). Stage 2: every hour, 9am to 7pm Toronto, Monday to Saturday, the staff quote app sends the routine
-# follow-ups that pass every guardrail, at /api/followups. This only calls it. It sends nothing until Albert sets
-# QUOTE_AUTO_FOLLOWUPS=on on the staff deployment, and the run itself is off until both secrets are set. The app
-# checks the Toronto hour and day again, so the UTC schedule below may run a little wide.
+# round 3) and the automatic payment reminders (2026-11-27). Since 2026-12-01 Vercel's cron calls both every hour
+# (quote/vercel.json; vault 05_decisions/2026-12-01-follow-up-run-on-vercel-cron): GitHub's schedule ran about twice a
+# day, mostly at night, outside the 9 am to 7 pm Toronto window. This workflow is now the manual Run button only, with
+# no schedule, so the two never both send. The app checks the Toronto hour and day itself, and sends nothing until
+# Albert's Settings switches allow it.
 
 on:
-  schedule:
-    - cron: "15 13-23 * * 1-6"
   workflow_dispatch:
 
 concurrency:

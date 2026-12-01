@@ -21,6 +21,50 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Request final payment follows a missed second payment and open work orders",
+    details: [
+      "When a job's second payment never came in, the final request now says so. With a work order open, it asks only for what is behind and keeps the rest as the final payment, due once the work order is complete. With no work order on file, it shows what is behind and the final separately, both due now.",
+      "The Request final payment card says which of these will go, with the amounts, before you send. An up-to-date job's final request is unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Paid on completion jobs come up for follow-up after a month",
+    details: [
+      "On Won and Complete, a Paid on completion job (AMICA, in practice) now shows Follow up on the final payment a month after its end date, not two.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "The first-day text says close to 10:30 am for a house",
+    details: [
+      "A house or townhome's first-day text now says the crew will arrive close to 10:30 am, unless otherwise stated, instead of between 10:30 and 11 am.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "A first-day text at 8 am replaces the second-payment reminder",
+    details: [
+      "On a job's first day on site, the customer gets a text from the office at 8 am: when the crew arrives (the booked elevator time for a condo, 10:30 to 11 am for a house, unless otherwise stated), the driveway cleared for the truck or the bin, mention anything they'd like covered, and rooms and the walkway cleared.",
+      "It names the project manager with their phone from Titan Team. On a plan of 3 or more payments it reminds them the second payment is due by the end of the day (\"if you've already sent it, please ignore this part\"); on 2 payments, that the final is due when we finish; on Paid on completion, nothing about payment.",
+      "It goes whatever the payments show, once per job, and is in test (to the office's own contact) until Settings' Payment requests go to customers is on. The separate automatic second-payment and \"have the final ready\" reminders no longer go; the Request buttons on Won and Complete are unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "fixed",
+    title: "Follow-ups and payment reminders check every hour",
+    details: [
+      "The app now checks for follow-ups and payment reminders to send every hour from 9 am to 7 pm, Monday to Saturday. Before, the check often ran only at night, outside those hours, so little went out on time.",
+      "What gets sent, and the Settings switches that allow it, are unchanged.",
+    ],
+  },
+  {
     date: "2026-11-30",
     kind: "changed",
     title: "Duplicate quote and Create CompanyCam + folder are in the ⋯ menu",
