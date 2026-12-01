@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "changed",
+    title: "A first-day text at 8 am replaces the second-payment reminder",
+    details: [
+      "On a job's first day on site, the customer gets a text from the office at 8 am: when the crew arrives (the booked elevator time for a condo, 10:30 to 11 am for a house, unless otherwise stated), the driveway cleared for the truck or the bin, mention anything they'd like covered, and rooms and the walkway cleared.",
+      "It names the project manager with their phone from Titan Team. On a plan of 3 or more payments it reminds them the second payment is due by the end of the day (\"if you've already sent it, please ignore this part\"); on 2 payments, that the final is due when we finish; on Paid on completion, nothing about payment.",
+      "It goes whatever the payments show, once per job, and is in test (to the office's own contact) until Settings' Payment requests go to customers is on. The separate automatic second-payment and \"have the final ready\" reminders no longer go; the Request buttons on Won and Complete are unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "fixed",
     title: "Follow-ups and payment reminders check every hour",
     details: [

@@ -1800,6 +1800,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   **Requested, not paid** and Won **Second payment requested**; each leaves when Notion's payments clear it. Step 2b, the
   automatic reminder (3+ installments: the second on the start day; 2 installments: the final to have ready), is not
   built. Tested in `tests/paymentRequest.test.ts`; pinned in `tests/boundary.test.ts`.
+- **The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-carries-second-payment` and
+  `-day-one-text-details`: "it always goes out regardless of the payment statuses ... but rather as a goodwill text").**
+  It replaces the automatic second-payment and "ready" reminders below (`reminderFor()` is no longer called by the run;
+  the Request buttons are unchanged). `runPaymentReminders()` sends it on the project's Confirmed Start Date, from 8 am to
+  noon Toronto, any day (`dayOneWindow()`; the payments cron runs at :20 from 12:00 UTC so 8:20 am lands in both EST and
+  EDT), once per project (`dayOneDue()`, kind `dayone` on Quotes → Payment Requests). A text only, as the office, through
+  the office's own GHL number; test until Settings' "Payment requests go to customers" is on. Paid on completion jobs get
+  it too. The words are `dayOneText()` in `src/lib/projects/dayOne.ts`, tested in `tests/dayOne.test.ts`:
+  - Arrival, "unless otherwise stated": a condo gets "at your booked elevator time", a house or townhome "between 10:30
+    and 11 am", from the quote's Notes line "Building: …" (`buildingOf()`); unknown says both.
+  - A house (or unknown) gets the driveway line: cleared "for our truck to back in and offload, or for the bin to be
+    dropped if there is one". Everyone gets: mention furniture or anything to cover, and clear rooms and the walkway.
+  - The PM's name and Titan Team Phone (`pmFor()` now carries `phone`), then the payment reminder under it.
+  - The payment follows the plan, never the payments (`dayOnePayment()`): 3+ installments, "your second payment of $X is
+    due by the end of today ... If you've already sent it, thank you, and please ignore this part" (the scheduled amount
+    of the stages between the deposit and the final); 2 installments, "your final payment of $X will be due when we
+    finish"; Paid on completion, none.
 - **Automatic payment reminders (Albert, 2026-11-27, step 2b; vault `05_decisions/2026-11-27-quote-payment-request-
   buttons-and-auto-second`: "the second payment should be a reminder from office probably automatic"; "send even the 2nd
   request even IF the job is 1 day. If there is only 2 payments; then we can STILL send the reminder for the second payment

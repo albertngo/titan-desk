@@ -20,7 +20,7 @@ export type RequestKind = "second" | "final";
  * What the log keeps: a request from a button, or (2026-11-27, step 2b) the automatic reminder. "ready" is the reminder on
  * a two-installment plan: the final payment, to have ready when the project finishes, not due yet.
  */
-export type LogKind = RequestKind | "ready" | "deposit";
+export type LogKind = RequestKind | "ready" | "deposit" | "dayone";
 
 export const REQUEST_WORDS: Record<RequestKind, { button: string; title: string; noun: string }> = {
   second: { button: "Request 2nd payment", title: "Request second payment", noun: "second payment" },
@@ -46,7 +46,8 @@ export type PaymentRequest = {
   test: boolean;
 };
 
-const KINDS: readonly LogKind[] = ["second", "final", "ready", "deposit"];
+/** "dayone" (2026-12-01): the first-day text, src/lib/projects/dayOne.ts. Its amount is the plan's payment it mentions, or 0. */
+const KINDS: readonly LogKind[] = ["second", "final", "ready", "deposit", "dayone"];
 /** The log keeps the newest this many; older ones are in the version history. */
 export const KEEP = 40;
 
@@ -103,7 +104,9 @@ export function requestProblem(kind: RequestKind, plan: PlanProgress | null, cha
 export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "email" | "text" | "test" | "as" | "cc" | "auto">, money: (n: number) => string): string {
   const how = [r.email ? "email" : null, r.text ? "text" : null].filter(Boolean).join(" and ");
   const what =
-    r.kind === "ready"
+    r.kind === "dayone"
+      ? `First-day text by ${how}${r.amount > 0 ? `, with the payment of ${money(r.amount)} in it` : ""}`
+      : r.kind === "ready"
       ? `Reminder to have the final payment of ${money(r.amount)} ready, by ${how}`
       : r.kind === "deposit"
         ? `Deposit of ${money(r.amount)} not in yet: reminder by ${how}`

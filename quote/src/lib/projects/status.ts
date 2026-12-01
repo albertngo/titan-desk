@@ -35,7 +35,7 @@ export type ProjectStatus = {
   /** Value Approx: what Notion tracks the balance against, used only when the quote has no contract in the app. */
   valueApprox: number | null;
   /** The Project Manager, by their Titan Team row (2026-11-27): cc'd on a payment request. Null when unset or not on the team. */
-  pm: { name: string; email: string } | null;
+  pm: { name: string; email: string; phone?: string } | null;
   payments: Payment[] | null;
 };
 
@@ -98,10 +98,11 @@ export const PROJECT_PROPS = {
 } as const;
 
 /** The PM's name and email from their Titan Team row (matched by Notion user), else null. */
-export function pmFor(pmIds: string[], team: { userIds?: string[]; name: string; email?: string | null }[]): { name: string; email: string } | null {
+export function pmFor(pmIds: string[], team: { userIds?: string[]; name: string; email?: string | null; phone?: string | null }[]): { name: string; email: string; phone?: string } | null {
   for (const id of pmIds) {
     const m = team.find((t) => (t.userIds ?? []).includes(id) && t.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.email));
-    if (m) return { name: m.name, email: m.email!.trim().toLowerCase() };
+    // Their Titan Team Phone (2026-12-01), for the first-day text; left off when blank.
+    if (m) return { name: m.name, email: m.email!.trim().toLowerCase(), ...(m.phone?.trim() ? { phone: m.phone.trim() } : {}) };
   }
   return null;
 }
