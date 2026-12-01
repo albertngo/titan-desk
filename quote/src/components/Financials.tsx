@@ -65,7 +65,8 @@ export function Financials({
   const across = (r: { lo: number; hi: number; n: number } | null, what: string, neg = false) =>
     r && (
       <Info label={`${what} across every pick`} align="right">
-        Across the {r.n} picks: <b>{neg && r.lo > 0 ? "−" : ""}{money(r.lo)}</b> to <b>{neg && r.hi > 0 ? "−" : ""}{money(r.hi)}</b>
+        Across the {r.n} picks: <b>{money(r.lo)}</b> to <b>{money(r.hi)}</b>
+        {neg ? " off" : ""}
       </Info>
     );
   const gpTone = t.marginPct === null ? null : t.marginPct >= MIN_MARGIN_PCT ? "good" : "warn";

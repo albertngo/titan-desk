@@ -1083,6 +1083,12 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .info .pc-i { width: 16px; height: 16px; font-size: 10px; }
 .info .pc-tipbox { width: 260px; text-align: left; white-space: normal; font-variant-numeric: tabular-nums; }
 .info-r .pc-tipbox { left: auto; right: 0; transform: none; }
+/* In Financials the (i)'s box spans the card under its row, so it is never cut off at the card's edge (2026-12-01). */
+.fin, .fin-parts li { position: relative; }
+.fin .info, .fin-parts .info { position: static; }
+.fin .info .pc-tipbox, .fin-parts .info .pc-tipbox { left: 12px; right: 12px; width: auto; transform: none; top: calc(100% - 8px); }
+/* The totals open upward: the pinned Financials column scrolls, so a box below its last row would be cut off. */
+.fin .info .pc-tipbox { top: auto; bottom: calc(100% - 10px); }
 .info-line { display: block; }
 .info-line + .info-line { margin-top: 4px; }
 /* Drag to order the floorings (Albert, 2026-12-01): the top one is shown first; ↑ ↓ on a phone (phone.css). */
