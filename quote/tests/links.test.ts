@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDiscount, addLine, blankQuote, buildCatalogue, lineFromEntry, manualLine, productLine, removeDiscount, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
+import { addDiscount, addLine, blankQuote, boxOf, buildCatalogue, roundToBoxes, lineFromEntry, manualLine, productLine, removeDiscount, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
 import { addChoice, addProblem, choicesOf, choiceLabel, inSlot, orderAlternatives, orderOptions, removeAlternative, slotsOf, startChoices, startProblem, syncChoices, MAX_COMBOS } from "../src/lib/editor/choices";
 import { autoLink, fits, floorType, followInstall, glueChip, glueForWidth, installKind, isLinkableInstall, linkMaterial, linkProblems, needsGlue, plankWidth, resetMethod, type FactsMap } from "../src/lib/editor/links";
 import type { MaterialRow, RateRow } from "../src/lib/quotes/types";
@@ -373,5 +373,55 @@ describe("choices on several installs (2026-11-30)", () => {
     expect(again.quote.options[1].lines[0].spec).toMatch(/Glue Assist/);
     expect(again.quote.options[1].lines[0].area).toBe("Main and hall");
     expect(again.notices).toEqual([]);
+  });
+});
+
+describe("whole boxes, always (2026-12-01)", () => {
+  // Albert: "a standard rule that the boxes always round up to the nearest box if there's a square foot per box".
+  const box = { [`rec${"ENG5".padEnd(14, "0")}`]: 25 };
+  function one() {
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, prod("ENG5", "Oak 5in", 6));
+    return { q, opt, id: q.options[0].lines[0].id };
+  }
+
+  it("rounds a changed line up to whole boxes, waste kept", () => {
+    const { q, opt, id } = one();
+    const next = roundToBoxes(q, updateLine(q, opt, id, { qty: 600 }), box);
+    // 600 sf + 10% = 660 sf = 26.4 boxes of 25: up to 27 boxes, 675 sf, so 613.64 sf before waste.
+    expect(next.options[0].lines[0].qty).toBe(613.64);
+    expect(next.options[0].lines[0].waste).toBe(0.1);
+    // Already whole: left alone.
+    expect(roundToBoxes(next, next, box)).toBe(next);
+  });
+
+  it("leaves lines nobody touched, so an older draft never moves", () => {
+    const { q, opt, id } = one();
+    const old = updateLine(q, opt, id, { qty: 600 });
+    expect(roundToBoxes(old, old, box)).toBe(old);
+  });
+
+  it("uses the sf per box typed on the line over the catalogue's", () => {
+    const { q, opt, id } = one();
+    const typed = updateLine(q, opt, id, { qty: 600, boxSf: 20 });
+    const next = roundToBoxes(q, typed, box);
+    // 660 sf in boxes of 20 = 33 boxes exactly: 600 stays.
+    expect(next.options[0].lines[0].qty).toBe(600);
+    expect(boxOf(next.options[0].lines[0], box)).toBe(20);
+    const back = updateLine(next, opt, id, { boxSf: undefined });
+    expect(roundToBoxes(next, back, box).options[0].lines[0].qty).toBe(613.64);
+  });
+
+  it("follows an install's new square feet up to whole boxes", () => {
+    let q = blankQuote();
+    const opt = q.options[0].id;
+    q = addLine(q, opt, { ...lineFromEntry(entry("ENGINEERED HARDWOOD - T&G"), "Install", "Crew A"), qty: 800 });
+    q = addLine(q, opt, prod("ENG5", "Oak 5in", 6));
+    const [install, floor] = q.options[0].lines.map((l) => l.id);
+    q = linkMaterial(q, opt, floor, install, facts).quote;
+    const moved = updateLine(q, opt, install, { qty: 600 });
+    const next = roundToBoxes(q, followInstall(q, moved), box);
+    expect(next.options[0].lines[1].qty).toBe(613.64);
   });
 });

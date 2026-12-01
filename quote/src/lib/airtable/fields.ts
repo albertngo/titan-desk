@@ -272,6 +272,8 @@ export const LINE = {
    * skus"): which flooring a flooring-choice line is, so it is recognised in every combination. Text, app-written.
    */
   choiceKey: "fldnwypmeDUPCx4hP",
+  /** 2026-12-01 (Albert): the sf per box typed on a line when the catalogue's is wrong; blank = the catalogue's. */
+  boxSf: "fldDLTyuziYHesg4t",
   /** 2026-10-16: the Install Material picked for a Rate Card line; its price and cost are in the snaps. */
   installMaterial: "fldLHVDiQWa3lOIcq",
   /** 2026-11-06: lookup of the Rate Card row's Material Group; with no Install Material, the glue isn't picked yet. */

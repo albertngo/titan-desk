@@ -60,6 +60,11 @@ export type EditorLine = LineInput & {
    * from the line (choices made before then). See `altKey()` in choices.ts.
    */
   choiceKey?: string;
+  /**
+   * Box Size (sf) typed on this line (Albert, 2026-12-01: "a tiny, tiny little edit, which is to adjust square foot per
+   * box"), when the catalogue's is wrong; absent = the catalogue's. See `roundToBoxes()`.
+   */
+  boxSf?: number;
 };
 
 export type EditorOption = {
@@ -327,6 +332,42 @@ export function fullBoxes(l: Pick<EditorLine, "qty" | "waste">, boxSf: number | 
   const factor = 1 + (l.waste ?? 0);
   const qty = Math.ceil(Math.round(((up * boxSf) / factor) * 1e6) / 1e4) / 100;
   return { boxes: Math.round(exact * 100) / 100, up, qty, whole: false };
+}
+
+/** A line's square feet per box: its own typed figure (2026-12-01), else its catalogue product's; null = none. */
+export function boxOf(l: Pick<EditorLine, "sourceKind" | "sourceId" | "boxSf">, catalogue: Readonly<Record<string, number | null | undefined>>): number | null {
+  if (l.boxSf && l.boxSf > 0) return l.boxSf;
+  const b = l.sourceKind === "product" && l.sourceId ? catalogue[l.sourceId] : null;
+  return b && b > 0 ? b : null;
+}
+
+/**
+ * Whole boxes, always (Albert, 2026-12-01: "a standard rule that the boxes always round up to the nearest box if there's a
+ * square foot per box"): every line with a box size whose square feet, waste, product or box size changed since `prev`
+ * (or that is new) is put on the quantity that orders the next whole box up (`fullBoxes()`); its waste stays as typed.
+ * Lines not touched keep their figures, so an older draft never moves by itself.
+ */
+export function roundToBoxes(prev: EditorQuote, next: EditorQuote, catalogue: Readonly<Record<string, number | null | undefined>>): EditorQuote {
+  const before = new Map(prev.options.flatMap((o) => o.lines.map((l) => [`${o.id}|${l.id}`, l] as const)));
+  let changed = false;
+  const options = next.options.map((o) => {
+    let touched = false;
+    const lines = o.lines.map((l) => {
+      if (sectionOf(l) !== "Materials") return l;
+      const box = boxOf(l, catalogue);
+      if (!box) return l;
+      const was = before.get(`${o.id}|${l.id}`);
+      if (was && was.qty === l.qty && was.waste === l.waste && was.sourceId === l.sourceId && was.boxSf === l.boxSf) return l;
+      const fb = fullBoxes(l, box);
+      if (!fb || fb.whole) return l;
+      touched = true;
+      return { ...l, qty: fb.qty };
+    });
+    if (!touched) return o;
+    changed = true;
+    return { ...o, lines };
+  });
+  return changed ? { ...next, options } : next;
 }
 
 // ---------- building lines ----------
@@ -1564,6 +1605,7 @@ export function fromQuote(quote: Quote): EditorQuote {
         ...(l.link ? { link: l.link } : {}),
         ...(l.glueByWidth ? { glueByWidth: true as const } : {}),
         ...(l.choiceKey ? { choiceKey: l.choiceKey } : {}),
+        ...(l.boxSf ? { boxSf: l.boxSf } : {}),
       })),
     })),
   };

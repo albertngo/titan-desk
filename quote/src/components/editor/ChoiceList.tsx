@@ -5,7 +5,7 @@ import { lineTotal, optionTotals, priceUsed } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { altKey, choiceLabel, choiceLineOf, inSlot, MAX_CHOICES, slotsOf } from "@/lib/editor/choices";
 import { installName } from "@/lib/editor/links";
-import { fullBoxes, type EditorOption } from "@/lib/editor/model";
+import { boxOf, fullBoxes, type EditorOption } from "@/lib/editor/model";
 
 /**
  * The floorings an option offers (Albert, 2026-11-26), under its lines in the editor: one row each with its rate, its
@@ -109,7 +109,6 @@ export function ChoiceList({
   onOrder,
   onRemove,
   onRemoveAlt,
-  onRound,
   onAdd,
   addWhy,
   slot,
@@ -128,7 +127,6 @@ export function ChoiceList({
   onRemove: (optionId: string) => void;
   /** Stop offering one flooring of an install's set (several installs, 2026-11-30). */
   onRemoveAlt: (slot: string, key: string) => void;
-  onRound: (optionIds: string[]) => void;
   onAdd: (slot: string) => void;
   /** Why another flooring can't be added to a set, or null. */
   addWhy: (slot: string) => string | null;
@@ -212,9 +210,9 @@ export function ChoiceList({
 
   const boxes = options.map((o) => {
     const l = choiceLineOf(o);
-    return l?.sourceId ? fullBoxes(l, boxSf[l.sourceId]) : null;
+    const box = l ? boxOf(l, boxSf) : null;
+    return l && box ? fullBoxes(l, box) : null;
   });
-  const roundable = options.filter((_, i) => boxes[i] && !boxes[i]!.whole).map((o) => o.id);
 
   return (
     <section className="ed-choices" data-choice-slot={slot} aria-label="Floorings the customer can choose">
@@ -223,21 +221,13 @@ export function ChoiceList({
         {options.length > 1 && <span className="faint">Drag ⠿ to order · the top one is shown first</span>}
         <span className="faint">
           {options.length > 1 ? `Total ${money(lo)} to ${money(hi)}` : "Add a second flooring to offer a choice"}
-          {roundable.length > 1 && (
-            <>
-              {" · "}
-              <button type="button" className="linkbtn" onClick={() => onRound(roundable)}>
-                Round every flooring up to full boxes
-              </button>
-            </>
-          )}
         </span>
       </div>
       <ol className="ed-choices-l">
         {options.map((o, i) => {
           const l = choiceLineOf(o);
           const fb = boxes[i];
-          const box = l?.sourceId ? boxSf[l.sourceId] : null;
+          const box = l ? boxOf(l, boxSf) : null;
           return (
             <li
               key={o.id}
@@ -264,14 +254,7 @@ export function ChoiceList({
                   {l ? `${money(priceUsed(l))} / ${l.uom ?? "sf"}` : ""}
                   {l?.qty != null ? ` · ${Math.round(l.qty * 100) / 100} ${l.uom ?? "sf"}` : ""}
                   {fb && box ? ` · ${Math.round(fb.boxes * 100) / 100} boxes of ${Math.round(box * 100) / 100} sf` : ""}
-                  {fb && !fb.whole && (
-                    <>
-                      {" · "}
-                      <button type="button" className="linkbtn" onClick={() => onRound([o.id])}>
-                        Round up to {fb.up} boxes
-                      </button>
-                    </>
-                  )}
+
                 </small>
               </span>
               <span className="ed-choice-m">{l ? money(lineTotal(l) ?? 0) : ""}</span>

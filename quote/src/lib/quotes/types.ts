@@ -40,6 +40,8 @@ export type QuoteLine = LineInput & {
   glueByWidth?: boolean;
   /** Quote Lines → Choice Key (2026-11-30): which flooring a flooring-choice line is; null = worked out from its words. */
   choiceKey?: string | null;
+  /** Quote Lines → Box Size (sf) (2026-12-01): the sf per box typed on this line; null = the catalogue's. */
+  boxSf?: number | null;
   /** Airtable's own Line Total / Line Cost, for the per-line parity check. */
   airtableTotal: number | null;
   airtableCost: number | null;

@@ -55,6 +55,8 @@ import { manualLine,
   setOptionHst,
   showsWaste,
   fullBoxes,
+  boxOf,
+  roundToBoxes,
   wasteMath,
   withCustomerFrom,
   updateLine,
@@ -87,7 +89,7 @@ import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
-import { addChoice, addProblem, choiceCount, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
+import { addChoice, addProblem, choiceCount, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
 import { autoLink, fits, followInstall, glueChip, glueForWidth, installName, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
@@ -544,7 +546,8 @@ export default function Editor({
     const synced = syncChoices(quote, next, keepsQty.has(next));
     // Linked materials follow their install's square feet, then wide planks get their glue (Albert, 2026-11-30).
     const glued = glueForWidth(quote, followInstall(quote, synced), catalogue, known);
-    const chosen = glued.quote;
+    // Whole boxes, always (Albert, 2026-12-01), on each line's own sf per box or its product's.
+    const chosen = roundToBoxes(quote, glued.quote, Object.fromEntries(Object.entries(known).map(([k, v]) => [k, v?.boxSf ?? null])));
     if (glued.notices.length) setGlueNotes((was) => [...was, ...glueNoticesFor(glued.notices)]);
     const worded = measured ? chosen : syncStairWording(quote, chosen, card.profiles ?? []);
     const r = holdAccepted(quote, settleContractor(worded));
@@ -1077,17 +1080,37 @@ export default function Editor({
                 <div className="wastemath" aria-label="Quantity with waste">
                   {fmtQty(m.typed)} {u} + {fmtQty(m.pct)}% = <b>{fmtQty(m.actual)} {u}</b>
                   {(() => {
-                    // Whole boxes (2026-11-17): what is ordered in boxes, and a button to round the quantity up to the next whole box.
-                    const fb = l.sourceKind === "product" && l.sourceId ? fullBoxes(l, boxSf[l.sourceId]) : null;
-                    if (!fb) return null;
-                    const box = boxSf[l.sourceId!]!;
+                    // Whole boxes, always (Albert, 2026-12-01): the quantity is rounded for you, so this only says what it orders,
+                    // with the sf per box as a tiny box to correct a wrong catalogue figure ("a tiny, tiny little edit").
+                    if (l.sourceKind !== "product" && !l.boxSf) return null;
+                    const catalogueBox = l.sourceKind === "product" && l.sourceId ? (boxSf[l.sourceId] ?? null) : null;
+                    const box = boxOf(l, boxSf);
+                    const fb = box ? fullBoxes(l, box) : null;
+                    const boxIn = (
+                      <input
+                        key={`${l.id}-${l.boxSf ?? ""}`}
+                        className={`cell-in num boxsf${l.boxSf ? " typed" : ""}`}
+                        inputMode="decimal"
+                        aria-label="Square feet per box"
+                        title={l.boxSf ? `Typed for this line${catalogueBox ? `; the catalogue says ${fmtQty(catalogueBox)}` : ""}. Clear it to use the catalogue's.` : "From the catalogue. Type the right figure if it is wrong"}
+                        placeholder={catalogueBox ? fmtQty(catalogueBox) : "sf"}
+                        defaultValue={l.boxSf ? String(l.boxSf) : ""}
+                        onBlur={(e) => {
+                          const v = parseNum(e.target.value);
+                          const next = v !== null && v > 0 ? v : undefined;
+                          if (next !== l.boxSf) upd({ boxSf: next });
+                        }}
+                        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                      />
+                    );
                     return (
                       <div className="boxmath">
-                        {fmtQty(fb.boxes)} box{fb.boxes === 1 ? "" : "es"} of {fmtQty(box)} sf
-                        {!fb.whole && (
-                          <button type="button" className="linkbtn" title={`Sets the quantity to ${fmtQty(fb.qty)} ${u}, so with ${fmtQty(m.pct)}% waste it orders ${fb.up} full boxes`} onClick={() => (l.choiceLine ? apply(keepQty(roundChoices(quote, [option.id], boxSf))) : upd({ qty: fb.qty }))}>
-                            Round up to {fb.up} box{fb.up === 1 ? "" : "es"}
-                          </button>
+                        {fb ? (
+                          <>
+                            {fmtQty(fb.boxes)} box{fb.boxes === 1 ? "" : "es"} of {boxIn} sf
+                          </>
+                        ) : (
+                          <>sf per box {boxIn}</>
                         )}
                       </div>
                     );
@@ -1998,7 +2021,6 @@ export default function Editor({
                             apply(keepQty(next));
                             if (!next.options.some((x) => x.id === option.id)) setActiveId(next.options.find((x) => x.choiceGroup === option.choiceGroup)?.id ?? null);
                           }}
-                          onRound={(ids) => apply(keepQty(roundChoices(quote, ids, boxSf)))}
                           onAdd={(slot) => setPicking({ label: "Materials", section: "Materials", choice: true, slot })}
                           addWhy={(slot) => addProblem(quote, choicesOf(quote, option)[0].id, slot)}
                           slot={slotOf(l)}

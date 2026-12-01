@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Materials always round up to whole boxes",
+    details: [
+      "A product with a box size on file now rounds up to whole boxes by itself whenever its square feet change, from what you type, the install it follows, the waste or a new product. The waste stays as you typed it. The Round up buttons are gone, and the quick form rounds the same way.",
+      "If the catalogue's square feet per box is wrong, type the right figure in the small box under the line (\"N boxes of [ ] sf\"); that line then rounds to it. Clear it to use the catalogue's again.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Financials: ranges behind an (i), and nothing grows the card",
     details: [
       "On an option offered in several floorings, an (i) beside Calculated total, Discount offered and Gross profit shows that figure's range across every pick.",

@@ -169,6 +169,7 @@ function toLine(r: AirtableRecord): QuoteLine {
     link: linkKeyOf(str(f[LINE.installLink])),
     glueByWidth: bool(f[LINE.glueByWidth]),
     choiceKey: choiceKeyOf(str(f[LINE.choiceKey])),
+    boxSf: (() => { const b = num(f[LINE.boxSf]); return b !== null && b > 0 ? b : null; })(),
     hasSource: [LINE.rateItem, LINE.stairItem, LINE.product, LINE.stairProfile].some((k) => ids(f[k]).length > 0),
     ...source(f),
     labourType: str(f[LINE.rateLaborType]),

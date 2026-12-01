@@ -1,7 +1,7 @@
 import { optionTotals, round2 } from "@/lib/calc";
 import { PRIVATE_SECTION, sectionOf } from "@/lib/calc";
 import { fits, isLinkableInstall } from "@/lib/editor/links";
-import { LINE_TYPE, lineFromEntry, materialPart, type CardEntry, type EditorLine } from "@/lib/editor/model";
+import { fullBoxes, LINE_TYPE, lineFromEntry, materialPart, type CardEntry, type EditorLine } from "@/lib/editor/model";
 import type { StairProfileRow } from "@/lib/quotes/types";
 import { STAIR_ROWS } from "./stairs";
 
@@ -345,7 +345,8 @@ export function buildPreliminary(choices: QuickChoice[], work: QuickWork, produc
           sourceId: p.recordId,
           description: `${p.name}${p.sku ? ` (${p.sku})` : ""}`,
           uom: "sqft",
-          qty: row.amount,
+          // Whole boxes (Albert, 2026-12-01: "the boxes always round up to the nearest box"), as the editor does.
+          qty: p.boxSf ? (fullBoxes({ qty: row.amount, waste }, p.boxSf)?.qty ?? row.amount) : row.amount,
           waste,
           unitPriceSnap: p.rate,
           unitCostSnap: p.cost,
