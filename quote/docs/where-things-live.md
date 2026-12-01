@@ -959,13 +959,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   (`phone.css`). The same goes for the one-install list. **A name opens a
   flooring to edit** (2026-12-01: "'selecting' it from the middle words puts it in the 'editable' stage so i can alter
   rates"), wherever it sits: the pick with it and the open one's other floorings, marked **Editing**, and Financials follow
-  it. **Financials** lists each install and the flooring open on it, and "Every pick $X to $Y" (`picks` on `Financials`,
-  the money strip's sheet too; laid out as the blend's rows since 2026-12-01). **Blended Financials** add up the flooring
+  it. **Financials** lists each install and the flooring open on it, one line each (`picks` on `Financials`, the money
+  strip's sheet too), and on any option offered in two or more floorings an (i) beside Calculated total, Discount offered
+  and Gross profit gives that figure's range across every pick (`rangeOf`; 2026-12-01, Albert: "a hoverable 'i' next to
+  each total… Calcalated ($x---$X) Discounts ($X----$X) Profit ($X-----$X)"). A blended option with floorings on several
+  installs is one line with its floorings behind an (i). Staff lists (`staffName()`: the bundle card, the Send card) name
+  every flooring an option is offered in, "Name: A + B". **Blended Financials** add up the flooring
   open in the editor for its group, not the group's first (same day: "changing the selected flooring option. The blended
   does not make the change"): the tick stays on the tab, the figures come from the open flooring. There is no list of combinations. The tab
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.
+- **Cards never move (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-cards-never-move-details-behind-info`: "NOT
+  move the screen or cards. So either it is scrrollable or in an 'i' hover. Keep this rules for all aspects of the app since
+  I dont like the un-predicatbility of it moving any cards or apps").** What someone picks or changes never makes a card grow
+  or shrink and push the rest around: extra detail goes behind an (i) (`src/components/Info.tsx`, hover, focus or tap, floating
+  over the page) or in a box that scrolls, and a name that can be long is one line with the full name on hover. New screens
+  follow it; an older screen that moves is fixed when it is next touched. Notices were already popups (`Toast`, 2026-11-29).
 - **The customer's conversation (Albert, 2026-10-20).** On the quote page and the editor it is a
   **drawer docked to the right edge**: a tab with the message and photo counts, a click opens a
   panel beside the quote (a wide screen makes room for it, a narrow one is slid over; remembered

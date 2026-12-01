@@ -60,6 +60,7 @@ import { manualLine,
   updateLine,
   updateOption,
   type EditorLine,
+  type EditorOption,
   type EditorQuote,
   type HoldChange,
   draftKey,
@@ -92,6 +93,16 @@ import { autoLink, fits, followInstall, glueChip, glueForWidth, installName, ins
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
 const keepsQty = new WeakSet<object>();
 const keepQty = <T extends object>(q: T): T => (keepsQty.add(q), q);
+
+/** Each install's flooring on an option offered on several installs, "Install: flooring", for the blend's (i) (2026-12-01). */
+function floorDetail(o: EditorOption): string[] | undefined {
+  const floors = o.lines.filter((l) => l.choiceLine);
+  if (floors.length < 2) return undefined;
+  return floors.map((l) => {
+    const inst = o.lines.find((x) => x.link && x.link === l.link && isLinkableInstall(x));
+    return `${inst ? installName(inst) : "Flooring"}: ${l.description.replace(/^material\s*\|\s*/i, "")}`;
+  });
+}
 
 /**
  * The wide-plank rule's popups (2026-11-30): what changed on the install and what it does to the price, once per flooring
@@ -589,7 +600,6 @@ export default function Editor({
     if (!option?.choiceGroup) return null;
     const grp = choicesOf(quote, option);
     if (grp.length < 2 || slotsOf(grp).length < 2) return null;
-    const totals = grp.map((o) => optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst).total);
     // One row per install (2026-12-01: "the wording on top… is not right"): the install, and the flooring open on it.
     const rows = option.lines
       .filter((l) => l.choiceLine)
@@ -597,8 +607,16 @@ export default function Editor({
         const inst = option.lines.find((x) => x.link && x.link === l.link && isLinkableInstall(x));
         return { install: inst ? installName(inst) : "Flooring", flooring: l.description.replace(/^material\s*\|\s*/i, "") };
       });
-    return { rows, low: Math.min(...totals), high: Math.max(...totals) };
+    return { rows };
   }, [quote, option]);
+  // Every pick's lines and totals, for the ranges behind each figure's (i) (Albert, 2026-12-01): any option offered in two
+  // or more floorings.
+  const rangeOf = useMemo(() => {
+    if (!option?.choiceGroup) return null;
+    const grp = choicesOf(quote, option);
+    return grp.length < 2 ? null : grp.map((o) => ({ lines: o.lines, t: optionTotals(o.lines, quote.discountRate, o.showHst ?? quote.showHst) }));
+  }, [quote, option]);
+
   // A change is the whole project, every option of it (2026-10-31: options stay apart), so it compares as one sum.
   const changeTotal = version.change ? quote.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, quote.discountRate, (o.showHst ?? quote.showHst)).total, 0) : null;
   // Blended Financials (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-blended-financials-ticks`): every
@@ -612,7 +630,9 @@ export default function Editor({
         // flooring open in the editor instead, when it is one of them (Albert, 2026-12-01: "changing the selected flooring
         // option. The blended does not make the change").
         const f = o.choiceGroup && option?.choiceGroup === o.choiceGroup && !isFollower(quote, o) ? option : o;
-        return { id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: staffName(quote.options, f), totals: optionTotals(f.lines, quote.discountRate, f.showHst ?? quote.showHst), lines: f.lines, hstAll: f.showHst ?? quote.showHst };
+        const detail = floorDetail(f);
+        // Floorings on several installs: the option's name on its row, each flooring behind its (i) (2026-12-01).
+        return { id: o.id, notOffered: o.notOffered === true, accepted: acceptedSet.has(o.id), space: partKey(o), name: detail ? f.name : staffName(quote.options, f), ...(detail ? { detail } : {}), totals: optionTotals(f.lines, quote.discountRate, f.showHst ?? quote.showHst), lines: f.lines, hstAll: f.showHst ?? quote.showHst };
       }),
     [quote, acceptedSet, option],
   );
@@ -1528,10 +1548,10 @@ export default function Editor({
               <MoneyStrip name={option.name || "Untitled"} total={money(t.total)} margin={customer || t.marginPct === null ? null : pct(t.marginPct, 1)} profit={customer ? null : money(t.profit)}>
                 {blendKey ? (
                   <BlendSheet blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
+                    <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                   </BlendSheet>
                 ) : (
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                 )}
               </MoneyStrip>
             </Ph>
@@ -2196,10 +2216,10 @@ export default function Editor({
             <Ph tab="none">
               {blendKey ? (
                 <BlendFinancials blendKey={blendKey} options={blendFigures} customer={customer} bundle={measured ? (quote.bundle ?? null) : null}>
-                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
+                  <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
                 </BlendFinancials>
               ) : (
-                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} />
+                <Financials schedule={schedule} lines={planLines} t={t} discountRate={quote.discountRate} showHst={hstOn} agrees={null} customer={customer} hideSchedule picks={picks} rangeOf={rangeOf} />
               )}
             </Ph>
           )}

@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "changed",
+    title: "Financials: ranges behind an (i), and nothing grows the card",
+    details: [
+      "On an option offered in several floorings, an (i) beside Calculated total, Discount offered and Gross profit shows that figure's range across every pick.",
+      "Blended rows and flooring names are one line each, with the full name on hover; a blended option with floorings on several installs lists them behind an (i). Picking or changing things no longer makes the card grow and move. The bundle discount card and the Send card now name every flooring an option is offered in.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "fixed",
     title: "Blended Financials follow the flooring you open",
     details: [

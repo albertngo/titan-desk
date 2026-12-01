@@ -478,6 +478,12 @@ export function staffName(
   o: { id: string; name: string; choiceGroup?: string | null; lines: { choiceLine?: boolean; description: string | null }[] },
 ): string {
   if (!o.choiceGroup || options.filter((x) => x.choiceGroup === o.choiceGroup).length < 2) return o.name;
-  const floor = o.lines.find((l) => l.choiceLine)?.description?.trim();
+  // Every flooring it is offered in, one per install (2026-12-01: "The combinations aren't showing visibly the words for
+  // the second flooring selection option").
+  const floor = o.lines
+    .filter((l) => l.choiceLine)
+    .map((l) => l.description?.trim())
+    .filter(Boolean)
+    .join(" + ");
   return floor ? `${o.name}: ${floor}` : o.name;
 }

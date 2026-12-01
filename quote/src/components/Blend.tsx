@@ -63,7 +63,7 @@ export function BlendTick({ blendKey, option, label, among = [] }: { blendKey: s
 }
 
 /** One option's figures, enough to add it into a blend. */
-export type BlendFigures = BlendOption & { name: string; totals: OptionTotals; lines: LineInput[]; hstAll?: boolean };
+export type BlendFigures = BlendOption & { name: string; totals: OptionTotals; lines: LineInput[]; hstAll?: boolean; /** Floorings on several installs (2026-12-01), one per install. */ detail?: string[] };
 
 /**
  * The ticked options' sum, or null when nothing is ticked. Ticked across two or more spaces, the bundle discount that
@@ -81,7 +81,7 @@ export function useBlend(blendKey: string, options: BlendFigures[], bundle: Bund
 
 /** Each ticked option's total, and the bundle discount as its own row when one comes off. */
 const blendParts = (b: NonNullable<ReturnType<typeof useBlend>>) => [
-  ...b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct })),
+  ...b.picked.map((o) => ({ name: o.name, total: o.totals.total, margin: o.totals.marginPct, ...(o.detail ? { detail: o.detail } : {}) })),
   ...(b.bundle > 0 ? [{ name: BUNDLE_LABEL, total: -b.bundle, margin: null }] : []),
 ];
 
