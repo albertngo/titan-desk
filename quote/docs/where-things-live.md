@@ -986,6 +986,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.
+- **The editor's schedule cards and the HST button (Albert, 2026-12-01; vault
+  `05_decisions/2026-12-01-quote-schedule-card-names-hst-button`).** The terms card is **Payment schedule for [option]**
+  (it was "Customer and terms"), with no customer strip ("get rid of the item that says customer name… We already have
+  information at the top": the header's customer card has it); the combined card is **Combined payment schedule** (it was
+  "Combined options"). **Charge HST** is a button beside the HST row in the totals under the line items ("right beside the
+  HST… Having a button there might be more intuitive"), with Set HST for all options… beside it; it sets this option's
+  HST only, as the checkbox did, and the materials keep their own boxes.
 - **Cards never move (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-cards-never-move-details-behind-info`: "NOT
   move the screen or cards. So either it is scrrollable or in an 'i' hover. Keep this rules for all aspects of the app since
   I dont like the un-predicatbility of it moving any cards or apps").** What someone picks or changes never makes a card grow

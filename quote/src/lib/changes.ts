@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Charge HST beside the HST, and clearer schedule names",
+    details: [
+      "Charge HST is now a button right beside the HST figure in the totals under the line items, with Set HST for all options next to it. It still changes this option only.",
+      "The terms card is now called Payment schedule for, with the option's name, and no longer repeats the customer and address (they are at the top). Combined options is now called Combined payment schedule.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Disposal defaults to John, delivery offers anyone, materials show no supplier",
     details: [
       "A new disposal line goes to John (APS) when he has a rate for it. A delivery line's contractor list offers everyone active in Titan Team. Material lines no longer show a supplier, since materials always come from Titan Flooring.",

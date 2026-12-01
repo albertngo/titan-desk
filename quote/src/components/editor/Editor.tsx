@@ -71,7 +71,6 @@ import { manualLine,
   renameIds,
 } from "@/lib/editor/model";
 import { ghlContactUrl } from "@/lib/ghl/ids";
-import { fixAddressLink } from "@/lib/link/linkJob";
 import { money, pct, rate } from "@/lib/format";
 import type { RateCard } from "@/lib/quotes/types";
 import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partKey, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
@@ -2097,7 +2096,36 @@ export default function Editor({
                     );
                   })()}
                   <div className="ov-row"><span className="k">Subtotal</span><span className="v">{money(t.subtotal)}</span></div>
-                  <div className="ov-row"><span className="k">HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}</span><span className="v">{money(t.hst)}</span></div>
+                  {/* Charge HST beside the HST it changes (Albert, 2026-12-01: "inside the summary pricing, right under the line
+                      items, right beside the HST… Having a button there might be more intuitive"). This option only; the
+                      materials keep their own boxes, and Set HST for all options… changes every one. */}
+                  <div className="ov-row ov-hst">
+                    <span className="k">
+                      HST{hstOn ? " (13%)" : t.hst ? " (materials only)" : " (off)"}
+                      {!customer && (
+                        <>
+                          <button
+                            type="button"
+                            className={`hst-toggle${hstOn ? " on" : ""}`}
+                            aria-pressed={hstOn}
+                            disabled={readOnly}
+                            title="This option only: its labour and everything else. Each material line keeps its own HST box."
+                            onClick={() => apply(setOptionHst(quote, option.id, !hstOn))}
+                          >
+                            {hstOn ? "Charging HST" : "Charge HST"}
+                          </button>
+                          {!readOnly && (
+                            <HstAll
+                              options={quote.options.map((o) => ({ id: o.id, name: o.name, lines: o.lines, hst: o.showHst ?? quote.showHst }))}
+                              discountRate={quote.discountRate}
+                              onApply={(on) => apply(setAllHst(quote, on))}
+                            />
+                          )}
+                        </>
+                      )}
+                    </span>
+                    <span className="v">{money(t.hst)}</span>
+                  </div>
                   <div className="ov-total"><span>Total</span><span className="v">{money(t.total)}</span></div>
                   </div>
                 </div>
@@ -2150,53 +2178,19 @@ export default function Editor({
           <fieldset className="ed-lock" disabled={readOnly}>
           <details className="card ed-terms" ref={termsRef} id="ed-terms" open data-ph="customer" hidden={inJob}>
             <summary className="card-h">
-              Customer and terms <span className="right">{termsLine}</span>
+              {/* Its schedule, named for it (Albert, 2026-12-01: "for the customer terms… 'Payment Schedule for'"). */}
+              <span>
+                Payment schedule for <b>{option?.name || "this option"}</b>
+              </span>
+              <span className="right">{termsLine}</span>
             </summary>
             <div className="card-b form">
-              <div className="ro-strip">
-                <span className="who">{quote.customerName || <span className="faint">No customer</span>}</span>
-                <span className="where">
-                  {[quote.siteAddress, quote.siteCity].filter(Boolean).join(", ") || <span className="faint">No address yet</span>}
-                </span>
-                {quote.addressStatus === "Unconfirmed" && <span className="chip warn">Address unconfirmed</span>}
-                <span className="note">
-                  Change these on the GHL contact (after Won, in the Notion project), not here.{" "}
-                  {quote.ghlContactId && (
-                    <a href={ghlContactUrl(quote.ghlContactId)} target="_blank" rel="noreferrer">
-                      Open in GHL ↗
-                    </a>
-                  )}
-                  {(() => {
-                    // A confirmed site is fixed on the opportunity, not the contact: point the right way.
-                    const fix = fixAddressLink(quote);
-                    return fix && fix.href !== (quote.ghlContactId ? ghlContactUrl(quote.ghlContactId) : null) ? (
-                      <>
-                        {" · "}
-                        <a href={fix.href} target="_blank" rel="noreferrer" title={fix.hint}>
-                          Fix address ↗
-                        </a>
-                      </>
-                    ) : null;
-                  })()}
-                </span>
-              </div>
-              {option && (
-                <div className="hst-row">
-                  <label className="check-in" title="This option only: its labour and everything else. The other options keep their own. Each material line has its own HST box, which this never changes.">
-                    <input type="checkbox" checked={hstOn} onChange={(e) => apply(setOptionHst(quote, option.id, e.target.checked))} /> Charge HST (13%) on this option
-                  </label>
-                  {/* Every option at once, behind a confirmation (Albert, 2026-11-04). */}
-                  <HstAll
-                    options={quote.options.map((o) => ({ id: o.id, name: o.name, lines: o.lines, hst: o.showHst ?? quote.showHst }))}
-                    discountRate={quote.discountRate}
-                    onApply={(on) => apply(setAllHst(quote, on))}
-                  />
-                </div>
-              )}
+              {/* No customer strip (Albert, 2026-12-01: "get rid of the item that says customer name… We already have
+                  information at the top"): the header's customer card has the name, address, its status and the GHL links. */}
               {/* The payment schedule (Albert, 2026-10-27): one per version, frozen when it is sent. */}
               {option && (
               <ScheduleEditor
-                title={<>Payment schedule for option: <b>{option.name || "Unnamed option"}</b></>}
+                title="Stages"
                 schedule={ownPlan}
                 auto={autoPlan}
                 cash={isCash([{ lines: planLines, showHst: hstOn }])}
