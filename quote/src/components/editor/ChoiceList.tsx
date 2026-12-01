@@ -4,8 +4,8 @@ import { useState } from "react";
 import { lineTotal, optionTotals, priceUsed } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { altKey, choiceLabel, choiceLineOf, inSlot, MAX_CHOICES, slotsOf } from "@/lib/editor/choices";
-import { installName } from "@/lib/editor/links";
-import { boxOf, fullBoxes, type EditorOption } from "@/lib/editor/model";
+import { installName, isLinkableInstall, methodLabel } from "@/lib/editor/links";
+import { boxOf, fullBoxes, type EditorLine, type EditorOption } from "@/lib/editor/model";
 
 /**
  * The floorings an option offers (Albert, 2026-11-26), under its lines in the editor: one row each with its rate, its
@@ -93,6 +93,19 @@ function Handle({ name, first, last, onStep, drag }: { name: string; first: bool
   );
 }
 /**
+ * The install's method and its price with this flooring (Albert, 2026-12-01: "It should just display what install style
+ * is currently on that particular install and the pricing that it is reflecting as selected"), whether the plank-width
+ * rule set it or it was picked by hand.
+ */
+function MethodChip({ l }: { l: EditorLine }) {
+  return (
+    <span className="chip" title={`${l.description} · ${money(priceUsed(l))} / ${l.uom ?? "sf"}`}>
+      {methodLabel(l)} · {money(priceUsed(l))}/{l.uom ?? "sf"}
+    </span>
+  );
+}
+
+/**
  * A click anywhere on a flooring's row opens it to edit (Albert, 2026-12-01: "can a larger select box be used for selecting
  * when editing"), except on its own buttons (remove, round up, ↑ ↓) and the drag handle. The name stays a button for the
  * keyboard.
@@ -162,7 +175,7 @@ export function ChoiceList({
           {set.alts.map((a, i) => {
             const editingThis = keyIn(open, set.slot) === a.key;
             const target = toEdit(a.key);
-            const glue = target?.lines.some((l) => l.glueByWidth && l.link === set.slot);
+            const inst = target?.lines.find((l) => l.link === set.slot && isLinkableInstall(l));
             return (
               <li
                 key={a.key}
@@ -182,7 +195,7 @@ export function ChoiceList({
                     )}
                     {i === 0 && <span className="chip">Shown first</span>}
                     {editingThis && <span className="chip ok">Editing</span>}
-                    {glue && <span className="chip glue-chip auto" title="7 in or wider: its install is nailed with glue assist">Glue assist</span>}
+                    {inst && <MethodChip l={inst} />}
                   </span>
                   <small>
                     {money(priceUsed(a.line))} / {a.line.uom ?? "sf"}
@@ -248,7 +261,10 @@ export function ChoiceList({
                   {i === 0 && <span className="chip">Shown first</span>}
                   {o.id === editing ? <span className="chip ok">Editing</span> : null}
                   {/* The plank-width rule (2026-11-30): this flooring's install has glue assist the others don't. */}
-                  {o.lines.some((x) => x.glueByWidth) && <span className="chip glue-chip auto" title="7 in or wider: its install is nailed with glue assist">Glue assist</span>}
+                  {(() => {
+                    const inst = l?.link ? o.lines.find((x) => x.link === l.link && isLinkableInstall(x)) : undefined;
+                    return inst ? <MethodChip l={inst} /> : null;
+                  })()}
                 </span>
                 <small>
                   {l ? `${money(priceUsed(l))} / ${l.uom ?? "sf"}` : ""}

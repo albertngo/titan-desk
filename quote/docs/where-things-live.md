@@ -921,7 +921,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   A ticked install whose flooring is no longer wide goes back to Nail down; moving back and forth restores the method as it
   was (glue and typed prices). **The lock** (Albert, same day: "Is there a way to 'lock' the install method… Or what if its a
   full gluedown?"): a method picked by hand (`switchMethod()` drops the tick) is never touched, whatever the width; the line
-  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). **Reset** (Albert, same day: "What about
+  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). Since 2026-12-01 a hand switch says its
+  dropped keys as undefined (`switchMethod()`), since the editor merges it over the old line and a left-off key kept the
+  old mark, and `glueForWidth()` drops a mark on any line no longer on its assist row. The flooring lists show each
+  flooring's install method and its price, "Full Gluedown · $3.85/sf" (`methodLabel()`, Albert: "It should just display
+  what install style is currently on that particular install and the pricing"), never "Glue assist". **Reset** (Albert, same day: "What about
   'reseting it'"): a hand-picked method shows **Reset to the width rule** (`resetMethod()`), which puts the install back on
   Nail down so the rule decides again, flooring by flooring. **The glue** (Albert, same day: "standard is the bona
   sausage"): with no assist glue picked on the option's floorings, the rule takes the assist group's Bona R850T sausage

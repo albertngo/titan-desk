@@ -142,5 +142,10 @@ export function switchMethod(l: EditorLine, choiceId: string, choices: QuickChoi
     minChargeSnap: fresh.minChargeSnap,
     unitPrice: null,
     costOverride: null,
+    // Said as undefined, not just left off (2026-12-01): the editor merges this over the old line, and a left-off key
+    // kept the old one, so a method picked by hand still read "Glue set by plank width" and kept the old glue's figures.
+    materialPrice: undefined,
+    materialCost: undefined,
+    glueByWidth: undefined,
   };
 }

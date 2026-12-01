@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "fixed",
+    title: "A method you pick stops saying \"set by plank width\"",
+    details: [
+      "Picking a method by hand on an install the plank-width rule had set (for example Full gluedown) now shows it as Method picked by hand, and the old glue's typed figures go with the old method. Quotes saved with the old mark clear it at the next change.",
+      "The flooring lists now show each flooring's install method and its price, for example Full Gluedown · $3.85/sf, instead of a Glue assist chip.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "changed",
     title: "Materials always round up to whole boxes",
     details: [

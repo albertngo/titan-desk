@@ -401,7 +401,10 @@ export function glueForWidth(prev: EditorQuote, next: EditorQuote, catalogue: Ca
       const wide = mats.find((m) => needsGlue(m, facts));
       const old = was?.lines.find((x) => x.link === l.link && isLinkableInstall(x));
       let out = l;
-      if (wide && isNailDown(l)) {
+      // Marked by the rule but moved off its assist row by hand (2026-12-01, a mark the merge used to keep): it is the
+      // person's method now, so the mark goes and the rule leaves it alone.
+      if (l.glueByWidth && !isAssist(l)) out = drop(l, "glueByWidth");
+      else if (wide && isNailDown(l)) {
         const base = NAIL_DOWN.exec((l.spec ?? "").trim())![1];
         const spec = `${base} (Nail + Glue Assist)`;
         const moved = old && isAssist(old) && old.glueByWidth ? withMethod(l, old) : moveTo(l, spec, catalogue, level, assistGlue(groupOf(next, o), spec, l.contractor, catalogue));
@@ -429,10 +432,23 @@ export function glueForWidth(prev: EditorQuote, next: EditorQuote, catalogue: Ca
   return { quote: changed ? { ...next, options } : next, notices };
 }
 
+/**
+ * An install's method in a few words, for the flooring lists (Albert, 2026-12-01: "It should just display what install
+ * style is currently on that particular install and the pricing"): the Rate Card row's "(…)" part ("Full Gluedown",
+ * "Nail + Glue Assist"), "Nail down" for the plain hardwood T&G row, else the line's own words up to the glue.
+ */
+export function methodLabel(l: Pick<EditorLine, "sourceKind" | "spec" | "description">): string {
+  const spec = (l.spec ?? "").trim();
+  const inParens = /\(([^)]+)\)\s*$/.exec(spec)?.[1];
+  if (inParens) return inParens;
+  if (isNailDown(l)) return "Nail down";
+  return (l.description || spec || "Install").split(" · ")[0];
+}
+
 /** The width rule's words on the install line: what it did, or that the method is the one picked. */
 export function glueChip(o: Pick<EditorOption, "lines">, l: EditorLine, facts: FactsMap): { tone: "auto" | "hand"; text: string; title: string } | null {
   if (!l.link || !isLinkableInstall(l) || installKind(l) !== "hardwood-tg") return null;
-  if (l.glueByWidth) return { tone: "auto", text: "Glue set by plank width", title: `A linked flooring is ${WIDE_PLANK_IN} in or wider, so this install is nailed with glue assist. A narrower flooring puts Nail down back. Pick another method to lock one in.` };
+  if (l.glueByWidth && isAssist(l)) return { tone: "auto", text: "Glue set by plank width", title: `A linked flooring is ${WIDE_PLANK_IN} in or wider, so this install is nailed with glue assist. A narrower flooring puts Nail down back. Pick another method to lock one in.` };
   const wide = o.lines.some((m) => m.link === l.link && sectionOf(m) === "Materials" && needsGlue(m, facts));
   if (!isNailDown(l)) return { tone: "hand", text: "Method picked by hand", title: wide ? "Kept for every flooring: the plank-width rule never changes a method someone picked. Reset hands it back to the rule." : "Kept for every flooring, whatever the plank width. Reset hands it back to the rule." };
   return null;

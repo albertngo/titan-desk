@@ -156,6 +156,19 @@ describe("wide planks get glue (2026-11-30)", () => {
     expect(back.notices).toEqual([expect.objectContaining({ added: false })]);
   });
 
+  it("a method picked by hand loses the plank-width mark, even one saved with it (2026-12-01)", () => {
+    const { q: q0, opt, install, floor } = hardwoodQuote();
+    let q = linkMaterial(q0, opt, floor, install, facts).quote;
+    q = glueForWidth(q, updateLine(q, opt, floor, { sourceId: `rec${"ENG75".padEnd(14, "0")}` }), cat, facts).quote;
+    expect(q.options[0].lines[0].glueByWidth).toBe(true);
+    // As saved before the fix: Full gluedown picked by hand, the mark still on it.
+    const full = updateLine(q, opt, install, { ...lineFromEntry(entry("ENGINEERED HARDWOOD - T&G (Full Gluedown)"), "Install", "Crew A"), id: install, qty: 1370, link: q.options[0].lines[0].link, glueByWidth: true });
+    const healed = glueForWidth(q, full, cat, facts).quote.options[0].lines[0];
+    expect(healed.spec).toMatch(/Full Gluedown/);
+    expect(healed.glueByWidth).toBeUndefined();
+    expect(glueChip(glueForWidth(q, full, cat, facts).quote.options[0], healed, facts)?.tone).toBe("hand");
+  });
+
   it("never touches a method picked by hand (the lock)", () => {
     const { q: q0, opt, install, floor } = hardwoodQuote();
     let q = linkMaterial(q0, opt, floor, install, facts).quote;
