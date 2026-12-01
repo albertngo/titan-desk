@@ -23,6 +23,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Click anywhere on a flooring to edit it; drag only by the handle",
+    details: ["In the flooring lists, a click anywhere on a flooring's row opens it to edit. Dragging to reorder now starts only from the ⠿ handle, so a click never moves a row by accident."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Drag floorings into order; the top one is shown first",
     details: [
       "The tick beside each flooring is gone. Drag a flooring by its handle to reorder the list: the top one is what the customer sees first, and they see the floorings in this order. On a phone, use the arrows. Clicking a flooring's name still opens it to edit, with Financials following it, wherever it is in the list.",

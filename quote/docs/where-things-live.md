@@ -953,7 +953,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   first' moves the rows. Can we not make the ordering of the flooring options a 'drag and droppable' instead. and no tick"):
   the top flooring of each install is shown first, and the customer's page lists them in this order (`orderAlternatives()`
   sorts the combinations by each install's order in turn; `orderOptions()` with one install, Recommended passing to the new
-  first). A phone gets ↑ and ↓ in place of the handle (`phone.css`). The same goes for the one-install list. **A name opens a
+  first). Only the ⠿ handle drags, and a click anywhere else on a row opens
+  that flooring to edit (same day: "can a larger select box be used for selecting when editing; while the dragging is only on
+  the small symbol?"; `pick()` in `ChoiceList.tsx` skips the row's own buttons). A phone gets ↑ and ↓ in place of the handle
+  (`phone.css`). The same goes for the one-install list. **A name opens a
   flooring to edit** (2026-12-01: "'selecting' it from the middle words puts it in the 'editable' stage so i can alter
   rates"), wherever it sits: the pick with it and the open one's other floorings, marked **Editing**, and Financials follow
   it. **Financials** names the floorings open and "Picks run $X to $Y" (`picks` on `Financials`, the money strip's sheet

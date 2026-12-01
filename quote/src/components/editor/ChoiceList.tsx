@@ -38,13 +38,23 @@ function useDragOrder(keys: string[], onOrder: (keys: string[]) => void) {
     [next[i], next[j]] = [next[j], next[i]];
     onOrder(next);
   };
-  const row = (key: string) => ({
+  // Only the handle starts a drag (Albert, 2026-12-01: "the dragging is only on the small symbol"); the row it belongs to
+  // is what the pointer carries, and any row is where it can land.
+  const handle = (key: string) => ({
     draggable: keys.length > 1,
     onDragStart: (e: React.DragEvent) => {
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", key);
+      const li = (e.currentTarget as HTMLElement).closest("li");
+      if (li) e.dataTransfer.setDragImage(li, 24, 20);
       setDragging(key);
     },
+    onDragEnd: () => {
+      setDragging(null);
+      setOver(null);
+    },
+  });
+  const row = (key: string) => ({
     onDragOver: (e: React.DragEvent) => {
       if (!dragging) return;
       e.preventDefault();
@@ -62,13 +72,13 @@ function useDragOrder(keys: string[], onOrder: (keys: string[]) => void) {
     },
   });
   const cls = (key: string) => [dragging === key ? "dragging" : "", over === key && dragging !== key ? "drop-here" : ""].filter(Boolean).join(" ");
-  return { row, cls, step };
+  return { row, handle, cls, step };
 }
 
-function Handle({ name, first, last, onStep }: { name: string; first: boolean; last: boolean; onStep: (by: -1 | 1) => void }) {
+function Handle({ name, first, last, onStep, drag }: { name: string; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; drag: Record<string, unknown> }) {
   return (
-    <span className="ed-choice-first ed-drag" title="Drag to reorder. The top one is shown first">
-      <span className="ed-drag-h" aria-hidden>
+    <span className="ed-choice-first ed-drag">
+      <span className="ed-drag-h" aria-hidden title="Drag to reorder. The top one is shown first" {...drag}>
         ⠿
       </span>
       <span className="ed-choice-move">
@@ -82,6 +92,13 @@ function Handle({ name, first, last, onStep }: { name: string; first: boolean; l
     </span>
   );
 }
+/**
+ * A click anywhere on a flooring's row opens it to edit (Albert, 2026-12-01: "can a larger select box be used for selecting
+ * when editing"), except on its own buttons (remove, round up, ↑ ↓) and the drag handle. The name stays a button for the
+ * keyboard.
+ */
+const pick = (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, a, input, select, .ed-drag");
+
 export function ChoiceList({
   options,
   editing,
@@ -141,7 +158,7 @@ export function ChoiceList({
       <section className="ed-choices" data-choice-slot={set.slot} aria-label="Floorings the customer can choose for this install">
         <div className="ed-choices-h">
           <b>Floorings for {install ? installName(install) : "this install"}</b>
-          <span className="faint">Drag to order · the top one is shown first · click a name to edit it</span>
+          <span className="faint">Drag ⠿ to order · the top one is shown first · click a flooring to edit it</span>
         </div>
         <ol className="ed-choices-l">
           {set.alts.map((a, i) => {
@@ -149,8 +166,13 @@ export function ChoiceList({
             const target = toEdit(a.key);
             const glue = target?.lines.some((l) => l.glueByWidth && l.link === set.slot);
             return (
-              <li key={a.key} {...drag.row(a.key)} className={[i === 0 ? "first" : "", editingThis ? "editing" : "", drag.cls(a.key)].filter(Boolean).join(" ") || undefined}>
-                <Handle name={a.line.description} first={i === 0} last={i === set.alts.length - 1} onStep={(by) => drag.step(a.key, by)} />
+              <li
+                key={a.key}
+                {...drag.row(a.key)}
+                onClick={(e) => !editingThis && target && pick(e) && onEdit(target.id)}
+                className={[i === 0 ? "first" : "", editingThis ? "editing" : "pickable", drag.cls(a.key)].filter(Boolean).join(" ")}
+              >
+                <Handle name={a.line.description} first={i === 0} last={i === set.alts.length - 1} onStep={(by) => drag.step(a.key, by)} drag={drag.handle(a.key)} />
                 <span className="ed-choice-n">
                   <span className="ed-choice-name">
                     {editingThis || !target ? (
@@ -198,7 +220,7 @@ export function ChoiceList({
     <section className="ed-choices" data-choice-slot={slot} aria-label="Floorings the customer can choose">
       <div className="ed-choices-h">
         <b>Floorings the customer can choose</b>
-        {options.length > 1 && <span className="faint">Drag to order · the top one is shown first</span>}
+        {options.length > 1 && <span className="faint">Drag ⠿ to order · the top one is shown first</span>}
         <span className="faint">
           {options.length > 1 ? `Total ${money(lo)} to ${money(hi)}` : "Add a second flooring to offer a choice"}
           {roundable.length > 1 && (
@@ -217,8 +239,13 @@ export function ChoiceList({
           const fb = boxes[i];
           const box = l?.sourceId ? boxSf[l.sourceId] : null;
           return (
-            <li key={o.id} {...drag.row(o.id)} className={[i === 0 ? "first" : "", o.id === editing ? "editing" : "", drag.cls(o.id)].filter(Boolean).join(" ") || undefined}>
-              <Handle name={choiceLabel(o)} first={i === 0} last={i === options.length - 1} onStep={(by) => drag.step(o.id, by)} />
+            <li
+              key={o.id}
+              {...drag.row(o.id)}
+              onClick={(e) => o.id !== editing && pick(e) && onEdit(o.id)}
+              className={[i === 0 ? "first" : "", o.id === editing ? "editing" : "pickable", drag.cls(o.id)].filter(Boolean).join(" ")}
+            >
+              <Handle name={choiceLabel(o)} first={i === 0} last={i === options.length - 1} onStep={(by) => drag.step(o.id, by)} drag={drag.handle(o.id)} />
               <span className="ed-choice-n">
                 <span className="ed-choice-name">
                   {o.id === editing ? (
