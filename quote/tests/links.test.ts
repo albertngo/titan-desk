@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addLine, blankQuote, buildCatalogue, lineFromEntry, manualLine, productLine, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
 import { addChoice, addProblem, choicesOf, choiceLabel, inSlot, removeAlternative, slotsOf, startChoices, startProblem, syncChoices, MAX_COMBOS } from "../src/lib/editor/choices";
-import { autoLink, fits, floorType, followInstall, glueChip, glueForWidth, installKind, isLinkableInstall, linkMaterial, linkProblems, needsGlue, plankWidth, type FactsMap } from "../src/lib/editor/links";
+import { autoLink, fits, floorType, followInstall, glueChip, glueForWidth, installKind, isLinkableInstall, linkMaterial, linkProblems, needsGlue, plankWidth, resetMethod, type FactsMap } from "../src/lib/editor/links";
 import type { MaterialRow, RateRow } from "../src/lib/quotes/types";
 
 /*
@@ -13,6 +13,7 @@ const R = (o: Partial<RateRow>): RateRow => ({ id: "recRate0000000000", labourTy
 const mats: MaterialRow[] = [
   { id: "recGlueAssist0001", name: "Assist glue one", group: "Assist", cost: 0.2, price: 0.3 },
   { id: "recGlueAssist0002", name: "Assist glue two", group: "Assist", cost: 0.3, price: 0.45 },
+  { id: "recGlueAssistBona", name: "Silane Based: Sausage-Bona R850T (or Equivalent)", group: "Assist", cost: 0.35, price: 0.55 },
 ];
 const rates: RateRow[] = [
   R({ id: "recRateEngNail001", spec: "ENGINEERED HARDWOOD - T&G", rate: 1.5, cost: 1 }),
@@ -139,8 +140,9 @@ describe("wide planks get glue (2026-11-30)", () => {
     const l = g.quote.options[0].lines[0];
     expect(l.spec).toBe("ENGINEERED HARDWOOD - T&G (Nail + Glue Assist)");
     expect(l.glueByWidth).toBe(true);
-    // The row's standard assist glue, named on the line, the quantity kept.
-    expect(l.materialId).toBe("recGlueAssist0001");
+    // The Bona sausage (Albert: "standard is the bona sausage"), not the row's Default Material; the quantity kept.
+    expect(l.materialId).toBe("recGlueAssistBona");
+    expect(l.description).toMatch(/R850T/);
     expect(l.qty).toBe(800);
     expect(g.notices).toEqual([expect.objectContaining({ optionId: opt, added: true })]);
     expect(glueChip(g.quote.options[0], l, facts)?.tone).toBe("auto");
@@ -164,7 +166,17 @@ describe("wide planks get glue (2026-11-30)", () => {
     expect(g.quote.options[0].lines[0].glueByWidth).toBeUndefined();
     expect(glueChip(g.quote.options[0], g.quote.options[0].lines[0], facts)?.tone).toBe("hand");
     const wide = updateLine(g.quote, opt, floor, { sourceId: `rec${"ENG75".padEnd(14, "0")}` });
-    expect(glueForWidth(g.quote, wide, cat, facts).quote.options[0].lines[0].materialId).toBe("recGlueAssist0002");
+    const kept = glueForWidth(g.quote, wide, cat, facts).quote;
+    expect(kept.options[0].lines[0].materialId).toBe("recGlueAssist0002");
+
+    // Reset ("What about 'reseting it'"): back to Nail down, and the width rule decides again.
+    const reset = resetMethod(kept, opt, install, cat);
+    expect(reset.options[0].lines[0].spec).toBe("ENGINEERED HARDWOOD - T&G");
+    const ruled = glueForWidth(kept, reset, cat, facts).quote.options[0].lines[0];
+    expect([ruled.spec, ruled.glueByWidth]).toEqual(["ENGINEERED HARDWOOD - T&G (Nail + Glue Assist)", true]);
+    // A narrow plank after a reset stays on Nail down.
+    const narrowReset = resetMethod(g.quote, opt, install, cat);
+    expect(glueForWidth(g.quote, narrowReset, cat, facts).quote.options[0].lines[0].spec).toBe("ENGINEERED HARDWOOD - T&G");
   });
 });
 

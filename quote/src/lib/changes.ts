@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "changed",
+    title: "Wide planks get the Bona sausage, and a hand-picked method can be reset",
+    details: [
+      "When a 7 in or wider plank moves its install to Nail + glue assist, the glue is now the Bona R850T sausage, unless another flooring on the option already has an assist glue picked.",
+      "An install whose method you picked yourself now has Reset to the width rule beside \"Method picked by hand\". It goes back to Nail down, and a plank 7 in or wider gets glue assist again by itself.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     kind: "new",
     title: "Materials link to their install, and wide planks get glue",
     details: [

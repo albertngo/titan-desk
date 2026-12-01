@@ -349,14 +349,23 @@ function moveTo(l: EditorLine, spec: string, catalogue: CardEntry[], level: Serv
   });
 }
 
-/** The glue for a line moved to assist: one already picked on an assist line of these options, else the row's standard glue. */
+/**
+ * The standard assist glue for wide planks (Albert, 2026-11-30: "standard is the bona sausage"): the assist group's Bona
+ * R850T sausage, read by its name, since the Rate Card's Default Material on the T&G assist rows is the plain wood glue.
+ */
+export const STANDARD_ASSIST = /sausage|r850t/i;
+
+/**
+ * The glue for a line moved to assist: one already picked on an assist line of these options, else the Bona sausage
+ * (`STANDARD_ASSIST`), else the row's Default Material.
+ */
 function assistGlue(options: EditorOption[], spec: string, contractor: string | null, catalogue: CardEntry[]): string | null {
   const e = entryBySpec(catalogue, null, spec);
   const c = e && (e.contractors.find((x) => sameCrew(x.name, contractor)) ?? bestContractor(e));
   const m = c?.material;
   if (!m) return null;
   for (const o of options) for (const l of o.lines) if (isAssist(l) && l.materialId && m.choices.some((x) => x.id === l.materialId)) return l.materialId;
-  return m.default.id;
+  return (m.choices.find((x) => STANDARD_ASSIST.test(x.name) || STANDARD_ASSIST.test(x.wording ?? "")) ?? m.default).id;
 }
 
 /** What the width rule did on one option's install, for the popups. */
@@ -425,6 +434,22 @@ export function glueChip(o: Pick<EditorOption, "lines">, l: EditorLine, facts: F
   if (!l.link || !isLinkableInstall(l) || installKind(l) !== "hardwood-tg") return null;
   if (l.glueByWidth) return { tone: "auto", text: "Glue set by plank width", title: `A linked flooring is ${WIDE_PLANK_IN} in or wider, so this install is nailed with glue assist. A narrower flooring puts Nail down back. Pick another method to lock one in.` };
   const wide = o.lines.some((m) => m.link === l.link && sectionOf(m) === "Materials" && needsGlue(m, facts));
-  if (!isNailDown(l)) return { tone: "hand", text: "Method picked by hand", title: wide ? "Kept for every flooring: the plank-width rule never changes a method someone picked." : "Kept for every flooring, whatever the plank width." };
+  if (!isNailDown(l)) return { tone: "hand", text: "Method picked by hand", title: wide ? "Kept for every flooring: the plank-width rule never changes a method someone picked. Reset hands it back to the rule." : "Kept for every flooring, whatever the plank width. Reset hands it back to the rule." };
   return null;
+}
+
+/**
+ * Reset a method picked by hand (Albert, 2026-11-30: "What about 'reseting it'"): the install goes back to Nail down, so
+ * the plank-width rule decides again, flooring by flooring (glue assist on a 7 in+ plank, Nail down on a narrower one).
+ * Its quantity, area, note and tick stay; a typed price goes, as on any method change. Only a hardwood T&G install.
+ */
+export function resetMethod(q: EditorQuote, optionId: string, lineId: string, catalogue: CardEntry[]): EditorQuote {
+  const o = q.options.find((x) => x.id === optionId);
+  const l = o?.lines.find((x) => x.id === lineId);
+  if (!o || !l || l.sourceKind !== "rate" || isNailDown(l) || installKind(l) !== "hardwood-tg") return q;
+  const base = /^((?:solid|engineered) hardwood - t&g)/i.exec((l.spec ?? "").trim())?.[1];
+  const moved = base ? moveTo(l, base, catalogue, levelOf(o), null) : null;
+  if (!moved) return q;
+  const out = drop(moved, "glueByWidth");
+  return { ...q, options: q.options.map((x) => (x !== o ? x : { ...x, lines: x.lines.map((y) => (y === l ? out : y)) })) };
 }

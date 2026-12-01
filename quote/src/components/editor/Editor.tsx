@@ -87,7 +87,7 @@ import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, addProblem, choiceCount, choicesOf, isFollower, removeAlternative, removeChoice, roundChoices, showFirst, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
-import { autoLink, fits, followInstall, glueChip, glueForWidth, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
+import { autoLink, fits, followInstall, glueChip, glueForWidth, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
 const keepsQty = new WeakSet<object>();
@@ -877,6 +877,12 @@ export default function Editor({
             <span className={`chip glue-chip ${chip.tone}`} title={chip.title}>
               {chip.text}
             </span>
+          )}
+          {/* Reset (Albert, 2026-11-30: "What about 'reseting it'"): a hand-picked method goes back to the plank-width rule. */}
+          {chip?.tone === "hand" && (
+            <button type="button" className="linkbtn glue-reset" title="Back to Nail down; a plank 7 in or wider gets glue assist again by itself" onClick={() => apply(resetMethod(quote, option.id, l.id, catalogue))}>
+              Reset to the width rule
+            </button>
           )}
           {!customer && followers.length > 0 && (
             <div className="link-note faint">

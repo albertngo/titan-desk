@@ -921,7 +921,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   A ticked install whose flooring is no longer wide goes back to Nail down; moving back and forth restores the method as it
   was (glue and typed prices). **The lock** (Albert, same day: "Is there a way to 'lock' the install method… Or what if its a
   full gluedown?"): a method picked by hand (`switchMethod()` drops the tick) is never touched, whatever the width; the line
-  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). Popups: the editor names the flooring, the
+  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). **Reset** (Albert, same day: "What about
+  'reseting it'"): a hand-picked method shows **Reset to the width rule** (`resetMethod()`), which puts the install back on
+  Nail down so the rule decides again, flooring by flooring. **The glue** (Albert, same day: "standard is the bona
+  sausage"): with no assist glue picked on the option's floorings, the rule takes the assist group's Bona R850T sausage
+  (`STANDARD_ASSIST`, by name), not the T&G assist rows' Default Material, which is the plain wood glue. Popups: the editor names the flooring, the
   install, the glue and the change on the install line (`glueNoticesFor()` in `Editor.tsx`); the customer's "Choose your
   flooring" says glue assist is now included, or no longer (`GLUE_ADDED` / `GLUE_REMOVED` in `FlooringChoices.tsx`, from
   the copy's `widthGlue`).
