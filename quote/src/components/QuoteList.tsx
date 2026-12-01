@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { whenWords } from "@/lib/activity/track";
 import { displayPhone } from "@/lib/link/identity";
-import { ago, DEFAULT_SORT, followUpReasons, fromWords, inFilter, quoteValue, reasonWords, isQuoteSort, lastSentVersion, matchesSearch, nextSort, openedOn, opensWords, QUOTE_FILTERS, QUOTE_SORTS, sortGroups, type QuoteFilter, type QuoteGroup, type QuoteSort, type QuoteSortKey, type VersionRow } from "@/lib/quotes/group";
-import { money, pulse, valueWords } from "@/lib/quotes/pipeline";
+import { ago, DEFAULT_SORT, torontoDay, followUpReasons, fromWords, inFilter, quoteValue, reasonWords, isQuoteSort, lastSentVersion, matchesSearch, nextSort, openedOn, opensWords, QUOTE_FILTERS, QUOTE_SORTS, sortGroups, type QuoteFilter, type QuoteGroup, type QuoteSort, type QuoteSortKey, type VersionRow } from "@/lib/quotes/group";
+import { history, money, outIn, PERIOD_UNITS, periodOf, periodWords, pulse, valueWords, yesIn, type Period, type PeriodUnit, type Tally } from "@/lib/quotes/pipeline";
 import { quoteAppointmentsAction } from "@/app/actions/appointments";
 import { APPT_FILTERS, apptWords, inApptFilter, type ApptFilter } from "@/lib/quotes/appts";
 import type { QuoteApptsResult } from "@/lib/quotes/appointments";
@@ -252,21 +252,129 @@ function Tile({ f, k, big, sub, tone, filter, onFilter }: { f?: QuoteFilter; k: 
   );
 }
 
+/** Which history card filters the list (2026-12-01): quotes still out that were sent in the period, or accepted in it. */
+type Scope = "out" | "yes" | null;
+
+const quotesWord = (n: number) => `${n} quote${n === 1 ? "" : "s"}`;
+
 /**
- * The strip above the list (2026-11-07): what is out with customers, what to chase, what came in this month,
- * and what is blocked. Over every quote, whatever the search; a tile with a filter behind it opens it.
+ * The last six periods under a history card (Albert, 2026-12-01), oldest first, the chosen one on the right and
+ * darker. Bars are the value; when nothing in them is priced they show the count. A fixed height, so the card never
+ * moves. The numbers are in each bar's tooltip.
  */
-function Pulse({ groups, now, filter, onFilter }: { groups: QuoteGroup[]; now: Date; filter: QuoteFilter; onFilter: (f: QuoteFilter) => void }) {
-  const p = useMemo(() => pulse(groups, now), [groups, now]);
-  const month = now.toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "long" });
-  const quotes = (n: number) => `${n} quote${n === 1 ? "" : "s"}`;
+function Bars({ rows, today }: { rows: { period: Period; t: Tally }[]; today: string }) {
+  const byValue = rows.some((r) => r.t.value > 0);
+  const of = (t: Tally) => (byValue ? t.value : t.count);
+  const max = Math.max(1, ...rows.map((r) => of(r.t)));
   return (
-    <div className="qp" role="group" aria-label="At a glance">
-      <Tile filter={filter} onFilter={onFilter} f="sent" k="Out with customers" big={money(p.out.value, true)} sub={`${quotes(p.out.count)}${p.out.unpriced ? `, ${p.out.unpriced} unpriced` : ""}`} />
-      <Tile filter={filter} onFilter={onFilter} f="followup" k="Follow up" big={String(p.followUp)} sub={p.followUp ? "sent quotes to nudge" : "nothing to chase"} tone={p.followUp ? "warn" : undefined} />
-      <Tile filter={filter} onFilter={onFilter} k={`Accepted in ${month}`} big={money(p.acceptedThisMonth.value, true)} sub={quotes(p.acceptedThisMonth.count)} tone="good" />
-      <Tile filter={filter} onFilter={onFilter} f="linking" k="Needs linking" big={String(p.linking)} sub={p.linking ? "not on an opportunity yet" : "all linked"} tone={p.linking ? "bad" : undefined} />
-    </div>
+    <span className="qp-bars" aria-hidden>
+      {rows.map((r, i) => {
+        const w = periodWords(r.period, today);
+        const v = of(r.t);
+        // Weeks read "Oct 26, Nov 2, 9, 16": the month only where it changes, so six fit a narrow card.
+        const label = r.period.unit === "week" && i > 0 && rows[i - 1].period.start.slice(5, 7) === r.period.start.slice(5, 7) ? String(Number(r.period.start.slice(8, 10))) : w.short;
+        return (
+          <span key={r.period.start} className={`qp-bar${i === rows.length - 1 ? " on" : ""}`} title={`${w.title}: ${quotesWord(r.t.count)}${r.t.count ? `, ${money(r.t.value)}` : ""}`}>
+            <i style={{ height: `${v > 0 ? Math.max(8, Math.round((v / max) * 100)) : 0}%` }} />
+            <b>{label}</b>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** A card with a history under it; pressed, it filters the list to what it counts. */
+function HistoryTile({ k, big, sub, tone, on, onPress, rows, today, title }: { k: string; big: string; sub: string; tone?: string; on: boolean; onPress: () => void; rows: { period: Period; t: Tally }[]; today: string; title: string }) {
+  return (
+    <button type="button" className={`qp-t qp-h${tone ? ` ${tone}` : ""}`} aria-pressed={on} onClick={onPress} title={on ? "Show all quotes" : title}>
+      <span className="k">{k}</span>
+      <span className="big">{big}</span>
+      <span className="sub">{sub}</span>
+      <Bars rows={rows} today={today} />
+    </button>
+  );
+}
+
+/**
+ * The strip above the list (2026-11-07): what is out with customers, what to chase, what was accepted, and what is
+ * blocked. Over every quote, whatever the search; a tile with a filter behind it opens it. Since 2026-12-01 the two
+ * money cards follow a period (week, month, quarter, year or all time, stepped back with the arrows) and show the
+ * periods before it.
+ */
+function Pulse({ groups, now, filter, onFilter, unit, back, onPeriod, scope, onScope }: {
+  groups: QuoteGroup[];
+  now: Date;
+  filter: QuoteFilter;
+  onFilter: (f: QuoteFilter) => void;
+  unit: PeriodUnit;
+  back: number;
+  onPeriod: (unit: PeriodUnit, back: number) => void;
+  scope: Scope;
+  onScope: (s: Scope) => void;
+}) {
+  const today = torontoDay(now);
+  const period = useMemo(() => periodOf(unit, today, back), [unit, today, back]);
+  const p = useMemo(() => pulse(groups, now, period), [groups, now, period]);
+  const h = useMemo(() => history(groups, unit, today, back), [groups, unit, today, back]);
+  const w = periodWords(period, today);
+  const all = unit === "all";
+  const unpriced = (t: Tally) => (t.unpriced ? `, ${t.unpriced} unpriced` : "");
+  const outSub = all ? `${quotesWord(p.out.count)}${unpriced(p.out)}` : `${quotesWord(p.out.count)} sent ${w.phrase}${unpriced(p.out)} · ${p.outAll.count} out in all`;
+  const unitWord = PERIOD_UNITS.find((u) => u.key === unit)!.label.toLowerCase();
+  return (
+    <>
+      <div className="qp-per" role="group" aria-label="Period for the cards">
+        <span className="seg">
+          {PERIOD_UNITS.map((u) => (
+            <button key={u.key} type="button" className="ql-f" aria-pressed={unit === u.key} onClick={() => onPeriod(u.key, 0)}>
+              {u.label}
+            </button>
+          ))}
+        </span>
+        {!all && (
+          <span className="step">
+            <button type="button" className="qp-arr" onClick={() => onPeriod(unit, back + 1)} aria-label={`Previous ${unitWord}`} title={`Previous ${unitWord}`}>
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <span className="now" aria-live="polite">{w.title}</span>
+            <button type="button" className="qp-arr" onClick={() => onPeriod(unit, back - 1)} disabled={back === 0} aria-label={`Next ${unitWord}`} title={`Next ${unitWord}`}>
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            {back > 0 && (
+              <button type="button" className="linkbtn" onClick={() => onPeriod(unit, 0)}>
+                This {unitWord}
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+      <div className="qp" role="group" aria-label="At a glance">
+        <HistoryTile
+          k="Out with customers"
+          big={money(p.out.value, true)}
+          sub={outSub}
+          on={scope === "out"}
+          onPress={() => onScope(scope === "out" ? null : "out")}
+          rows={h.map((r) => ({ period: r.period, t: r.out }))}
+          today={today}
+          title={all ? "Show the quotes out with customers" : `Show the quotes sent ${w.phrase} and still out`}
+        />
+        <Tile filter={filter} onFilter={onFilter} f="followup" k="Follow up" big={String(p.followUp)} sub={p.followUp ? "sent quotes to nudge" : "nothing to chase"} tone={p.followUp ? "warn" : undefined} />
+        <HistoryTile
+          k={all ? "Accepted, all time" : `Accepted ${w.phrase}`}
+          big={money(p.accepted.value, true)}
+          sub={quotesWord(p.accepted.count)}
+          tone="good"
+          on={scope === "yes"}
+          onPress={() => onScope(scope === "yes" ? null : "yes")}
+          rows={h.map((r) => ({ period: r.period, t: r.accepted }))}
+          today={today}
+          title={`Show the quotes accepted ${all ? "at any time" : w.phrase}`}
+        />
+        <Tile filter={filter} onFilter={onFilter} f="linking" k="Needs linking" big={String(p.linking)} sub={p.linking ? "not on an opportunity yet" : "all linked"} tone={p.linking ? "bad" : undefined} />
+      </div>
+    </>
   );
 }
 
@@ -284,9 +392,23 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const [filter, setFilterRaw] = useState<QuoteFilter>("all");
   /** The Won or Complete view's card filter (2026-11-29); a new view starts unfiltered. */
   const [projTag, setProjTag] = useState<NextTag | null>(null);
+  /** The history cards' period and the card filtering the list, if any (2026-12-01); a quick filter clears the card. */
+  const [unit, setUnit] = useState<PeriodUnit>("month");
+  const [back, setBack] = useState(0);
+  const [scope, setScopeRaw] = useState<Scope>(null);
   const setFilter = (f: QuoteFilter) => {
     setFilterRaw(f);
     setProjTag(null);
+    setScopeRaw(null);
+  };
+  const setScope = (sc: Scope) => {
+    setFilterRaw(sc === "out" ? "sent" : "all");
+    setProjTag(null);
+    setScopeRaw(sc);
+  };
+  const setPeriod = (u: PeriodUnit, b: number) => {
+    setUnit(u);
+    setBack(Math.max(0, b));
   };
   /** Appointments (Albert, 2026-11-26): read from GHL once the list has drawn; the filter row waits for them. */
   const [appts, setAppts] = useState<QuoteApptsResult | null>(null);
@@ -372,8 +494,11 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const counts = useMemo(() => Object.fromEntries(QUOTE_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, f.key, now, finishedOf(g)) && inAppt(g, apptFilter)).length])), [searched, now, appts, apptFilter, projects]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects]);
+  const scopePeriod = useMemo(() => periodOf(unit, torontoDay(now), back), [unit, now, back]);
+  const inScope = (g: QuoteGroup) => (scope === "out" ? outIn(g, scopePeriod) : scope === "yes" ? yesIn(g, scopePeriod) : true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter)), sort), [searched, filter, sort, now, appts, apptFilter, projects]);
+  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter) && inScope(g)), sort), [searched, filter, sort, now, appts, apptFilter, projects, scope, scopePeriod]);
+  const scopeWords = scope ? (scope === "out" ? (unit === "all" ? "out with customers" : `sent ${periodWords(scopePeriod, torontoDay(now)).phrase} and still out`) : unit === "all" ? "accepted at any time" : `accepted ${periodWords(scopePeriod, torontoDay(now)).phrase}`) : null;
   /** The Won and Complete views (2026-11-27), sorted by what to do since 2026-11-29 (ProjectList); every other view is one list. */
   const projView = filter === "won" || filter === "complete" ? filter : null;
   const projItems = ((): ProjectItem[] => {
@@ -441,6 +566,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     });
   const reset = () => {
     setQuery("");
+    setScopeRaw(null);
     setFilter("all");
     setApptFilter("any");
     search.current?.focus();
@@ -450,7 +576,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     <>
     {/* The cards follow the view (Albert, 2026-11-29: "make it more for the current view"): the sales cards on the quote
         views, the project's own cards (which filter the list) on Won and Complete. */}
-    {groups.length > 0 && !projView && <Pulse groups={groups} now={now} filter={filter} onFilter={setFilter} />}
+    {groups.length > 0 && !projView && <Pulse groups={groups} now={now} filter={filter} onFilter={setFilter} unit={unit} back={back} onPeriod={setPeriod} scope={scope} onScope={setScope} />}
     {projView && <ProjectCards cards={projCards} tag={projTag} onTag={setProjTag} collected={projCollected} read={projRead} busy={projBusy} onRefresh={readProjects} />}
     <section className="card ql-card">
       <div className="ql-tools">
@@ -515,6 +641,16 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           </select>
         </label>
       </div>
+      {scopeWords && (
+        <div className="ql-scope">
+          <span>
+            Showing {quotesWord(shown.length)} {scopeWords}
+          </span>
+          <button type="button" className="linkbtn" onClick={() => setScope(null)}>
+            Show all quotes
+          </button>
+        </div>
+      )}
 
       {groups.length === 0 ? (
         <div className="ql-empty">
@@ -523,7 +659,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
         </div>
       ) : shown.length === 0 ? (
         <div className="ql-empty">
-          <p className="t">Nothing matches{query.trim() ? ` “${query.trim()}”` : ""}{filter !== "all" ? ` in ${QUOTE_FILTERS.find((f) => f.key === filter)!.label}` : ""}{apptFilter !== "any" ? ` with ${APPT_FILTERS.find((f) => f.key === apptFilter)!.label.toLowerCase()}` : ""}</p>
+          <p className="t">Nothing matches{query.trim() ? ` “${query.trim()}”` : ""}{scopeWords ? ` ${scopeWords}` : filter !== "all" ? ` in ${QUOTE_FILTERS.find((f) => f.key === filter)!.label}` : ""}{apptFilter !== "any" ? ` with ${APPT_FILTERS.find((f) => f.key === apptFilter)!.label.toLowerCase()}` : ""}</p>
           <button type="button" className="btn small" onClick={reset}>Show all quotes</button>
         </div>
       ) : projView && projects?.ok ? (

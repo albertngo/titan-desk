@@ -1865,6 +1865,15 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     apart), Follow up, Accepted this month (Accepted At in this Toronto month on an Accepted or Won version, at its
     contract value) and Needs linking. Over every quote whatever the search; the three with a filter behind them are
     buttons that set it (`pulse()` in `pipeline.ts`). Tested in `tests/pipeline.test.ts`.
+  - **The period and history (Albert, 2026-12-01: "more of a history in the card with Accepted in ___ and out with
+    customers… a filter showing by month, week, etc"; vault `05_decisions/2026-12-01-quote-strip-period-history`).**
+    A row above the strip picks Week (Monday first), Month (the default), Quarter, Year or All time in Toronto days,
+    with arrows to step back (`periodOf()` / `periodWords()` in `pipeline.ts`). Out with customers counts the Sent
+    filter's quotes whose current version was sent in the period, with "N out in all" beside it; All time is every one
+    out. Accepted counts Accepted At in the period on an Accepted or Won version, won jobs included (`outIn()` /
+    `yesIn()`). Each card shows six bars for the periods ending on the chosen one (`history()`; value, or count when
+    nothing is priced; All time reads by month). Pressing either card filters the list to what it counts (a Showing
+    line with Show all quotes; any quick filter clears it). The period isn't remembered between visits.
 - **Won, Complete and collecting (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-complete-filter-and-final-payment`,
   amended the same day by `-second-payment-from-start-date`, `-follow-the-payment-plan-and-mirror-ready-to-collect`,
   `-show-invoice-or-cash` and `-complete-view-build-step-1`: "if the project is complete in notion we should have a column
