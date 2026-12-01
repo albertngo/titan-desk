@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "new",
+    title: "History on the Out with customers and Accepted cards",
+    details: [
+      "Above the cards on All quotes, pick Week, Month, Quarter, Year or All time, and use the arrows to step back through earlier ones. Out with customers then counts the quotes sent in that period that are still out (with how many are out in all), and Accepted counts the ones accepted in it, won jobs included.",
+      "Both cards show bars for the last six periods. Hover a bar for its count and value.",
+      "Clicking either card lists the quotes it counts, with a Show all quotes link to go back.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "changed",
     title: "One click install for vinyl, laminate and engineered",
     details: [

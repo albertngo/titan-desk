@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { followUpReasons, groupVersions, inFilter, offerValue, QUOTE_FILTERS, quoteValue, reasonWords, sortGroups, type OptionMoney, type QuoteHead, type VersionRow } from "../src/lib/quotes/group";
-import { money, pulse, valueWords } from "../src/lib/quotes/pipeline";
+import { history, money, outIn, periodOf, periodWords, pulse, valueWords, yesIn } from "../src/lib/quotes/pipeline";
 
 // INVENTED people and numbers only: this repo is public.
 const O = (o: Partial<OptionMoney> & { id: string; total: number | null }): OptionMoney => ({ recommended: false, notOffered: false, part: null, scope: null, sortOrder: 0, ...o });
@@ -131,11 +131,77 @@ describe("The strip: what is out, what to chase, what came in", () => {
       ]),
     );
     expect(pulse(gs, NOW)).toEqual({
-      out: { count: 2, value: 10000, unpriced: 1 },
+      // Only the one sent this month counts for the month; the one with no send date is still out in all.
+      out: { count: 1, value: 10000, unpriced: 0 },
+      outAll: { count: 2, value: 10000, unpriced: 1 },
       followUp: 1,
       // October's yes and a cancelled one (Lost) don't count.
-      acceptedThisMonth: { count: 1, value: 5650 },
+      accepted: { count: 1, value: 5650, unpriced: 0 },
       linking: 1,
     });
+    expect(pulse(gs, NOW, periodOf("all", "2026-11-07"))).toMatchObject({ out: { count: 2, value: 10000, unpriced: 1 }, accepted: { count: 2, value: 12650 } });
+    expect(pulse(gs, NOW, periodOf("month", "2026-11-07", 1)).accepted).toEqual({ count: 1, value: 7000, unpriced: 0 });
+  });
+});
+
+describe("The strip's periods and history (2026-12-01)", () => {
+  const TODAY = "2026-12-01"; // a Tuesday
+
+  it("finds the week (Monday first), month, quarter and year, and steps back", () => {
+    expect(periodOf("week", TODAY)).toMatchObject({ start: "2026-11-30", end: "2026-12-07" });
+    expect(periodOf("week", "2026-11-29")).toMatchObject({ start: "2026-11-23", end: "2026-11-30" }); // a Sunday
+    expect(periodOf("week", TODAY, 2)).toMatchObject({ start: "2026-11-16", end: "2026-11-23" });
+    expect(periodOf("month", TODAY)).toMatchObject({ start: "2026-12-01", end: "2027-01-01" });
+    expect(periodOf("month", TODAY, 12)).toMatchObject({ start: "2025-12-01", end: "2026-01-01" });
+    expect(periodOf("quarter", TODAY)).toMatchObject({ start: "2026-10-01", end: "2027-01-01" });
+    expect(periodOf("quarter", TODAY, 4)).toMatchObject({ start: "2025-10-01", end: "2026-01-01" });
+    expect(periodOf("year", TODAY, 1)).toMatchObject({ start: "2025-01-01", end: "2026-01-01" });
+  });
+
+  it("words each period, with the year only when it isn't this one", () => {
+    expect(periodWords(periodOf("week", TODAY), TODAY)).toEqual({ title: "Nov 30 – Dec 6", short: "Nov 30", phrase: "this week" });
+    expect(periodWords(periodOf("week", TODAY, 1), TODAY).phrase).toBe("last week");
+    expect(periodWords(periodOf("week", TODAY, 3), TODAY).phrase).toBe("in the week of Nov 9");
+    expect(periodWords(periodOf("month", TODAY, 1), TODAY)).toEqual({ title: "November 2026", short: "Nov", phrase: "in November" });
+    expect(periodWords(periodOf("month", TODAY, 12), TODAY).phrase).toBe("in December 2025");
+    expect(periodWords(periodOf("quarter", TODAY, 1), TODAY)).toEqual({ title: "Q3 2026", short: "Q3", phrase: "in Q3" });
+    expect(periodWords(periodOf("all", TODAY), TODAY).phrase).toBe("");
+  });
+
+  const gs = groupVersions(
+    [
+      V({ id: "s1", quoteRecordId: "a", status: "Sent", sentAt: "2026-11-30T15:00:00Z", options: [O({ id: "1", total: 4000 })] }),
+      V({ id: "s2", quoteRecordId: "b", status: "Sent", sentAt: "2026-11-10T15:00:00Z", options: [O({ id: "2", total: 6000 })] }),
+      // A late-evening send is that Toronto day, not the UTC one.
+      V({ id: "s3", quoteRecordId: "c", status: "Sent", sentAt: "2026-11-01T02:00:00Z", options: [O({ id: "3", total: 1000 })] }),
+      V({ id: "w1", quoteRecordId: "d", status: "Won", sentAt: "2026-11-02T15:00:00Z", acceptedAt: "2026-11-24", options: [O({ id: "4", total: 5000 })] }),
+      V({ id: "a1", quoteRecordId: "e", status: "Accepted", acceptedAt: "2026-12-01", options: [O({ id: "5", total: 3000 })] }),
+    ],
+    new Map([
+      ["a", H({ quoteRecordId: "a" })],
+      ["b", H({ quoteRecordId: "b" })],
+      ["c", H({ quoteRecordId: "c" })],
+      ["d", H({ quoteRecordId: "d", projectNumber: "PP-9", contractTotal: 5650 })],
+      ["e", H({ quoteRecordId: "e" })],
+    ]),
+  );
+  const by = (id: string) => gs.find((g) => g.quoteRecordId === id)!;
+
+  it("counts a quote out by when it was sent, and accepted by the yes, Won ones included", () => {
+    const nov = periodOf("month", TODAY, 1);
+    expect(["a", "b", "c", "d"].map((k) => outIn(by(k), nov))).toEqual([true, true, false, false]);
+    expect(outIn(by("c"), periodOf("month", TODAY, 2))).toBe(true);
+    expect(outIn(by("d"), periodOf("all", TODAY))).toBe(false);
+    expect(yesIn(by("d"), nov)).toBe(true);
+    expect(yesIn(by("e"), periodOf("week", TODAY))).toBe(true);
+  });
+
+  it("gives six periods, oldest first, ending on the chosen one", () => {
+    const h = history(gs, "month", TODAY, 1);
+    expect(h.map((r) => r.period.start)).toEqual(["2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01"]);
+    expect(h[5].out).toEqual({ count: 2, value: 10000, unpriced: 0 });
+    expect(h[5].accepted).toEqual({ count: 1, value: 5650, unpriced: 0 });
+    expect(h[4].out.count).toBe(1);
+    expect(history(gs, "all", TODAY, 3).at(-1)!.period.start).toBe("2026-12-01");
   });
 });

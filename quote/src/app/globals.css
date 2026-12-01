@@ -2664,6 +2664,25 @@ table.items tr.subsect td { box-shadow: none !important; border-left: 0 !importa
 .qp-t.warn .big { color: var(--warn); }
 .qp-t.bad .big { color: var(--bad); }
 @media (max-width: 860px) { .qp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the strip's period and history (2026-12-01): a period row, and six bars under Out with customers and Accepted */
+.qp-per { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.qp-per .seg { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.qp-per .seg::-webkit-scrollbar { display: none; }
+.qp-per .ql-f { padding: 4px 12px; }
+.qp-per .step { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.qp-per .now { min-width: 9.5em; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qp-arr { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg-dim); cursor: pointer; }
+.qp-arr:hover:not(:disabled) { color: var(--fg); border-color: var(--line-strong); }
+.qp-arr:disabled { opacity: .4; cursor: default; }
+.qp-arr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qp-t .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qp-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; height: 44px; margin-top: 8px; }
+.qp-bar { display: grid; grid-template-rows: 1fr auto; gap: 2px; min-width: 0; }
+.qp-bar i { align-self: end; display: block; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.qp-bar.on i { background: var(--accent); }
+.qp-bar b { font-size: 10.5px; font-weight: 400; line-height: 12px; color: var(--fg-faint); text-align: center; white-space: nowrap; overflow: hidden; }
+.qp-bar.on b { color: var(--fg-dim); font-weight: 500; }
+.ql-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--accent-soft); font-size: 13px; color: var(--fg-dim); }
 .ql-card { border-radius: 12px; overflow: hidden; }
 .ql-search input { border-color: var(--line-strong); }
 .ql-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
