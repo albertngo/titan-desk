@@ -7,7 +7,7 @@ import { getContact, locationUsers, searchContacts } from "@/lib/ghl/client";
 import { sendMessage } from "@/lib/make/client";
 import { paymentsForProjects, paymentsReaderOn, projectPayments } from "@/lib/notion/payments";
 import { notionPageId } from "@/lib/notion/rows";
-import { addRequest, daysBetween, DEPOSIT_AFTER_DAYS, DEPOSIT_BEFORE_START_DAYS, DEPOSIT_RECENT_DAYS, depositReminderFor, OFFICE, parseRequests, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { addRequest, daysBetween, DEPOSIT_AFTER_DAYS, DEPOSIT_BEFORE_START_DAYS, DEPOSIT_RECENT_DAYS, depositReminderFor, OFFICE, parseRequests, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, finalAsk, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { billingKind, cleanPayments, contractCopy, type BillingKind } from "@/lib/billing/doc";
 import { requireQuoterPerson } from "@/lib/auth";
 import { money } from "@/lib/format";
@@ -21,7 +21,7 @@ import type { CustomerCopy } from "@/lib/send/copy";
 import { getQuote } from "./load";
 import { refreshFromGhl } from "./refresh";
 import { officeEmail, pickSender } from "./send";
-import { projectPm, projectRowsSince, projectStatusOn } from "@/lib/notion/projectStatus";
+import { projectFacts, projectRowsSince, projectStatusOn } from "@/lib/notion/projectStatus";
 import { followUpKeyOk } from "./followup";
 import { buildingOf, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
 import { torontoDay } from "./group";
@@ -90,7 +90,11 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   const plan = planProgress(c.contract.stages.map((s) => ({ label: s.label, when: s.when, pay: s.pay, amount: s.amount })), c.contract.totals.total, paid, depositParts(c.contract.stages).length || 1);
   const problem = requestProblem(kind, plan, channels);
   if (problem) return { ok: false, message: problem };
-  const amount = requestAmount(kind, plan);
+  // The project's PM and its work orders, read now (2026-12-01): a final that is behind follows an open work order.
+  const facts = await projectFacts(link.notionProjectUrl).catch(() => null);
+  const workOrders = facts?.workOrders ?? [];
+  const fin = kind === "final" ? finalAsk(plan, workOrders) : null;
+  const amount = requestAmount(kind, plan, workOrders);
 
   // Who it goes to: the customer once the switch is on; until then the sender's own GHL contact, marked Test.
   const live = (await settings()).paymentRequestsLive;
@@ -121,16 +125,17 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   }
 
   // The project's PM, cc'd on the email (2026-11-27); not on a test, and not when they are the one sending.
-  const pm = await projectPm(link.notionProjectUrl).catch(() => null);
+  const pm = facts?.pm ?? null;
   const cc = live && pm && pm.email !== sender.email.toLowerCase() && channels.email ? pm.email : null;
 
-  const stage = stageFor(kind, plan);
-  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count, pay: stage?.pay ?? null, doc, depositToo: kind === "second" && plan.depositOwing > 0, testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
+  const stage = stageFor(fin?.case === "workOrder" ? "second" : kind, plan);
+  const final = fin && fin.case !== "upToDate" ? { case: fin.case, behind: fin.behind, held: fin.held } : null;
+  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count, pay: stage?.pay ?? null, doc, final, depositToo: kind === "second" ? plan.depositOwing > 0 : (fin?.depositToo ?? false), testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
   // The office signs as the company; a person signs with their first name.
   const { sent, failed } = await deliverAsk({ copy, ask, to, sender, asOffice, cc, channels, etransfer, docKind });
   if (sent.length === 0) return { ok: false, message: failed.join(" ") || "Nothing went." };
 
-  const r: PaymentRequest = { at: new Date().toISOString(), by: actor.email, as: asWho, cc, kind, amount, email: sent.includes("email"), text: sent.includes("text"), test: !live };
+  const r: PaymentRequest = { at: new Date().toISOString(), by: actor.email, as: asWho, cc, kind, amount, ...(fin?.case === "workOrder" ? { held: fin.held } : {}), email: sent.includes("email"), text: sent.includes("text"), test: !live };
   const notes = [...failed];
   try {
     const q = (await listByIds(T.quotes, [link.quoteRecordId], [QUOTE.paymentRequests]))[0];

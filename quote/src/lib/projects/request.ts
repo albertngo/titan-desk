@@ -1,5 +1,6 @@
 import type { PlanProgress, StageProgress } from "@/lib/calc";
 import { paidOnCompletion } from "@/lib/pricing/schedule";
+import { openWorkOrders } from "./status";
 
 /**
  * Payment requests from All quotes (Albert, 2026-11-27; vault 05_decisions/2026-11-27-quote-payment-request-buttons-and-
@@ -29,6 +30,8 @@ export const REQUEST_WORDS: Record<RequestKind, { button: string; title: string;
 
 /** One request, as Quotes → Payment Requests keeps it (a JSON list, newest last). */
 export type PaymentRequest = {
+  /** On a final request asked while behind with an open work order (2026-12-01): what was held as the final. */
+  held?: number;
   /** ISO time it went. */
   at: string;
   /** Who pressed the button (sign-in email), and who it went out as: "office" (the default, 2026-11-27) or a staff email; null = themselves. */
@@ -60,7 +63,7 @@ export function parseRequests(raw: string | null | undefined): PaymentRequest[] 
     return list.flatMap((r): PaymentRequest[] => {
       const x = r as Partial<PaymentRequest>;
       if (typeof x.at !== "string" || typeof x.by !== "string" || !KINDS.includes(x.kind as LogKind) || typeof x.amount !== "number" || !Number.isFinite(x.amount)) return [];
-      return [{ at: x.at, by: x.by, as: typeof x.as === "string" ? x.as : null, ...(typeof x.cc === "string" ? { cc: x.cc } : {}), kind: x.kind as LogKind, amount: x.amount, ...(x.auto === true ? { auto: true } : {}), email: x.email === true, text: x.text === true, test: x.test === true }];
+      return [{ at: x.at, by: x.by, as: typeof x.as === "string" ? x.as : null, ...(typeof x.cc === "string" ? { cc: x.cc } : {}), kind: x.kind as LogKind, amount: x.amount, ...(x.auto === true ? { auto: true } : {}), ...(typeof x.held === "number" && Number.isFinite(x.held) && x.held > 0 ? { held: x.held } : {}), email: x.email === true, text: x.text === true, test: x.test === true }];
     });
   } catch {
     return [];
@@ -77,8 +80,28 @@ export function lastAsked(list: PaymentRequest[], kind: RequestKind): PaymentReq
   return [...list].reverse().find((r) => r.kind === kind && !r.test) ?? null;
 }
 
-/** What to ask for: the second payments still owing, or the balance. */
-export const requestAmount = (kind: RequestKind, plan: PlanProgress) => (kind === "second" ? plan.secondOwing : plan.balance);
+/**
+ * The final request's version (Albert, 2026-12-01; vault 05_decisions/2026-12-01-final-request-behind-and-work-orders: "yes
+ * build them"). On a plan of 3+ installments with the payments due by day one not all in:
+ * - **workOrder:** the project has an open QA work order (not Done or Dropped): ask only for what is behind, and hold the
+ *   rest as the final, due once the work order is complete.
+ * - **behind:** no work order on file: the whole balance is due, shown as what is behind and the final, separately.
+ * Otherwise **upToDate**: the balance, as before.
+ */
+export type FinalCase = "workOrder" | "behind" | "upToDate";
+export type FinalAsk = { case: FinalCase; due: number; behind: number; held: number; depositToo: boolean };
+
+export function finalAsk(plan: PlanProgress, workOrders: string[]): FinalAsk {
+  const behind = plan.stages.length >= 3 ? plan.secondOwing : 0;
+  const rest = Math.round((plan.balance - behind) * 100) / 100;
+  const depositToo = behind > 0 && plan.depositOwing > 0;
+  if (behind > 0 && rest > 0 && openWorkOrders(workOrders) > 0) return { case: "workOrder", due: behind, behind, held: rest, depositToo };
+  if (behind > 0 && rest > 0) return { case: "behind", due: plan.balance, behind, held: rest, depositToo };
+  return { case: "upToDate", due: plan.balance, behind: 0, held: 0, depositToo: false };
+}
+
+/** What to ask for: the second payments still owing, or the balance (on a final, what `finalAsk()` says is due now). */
+export const requestAmount = (kind: RequestKind, plan: PlanProgress, workOrders: string[] = []) => (kind === "second" ? plan.secondOwing : finalAsk(plan, workOrders).due);
 
 /**
  * The stage the request is for, so the message can say how it is paid: the final stage for the final payment; for the
@@ -101,7 +124,7 @@ export function requestProblem(kind: RequestKind, plan: PlanProgress | null, cha
 }
 
 /** The version history line: "Final payment of $450.00 requested by email and text", "(test, to themselves)". */
-export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "email" | "text" | "test" | "as" | "cc" | "auto">, money: (n: number) => string): string {
+export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "email" | "text" | "test" | "as" | "cc" | "auto" | "held">, money: (n: number) => string): string {
   const how = [r.email ? "email" : null, r.text ? "text" : null].filter(Boolean).join(" and ");
   const what =
     r.kind === "dayone"
@@ -110,7 +133,9 @@ export function requestLogWhat(r: Pick<PaymentRequest, "kind" | "amount" | "emai
       ? `Reminder to have the final payment of ${money(r.amount)} ready, by ${how}`
       : r.kind === "deposit"
         ? `Deposit of ${money(r.amount)} not in yet: reminder by ${how}`
-        : `${r.kind === "second" ? "Second" : "Final"} payment of ${money(r.amount)} requested by ${how}`;
+        : r.kind === "final" && r.held
+          ? `Behind on the second payment with a work order open: ${money(r.amount)} requested by ${how}, ${money(r.held)} held as the final`
+          : `${r.kind === "second" ? "Second" : "Final"} payment of ${money(r.amount)} requested by ${how}`;
   const by = r.auto ? " (automatic)" : "";
   const as = r.as === "office" ? ", as the office" : r.as ? `, as ${r.as}` : "";
   return `${what}${as}${r.cc ? `, cc ${r.cc}` : ""}${by}${r.test ? (r.auto ? " (test: sent to the office, not the customer)" : " (test: sent to themselves, not the customer)") : ""}`;

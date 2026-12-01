@@ -118,6 +118,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - +C/O, the quick change order (Albert, 2026-11-27, step 3): lines added from Won and Complete to the project's change through Make a change and the editor's save; a Draft to review and send for the record.
 - The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-details`): 8 am on the start day, what to expect and prepare, the PM and their phone, the plan's day-one payment reminder whatever was paid; replaces the automatic second-payment and "ready" reminders. `src/lib/projects/dayOne.ts`.
 - Automatic payment reminders (Albert, 2026-11-27, step 2b): hourly from the first day on site, the second payment on 3+ installments or the final-ready reminder on 2, as the office, once per project, test until Settings says customers.
+- The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`): behind on the second payment with an open work order asks only for what is behind and holds the rest; with none, Behind and Final shown apart, both due; never "fix". `finalAsk()`.
 - Request payment (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-payment-request-buttons-and-auto-second`): 2nd and final payment requests from Won and Complete, email and text, test to the sender until Settings turns it on.
 - Follow up (Albert, 2026-11-07; vault `05_decisions/2026-11-07-quote-follow-up-worklist`: "a place where we can 'followup'… a brief or a s…
 - The follow-up score (Albert, 2026-11-09; vault `05_decisions/2026-11-07-quote-follow-up-worklist`, addendum 2026-11-09: "handle the preliminaries automatically; notify IF human intervention is best").
@@ -294,7 +295,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    list of contractors: one query of Titan Team, and since the same day one write, creating a Titan Team row for a
    contractor named on a quote (Name, Role, Active), imported only by `src/lib/quotes/payouts.ts`,
    `src/lib/notion/projectCosts.ts` and `src/lib/quotes/newContractor.ts`; never from the payout card), `src/lib/notion/projectStatus.ts` (since 2026-11-27, the Won and Complete views on All quotes and
-   payment requests: queries of Titan Projects and Titan Team and one project page read for its PM, never a write,
+   payment requests: queries of Titan Projects and Titan Team and one project page read for its PM and (2026-12-01) its work orders, never a write,
    imported only by `src/lib/quotes/projects.ts` and `src/lib/quotes/paymentRequest.ts`), `src/lib/notion/projectCosts.ts` (the only Project Costs writer:
    only lines carrying its card mark, never once paid; called only from `src/lib/quotes/payouts.ts`) and
    `src/lib/projectWeek/run.ts` (deletes blocks only on an installer's page under the boards page; on a Titan Team row sets

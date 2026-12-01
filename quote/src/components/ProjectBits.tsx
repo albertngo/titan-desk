@@ -8,7 +8,7 @@ import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, type CoLine } from "@/lib/change/quick";
 import { UOMS } from "@/lib/editor/model";
 import type { CoPick } from "@/lib/quotes/quickChange";
-import { completionFollowUp, lastSendRows, OFFICE, sendAsLabel, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { completionFollowUp, lastSendRows, OFFICE, sendAsLabel, sentStatus, onCompletionPlan, REQUEST_WORDS, requestAmount, finalAsk, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { PAY_LABELS } from "@/lib/pricing/schedule";
 import { hasStarted, isFinished, readyToCollect, walkthroughWords, workOrderWords, type ProjectStatus } from "@/lib/projects/status";
 import { money as cad } from "@/lib/format";
@@ -111,7 +111,7 @@ export function PlanPopover({ id, plan, p, name }: { id: string; plan: PlanProgr
  * payments before anything goes. While Settings' "Payment requests go to customers" is off, it goes to the sender's own
  * GHL contact, marked Test.
  */
-export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requests, live, onDone }: { id: string; kind: RequestKind; versionId: string; plan: PlanProgress; name: string; deal: string | null; pm: { name: string; email: string } | null; requests: PaymentRequest[]; live: boolean; onDone: () => void }) {
+export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requests, live, onDone, workOrders = [] }: { id: string; kind: RequestKind; versionId: string; plan: PlanProgress; workOrders?: string[]; name: string; deal: string | null; pm: { name: string; email: string } | null; requests: PaymentRequest[]; live: boolean; onDone: () => void }) {
   const w = REQUEST_WORDS[kind];
   // Who it goes out as (Albert, 2026-11-27: "default is office, cc'd the PM. But able to select who to send it out as").
   const [asWho, setAsWho] = useState<string>(OFFICE);
@@ -132,7 +132,9 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
   const [text, setText] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const due = requestAmount(kind, plan);
+  const due = requestAmount(kind, plan, workOrders);
+  // Which final goes (2026-12-01): behind with a work order open asks only for what is behind and holds the rest.
+  const fin = kind === "final" ? finalAsk(plan, workOrders) : null;
   // When the last one went, under the button, and its details in the card before the next (Albert, 2026-11-28).
   const status = sentStatus(requests, kind);
   const last = lastSendRows(requests, kind, cad);
@@ -182,8 +184,10 @@ export function RequestPayment({ id, kind, versionId, plan, name, deal, pm, requ
           <div className="pj-req-nums">
             <span><span className="k">Contract</span>{cad(plan.total)}</span>
             <span><span className="k">Paid</span>{cad(plan.paid)}</span>
-            <span className="due"><span className="k">{kind === "second" ? "Due now" : "Balance"}</span>{cad(due)}</span>
+            <span className="due"><span className="k">{kind === "second" || fin?.case === "workOrder" ? "Due now" : "Balance"}</span>{cad(due)}</span>
           </div>
+          {fin?.case === "workOrder" && <p className="pj-test">Behind on the second payment with a work order open: this asks for {cad(fin.behind)} and holds {cad(fin.held)} as the final, due once the work order is complete.</p>}
+          {fin?.case === "behind" && <p className="pj-test">Behind on the second payment, no work order on file: this shows {cad(fin.behind)} behind and the final {cad(fin.held)}, both due now.</p>}
           <p className="faint">
             {kind === "final"
               ? docKind === "invoice"
@@ -549,7 +553,7 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
         </div>
         {(coVersionId || (request && plan)) && (
           <div className="pj-grp pj-acts">
-            {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} requests={request.requests} live={request.live} onDone={request.onDone} />}
+            {request && plan && <RequestPayment id={`req-${id}`} kind={request.kind} versionId={request.versionId} plan={plan} name={name} deal={p.deal} pm={p.pm} workOrders={p.workOrders} requests={request.requests} live={request.live} onDone={request.onDone} />}
             {coVersionId && <ChangeOrder id={`co-${id}`} versionId={coVersionId} name={name} paid={plan?.paid ?? null} />}
           </div>
         )}

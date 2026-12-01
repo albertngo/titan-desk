@@ -588,7 +588,9 @@ describe("Payment requests (2026-11-27)", () => {
   });
   it("checks the quoter, works the amount out on the server, and goes to the customer only with the Settings switch on", () => {
     expect(text()).toMatch(/const actor = await requireQuoterPerson\(\);/);
-    expect(text()).toMatch(/const amount = requestAmount\(kind, plan\);/);
+    // Since 2026-12-01 the final follows the project's work orders, read on the server too.
+    expect(text()).toMatch(/const amount = requestAmount\(kind, plan, workOrders\);/);
+    expect(text()).toMatch(/const facts = await projectFacts\(link\.notionProjectUrl\)/);
     expect(text()).toMatch(/const live = \(await settings\(\)\)\.paymentRequestsLive;/);
     expect(text()).toMatch(/if \(live\) \{[\s\S]{0,160}contactId: link\.ghlContactId/);
     expect(all.filter((f) => /from ["']@\/lib\/quotes\/paymentRequest["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/actions/paymentRequest.ts", "app/api/followups/payments/route.ts"]);

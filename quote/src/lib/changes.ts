@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Request final payment follows a missed second payment and open work orders",
+    details: [
+      "When a job's second payment never came in, the final request now says so. With a work order open, it asks only for what is behind and keeps the rest as the final payment, due once the work order is complete. With no work order on file, it shows what is behind and the final separately, both due now.",
+      "The Request final payment card says which of these will go, with the amounts, before you send. An up-to-date job's final request is unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "Paid on completion jobs come up for follow-up after a month",
     details: [
       "On Won and Complete, a Paid on completion job (AMICA, in practice) now shows Follow up on the final payment a month after its end date, not two.",

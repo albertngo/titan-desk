@@ -193,7 +193,7 @@ function Row({ it, view, today, act, expanded, onToggle, details }: { it: Projec
         </div>
         <div className="pr-acts">
           {it.request && plan && (next.action === "second" || next.action === "final") && (
-            <RequestPayment id={`req-${it.k}`} kind={it.request.kind} versionId={it.request.versionId} plan={plan} name={name} deal={p?.deal ?? null} pm={p?.pm ?? null} requests={it.request.requests} live={it.request.live} onDone={it.request.onDone} />
+            <RequestPayment id={`req-${it.k}`} kind={it.request.kind} versionId={it.request.versionId} plan={plan} name={name} deal={p?.deal ?? null} pm={p?.pm ?? null} workOrders={p?.workOrders ?? []} requests={it.request.requests} live={it.request.live} onDone={it.request.onDone} />
           )}
           {next.action === "address" && (
             <Link className="btn small pr-fix" href={`/q/${latest.id}`}>
