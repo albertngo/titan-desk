@@ -71,7 +71,7 @@ export type DayOneInput = {
   testFor: string | null;
 };
 
-/** The text, in Albert's words (2026-12-01; "unless otherwise stated" on the arrival, same day). */
+/** The text, in Albert's words (2026-12-01; "unless otherwise stated" on the arrival and "close to 10:30 am" for a house, same day). */
 export function dayOneText(i: DayOneInput): Extract<GhlMessage, { type: "SMS" }> {
   const hi = greetingName(i.to.firstName);
   const test = i.testFor ? `[Test for ${i.testFor}] ` : "";
@@ -80,8 +80,8 @@ export function dayOneText(i: DayOneInput): Extract<GhlMessage, { type: "SMS" }>
     i.building === "condo"
       ? "Unless otherwise stated, our crew will arrive at your booked elevator time."
       : i.building === "house"
-        ? "Unless otherwise stated, our crew will arrive between 10:30 and 11 am."
-        : "Unless otherwise stated, our crew will arrive at your booked elevator time for a condo or apartment, or between 10:30 and 11 am for a house or townhome.";
+        ? "Unless otherwise stated, our crew will arrive close to 10:30 am."
+        : "Unless otherwise stated, our crew will arrive at your booked elevator time for a condo or apartment, or close to 10:30 am for a house or townhome.";
   const driveway =
     i.building === "condo"
       ? null

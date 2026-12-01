@@ -23,6 +23,22 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Paid on completion jobs come up for follow-up after a month",
+    details: [
+      "On Won and Complete, a Paid on completion job (AMICA, in practice) now shows Follow up on the final payment a month after its end date, not two.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "The first-day text says close to 10:30 am for a house",
+    details: [
+      "A house or townhome's first-day text now says the crew will arrive close to 10:30 am, unless otherwise stated, instead of between 10:30 and 11 am.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "A first-day text at 8 am replaces the second-payment reminder",
     details: [
       "On a job's first day on site, the customer gets a text from the office at 8 am: when the crew arrives (the booked elevator time for a condo, 10:30 to 11 am for a house, unless otherwise stated), the driveway cleared for the truck or the bin, mention anything they'd like covered, and rooms and the walkway cleared.",

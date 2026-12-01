@@ -123,15 +123,18 @@ export const OFFICE = "office";
  * Paid on completion (Albert, 2026-11-28; vault 05_decisions/2026-11-28-quote-deposit-reminders-and-paid-on-completion:
  * "it is probably just best if we SELECT the payment plan that we expect this behaviour for (which si the payment upon
  * completion)"): a plan whose first payment is due on completion, the building-manager jobs that clear in one to two
- * months. Such a contract gets no automatic payment message at all, and its follow-up comes due two months after the end.
+ * months. Such a contract gets no automatic payment message at all, and its follow-up comes due a month after the end (two months until 2026-12-01). In practice only AMICA is on it.
  */
 export const onCompletionPlan = paidOnCompletion;
 
 /** Days from one YYYY-MM-DD to another (negative when `to` is earlier). */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
-/** How long after the end a paid-on-completion project's follow-up comes due (Albert, 2026-11-28: "after 2months?"). */
-export const COMPLETION_FOLLOW_UP_DAYS = 60;
+/**
+ * How long after the end a paid-on-completion project's follow-up comes due (Albert, 2026-11-28: "after 2months?"; 2026-12-01:
+ * "make it 1 month and applies to amica in practice"; vault 05_decisions/2026-12-01-paid-on-completion-follow-up-one-month).
+ */
+export const COMPLETION_FOLLOW_UP_DAYS = 30;
 
 /** The day a paid-on-completion project with a balance should be followed up, or null when it isn't one. */
 export function completionFollowUp(p: { end: string | null }, plan: PlanProgress | null): string | null {

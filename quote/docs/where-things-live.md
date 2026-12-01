@@ -1534,8 +1534,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     stage's "when" says completion) gets no automatic payment message at all: no deposit, second or ready reminder.
     - The buttons still work.
     - Its rows say "Paid on completion".
-    - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
-      months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
+    - On Complete, with a balance, the follow-up comes due 30 days after the end ("Follow up from …", then "Follow up: a
+      month since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months;
+      2026-12-01: "make it 1 month and applies to amica in practice" (was 60 days).
     - **The "Paid on completion" plan** (editor's payment schedule, `PRESETS.completion`): one stage, "Payment in full",
       within 48 hours of completion, the balance, nothing up front. `paidOnCompletion()` in
       `src/lib/pricing/schedule.ts` is the one test, used by the reminders above and by the customer's words.
@@ -1808,8 +1809,8 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   EDT), once per project (`dayOneDue()`, kind `dayone` on Quotes → Payment Requests). A text only, as the office, through
   the office's own GHL number; test until Settings' "Payment requests go to customers" is on. Paid on completion jobs get
   it too. The words are `dayOneText()` in `src/lib/projects/dayOne.ts`, tested in `tests/dayOne.test.ts`:
-  - Arrival, "unless otherwise stated": a condo gets "at your booked elevator time", a house or townhome "between 10:30
-    and 11 am", from the quote's Notes line "Building: …" (`buildingOf()`); unknown says both.
+  - Arrival, "unless otherwise stated": a condo gets "at your booked elevator time", a house or townhome "close to
+    10:30 am" (Albert, same day), from the quote's Notes line "Building: …" (`buildingOf()`); unknown says both.
   - A house (or unknown) gets the driveway line: cleared "for our truck to back in and offload, or for the bin to be
     dropped if there is one". Everyone gets: mention furniture or anything to cover, and clear rooms and the walkway.
   - The PM's name and Titan Team Phone (`pmFor()` now carries `phone`), then the payment reminder under it.

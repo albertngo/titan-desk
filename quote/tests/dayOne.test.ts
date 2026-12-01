@@ -60,13 +60,13 @@ describe("what it says", () => {
     expect(m.indexOf("project manager")).toBeLessThan(m.indexOf("Reminder:"));
   });
 
-  it("a house gets 10:30 to 11 and the driveway; unknown gets both arrival times", () => {
+  it("a house gets close to 10:30 and the driveway; unknown gets both arrival times", () => {
     const house = dayOneText({ ...base, building: "house", payment: { kind: "final", amount: 500 } }).message;
-    expect(house).toContain("Unless otherwise stated, our crew will arrive between 10:30 and 11 am.");
+    expect(house).toContain("Unless otherwise stated, our crew will arrive close to 10:30 am.");
     expect(house).toContain("Please have the driveway cleared for our truck to back in and offload, or for the bin to be dropped if there is one.");
     expect(house).toContain("Reminder: your final payment of $500.00 will be due when we finish.");
     const unknown = dayOneText({ ...base, building: null, payment: null }).message;
-    expect(unknown).toContain("booked elevator time for a condo or apartment, or between 10:30 and 11 am for a house or townhome");
+    expect(unknown).toContain("booked elevator time for a condo or apartment, or close to 10:30 am for a house or townhome");
     expect(unknown).toContain("For a house or townhome, please have the driveway cleared");
     expect(unknown).not.toContain("Reminder:");
     expect(unknown).toContain("If there is furniture or anything else you'd like us to cover, please mention it to the crew.");

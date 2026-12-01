@@ -484,13 +484,13 @@ export function ProjectLine({ id, p, plan, today, name, view, request, coVersion
       </span>
     ) : null,
     plan && onCompletionPlan(plan.stages) ? (
-      <span key="poc" className="chip" title="Paid on completion: no automatic payment messages. Payment usually clears 1 to 2 months after the end.">
+      <span key="poc" className="chip" title="Paid on completion: no automatic payment messages. Follow up a month after the end.">
         Paid on completion
       </span>
     ) : null,
     follow ? (
       <span key="fu" className={`chip ${follow <= today ? "warn" : ""}`}>
-        {follow <= today ? "Follow up: 2 months since the end" : `Follow up from ${dayWords(follow)}`}
+        {follow <= today ? "Follow up: a month since the end" : `Follow up from ${dayWords(follow)}`}
       </span>
     ) : null,
     view === "complete" ? (

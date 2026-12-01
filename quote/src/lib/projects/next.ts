@@ -70,7 +70,7 @@ export function nextStep({ view, p, plan, today, address, needsLinking, requests
     if (plan.balance <= 0) return step("done", "done", "Paid in full", p.end ? `Ended ${day(p.end)}` : null, { due: 0 });
     const money = { due: plan.balance, dueWhen: "balance" };
     const follow = completionFollowUp(p, plan);
-    if (follow && follow <= today) return step("act", "collect", "Follow up on the final payment", "Two months since the end, paid on completion", { ...money, action: "final", tags: ["owing", "ready"] });
+    if (follow && follow <= today) return step("act", "collect", "Follow up on the final payment", "A month since the end, paid on completion", { ...money, action: "final", tags: ["owing", "ready"] });
     if (follow) return step("soon", "wait", "Paid on completion", `Follow up from ${day(follow)}`, { ...money, tags: ["owing"] });
     const asked = lastAsked(requests, "final");
     if (asked) return step("soon", "wait", "Final payment requested", `Asked ${askedOn(asked)}; leaves when it's in the Payments Log`, { ...money, dueWhen: "requested", tags: ["owing", "asked"] });
