@@ -116,6 +116,13 @@ export const QUOTE = {
   /** 2026-10-30: the quote's invoice or receipt (the inverse links of Invoices → Quote and Receipts → Quote). */
   invoices: "fldYN32jS4YqbfBFf",
   receipts: "fldpnMqQnH8ipaWTT",
+  /**
+   * Delete quote, project and opportunity (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-delete-quote-project-opportunity):
+   * ticked, the quote is hidden everywhere (the client's reads skip it) and its links stop working; untick to bring it
+   * back. Written only by src/lib/quotes/deleteQuote.ts, with a dated line in Deleted Log of what was removed elsewhere.
+   */
+  deleted: "fldPjHHrkUu91Mi8v",
+  deletedLog: "fldZ99qZF1udOPXIn",
 } as const;
 
 /** Quote Versions table: one row per version of a quote. */
@@ -187,6 +194,8 @@ export const VERSION = {
   customerMinutesViewed: "fldcyOTZOzRW8kknH",
   staffTime: "fldPofWCwlUybo7xl",
   staffMinutesBeforeSend: "fldxP1Yjxqkx4saFV",
+  /** Ticked with its quote's Deleted (2026-12-01): the version is hidden and its customer link 404s. */
+  deleted: "fld7Gay1cE9OjfYGg",
 } as const;
 
 export const OPTION = {

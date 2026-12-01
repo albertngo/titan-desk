@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -98,7 +98,7 @@ describe("Airtable boundary", () => {
   });
 
   it("keeps the client, the loaders and the auth check server-only", () => {
-    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/auth.ts"]) {
+    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/auth.ts"]) {
       expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
     }
   });
@@ -106,7 +106,7 @@ describe("Airtable boundary", () => {
   it("never imports Airtable code into a browser component", () => {
     const leaks = all
       .filter((f) => /^["']use client["'];?/m.test(f.text))
-      .filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/(airtable|quotes\/load|quotes\/start|quotes\/save|quotes\/refresh|quotes\/records|quotes\/booking|quotes\/link|quotes\/send|quotes\/rooms|quotes\/customer|quotes\/conversation|quotes\/address|quotes\/activity|activity\/relay|quotes\/acceptClient|accept\/record|accept\/accept|accept\/staff|accept\/live|quotes\/sitesheet|quotes\/payouts|quotes\/billing|quotes\/companycam|quotes\/past|quotes\/appointments|quotes\/projects|quotes\/paymentRequest|quotes\/quickChange|notion\/projectStatus|quotes\/jobFiles|quotes\/jobToken|quotes\/wonContact|companycam\/client|notion\/payments|anthropic\/client|ghl\/client|make\/client|auth)/m.test(f.text))
+      .filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/(airtable|quotes\/load|quotes\/start|quotes\/save|quotes\/refresh|quotes\/records|quotes\/booking|quotes\/link|quotes\/send|quotes\/rooms|quotes\/customer|quotes\/conversation|quotes\/address|quotes\/activity|activity\/relay|quotes\/acceptClient|accept\/record|accept\/accept|accept\/staff|accept\/live|quotes\/sitesheet|quotes\/payouts|quotes\/billing|quotes\/companycam|quotes\/past|quotes\/appointments|quotes\/projects|quotes\/paymentRequest|quotes\/quickChange|notion\/projectStatus|quotes\/jobFiles|quotes\/jobToken|quotes\/wonContact|quotes\/deleteQuote|companycam\/client|notion\/payments|anthropic\/client|ghl\/client|make\/client|auth)/m.test(f.text))
       .map((f) => f.rel);
     expect(leaks).toEqual([]);
   });
@@ -296,7 +296,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
   });
 
   it("Address arrived fills only the contact in GHL and only the Quotes table in Airtable", () => {
@@ -565,7 +565,7 @@ describe("Notion payments (2026-10-30: read-only, for invoices and receipts)", (
   });
 
   it("is reached only from the invoice and receipt writer, the sender (a change's paid-so-far, 2026-10-31) and the Won and Complete views (2026-11-27)", () => {
-    expect(all.filter((f) => /from ["']@\/lib\/notion\/payments["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/billing.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/projects.ts", "lib/quotes/send.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/notion\/payments["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/billing.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/projects.ts", "lib/quotes/send.ts"]);
   });
 
   // TABLE[d.kind]: voiding the other kind's document when the contract's HST changed (2026-10-31), still Invoices / Receipts.
@@ -839,3 +839,33 @@ describe("Time on quotes (Albert, 2026-12-01: \"just me\")", () => {
   });
 });
 
+
+describe("Delete quote, project and opportunity (Albert, 2026-12-01: Albert only, type Delete)", () => {
+  const DEL = "lib/quotes/deleteQuote.ts";
+  it("one file reads the delete hook and key, and one file asks Make to delete", () => {
+    expect(all.filter((f) => /QUOTE_MAKE_DELETE_(HOOK|KEY)/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/make/client.ts"]);
+    expect(all.filter((f) => f.rel !== "lib/make/client.ts" && /\bdeleteElsewhere\(/.test(code(f.text))).map((f) => f.rel)).toEqual([DEL]);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/deleteQuote["']/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/actions.ts"]);
+  });
+  it("checks Albert and the typed word on the server before anything", () => {
+    const text = code(all.find((f) => f.rel === DEL)!.text);
+    const body = text.slice(text.indexOf("export async function deleteQuote"));
+    expect(body.indexOf("isDeleter(")).toBeGreaterThan(-1);
+    expect(body.indexOf("confirmOk(")).toBeGreaterThan(body.indexOf("isDeleter("));
+    expect(body.indexOf("confirmOk(")).toBeLessThan(body.indexOf("deleteElsewhere("));
+    expect(text).toMatch(/export async function deletePreview[\s\S]*?isDeleter\(/);
+  });
+  it("only ticks Deleted (and writes Deleted Log) in Airtable, never deletes a record", () => {
+    const text = code(all.find((f) => f.rel === DEL)!.text);
+    const writes = text.match(/\b(createRecords?|updateRecords?)\([^)]*\)/g) ?? [];
+    expect(writes.length).toBe(2);
+    expect(text).toMatch(/updateRecords\(T\.versions, t\.versionIds\.map\(\(id\) => \(\{ id, fields: \{ \[VERSION\.deleted\]: true \} \}\)\)\)/);
+    expect(text).toMatch(/updateRecord\(T\.quotes, t\.quote\.id, \{ \[QUOTE\.deleted\]: true, \[QUOTE\.deletedLog\]:/);
+    expect(text).not.toMatch(/createRecord/);
+  });
+  it("the Airtable client hides deleted quotes and versions on every read", () => {
+    const text = code(all.find((f) => f.rel === CLIENT)!.text);
+    expect(text).toMatch(/const formula = withoutDeleted\(table, opts\.filterByFormula\)/);
+    expect(text).toMatch(/if \(h && r\.fields\?\.\[h\] === true\) throw new AirtableError/);
+  });
+});

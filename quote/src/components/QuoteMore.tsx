@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { requestJobFilesAction } from "@/app/q/[id]/actions";
 import type { QuoteMoreItem } from "@/lib/quotes/moreMenu";
+import { DeleteQuote } from "./DeleteQuote";
 
 /**
  * The editor header's ⋯ menu (Albert, 2026-11-30: "go with option 2"; vault
@@ -16,6 +17,7 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
   const [open, setOpen] = useState(false);
   const [busy, start] = useTransition();
   const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -73,10 +75,25 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
                 {said?.ok ? "CompanyCam + folder asked for" : "Create CompanyCam + folder"}
               </button>
             )}
+            {items.includes("delete") && (
+              <button
+                type="button"
+                className="acct-item more-del"
+                role="menuitem"
+                title="Hide this quote everywhere, delete its GHL opportunity, and trash its Notion project and job folder. You type Delete to confirm."
+                onClick={() => {
+                  setOpen(false);
+                  setDeleting(true);
+                }}
+              >
+                Delete quote, project and opportunity
+              </button>
+            )}
           </div>
         )}
       </div>
       {said && <p className={said.ok ? "note jf-note" : "note jf-note bad"} role="status">{said.message}</p>}
+      {deleting && <DeleteQuote versionId={versionId} onClose={() => setDeleting(false)} />}
     </>
   );
 }
