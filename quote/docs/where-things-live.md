@@ -925,7 +925,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   'reseting it'"): a hand-picked method shows **Reset to the width rule** (`resetMethod()`), which puts the install back on
   Nail down so the rule decides again, flooring by flooring. **The glue** (Albert, same day: "standard is the bona
   sausage"): with no assist glue picked on the option's floorings, the rule takes the assist group's Bona R850T sausage
-  (`STANDARD_ASSIST`, by name), not the T&G assist rows' Default Material, which is the plain wood glue. Popups: the editor names the flooring, the
+  (`STANDARD_ASSIST`, by name). The four hardwood T&G (Nail + Glue Assist) Rate Card rows' Default Material was the plain
+  wood glue until later that day, when it was set to the Bona sausage in Airtable (Albert: "yes"; vault
+  `05_decisions/2026-11-30-rate-card-assist-default-bona-sausage`), so "(standard)" in the glue lists now agrees. Popups: the editor names the flooring, the
   install, the glue and the change on the install line (`glueNoticesFor()` in `Editor.tsx`); the customer's "Choose your
   flooring" says glue assist is now included, or no longer (`GLUE_ADDED` / `GLUE_REMOVED` in `FlooringChoices.tsx`, from
   the copy's `widthGlue`).
