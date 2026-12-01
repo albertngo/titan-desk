@@ -22,6 +22,12 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    kind: "fixed",
+    title: "Clicking a flooring no longer moves the page",
+    details: ["Opening another flooring from the list under a flooring line keeps that list where it was on the screen, instead of jumping as the quote redraws."],
+  },
+  {
+    date: "2026-11-30",
     kind: "changed",
     title: "Floorings on several installs: set each rate once, no combination list",
     details: [

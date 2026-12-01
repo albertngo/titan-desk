@@ -71,7 +71,7 @@ export function ChoiceList({
     const withAlt = (key: string) =>
       options.find((o) => keyIn(o, set.slot) === key && slots.every((x) => x.slot === set.slot || keyIn(o, x.slot) === keyIn(open, x.slot))) ?? options.find((o) => keyIn(o, set.slot) === key);
     return (
-      <section className="ed-choices" aria-label="Floorings the customer can choose for this install">
+      <section className="ed-choices" data-choice-slot={set.slot} aria-label="Floorings the customer can choose for this install">
         <div className="ed-choices-h">
           <b>Floorings for {install ? installName(install) : "this install"}</b>
           <span className="faint">The customer picks one for each install</span>
@@ -155,7 +155,7 @@ export function ChoiceList({
   const roundable = options.filter((_, i) => boxes[i] && !boxes[i]!.whole).map((o) => o.id);
 
   return (
-    <section className="ed-choices" aria-label="Floorings the customer can choose">
+    <section className="ed-choices" data-choice-slot={slot} aria-label="Floorings the customer can choose">
       <div className="ed-choices-h">
         <b>Floorings the customer can choose</b>
         <span className="faint">

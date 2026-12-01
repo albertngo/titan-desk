@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
 import { addChoices, sectionLinesInOrder, stairGroupLabel, stairGroups, stairSections, type AddChoice } from "@/lib/editor/stairGroups";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AutosaveResult } from "@/lib/quotes/save";
@@ -565,6 +565,22 @@ export default function Editor({
   // A flooring choice has no tab of its own (2026-11-26) but opens like any option, from the flooring list, to be priced
   // on its own (same day: "we should still be able to edit the pricing as usual on the other options as well separately").
   const option = useMemo(() => quote.options.find((x) => x.id === activeId) ?? firstOpenOption(quote.options), [quote.options, activeId]);
+  // Opening another flooring from its list keeps that list where it was on screen (Albert, 2026-11-30: "why does clicking
+  // different floor options move the scroll?"): every line is redrawn for the other option, so the page is put back by
+  // the list's own move, before it paints.
+  const keepAt = useRef<{ slot: string; top: number } | null>(null);
+  const openFlooring = (id: string, slot: string) => {
+    const el = document.querySelector(`[data-choice-slot="${CSS.escape(slot)}"]`);
+    keepAt.current = el ? { slot, top: el.getBoundingClientRect().top } : null;
+    setActiveId(id);
+  };
+  useLayoutEffect(() => {
+    const k = keepAt.current;
+    keepAt.current = null;
+    if (!k) return;
+    const el = document.querySelector(`[data-choice-slot="${CSS.escape(k.slot)}"]`);
+    if (el) window.scrollBy(0, el.getBoundingClientRect().top - k.top);
+  }, [activeId]);
   // HST is the option's own (Albert, 2026-11-04), the version's only where the option has none set.
   const hstOn = option ? (option.showHst ?? quote.showHst) : quote.showHst;
   const t = option ? optionTotals(option.lines, quote.discountRate, hstOn) : null;
@@ -1920,7 +1936,7 @@ export default function Editor({
                                         <td colSpan={6}>
                                           <ChoiceList
                                             editing={option.id}
-                                            onEdit={(id) => setActiveId(id)}
+                                            onEdit={(id) => openFlooring(id, slotOf(l))}
                           options={choicesOf(quote, option)}
                           discountRate={quote.discountRate}
                           hstOf={(o) => o.showHst ?? quote.showHst}
