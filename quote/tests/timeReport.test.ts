@@ -137,6 +137,37 @@ describe("the time report", () => {
     expect(r.people).toEqual([expect.objectContaining({ name: "ann", sent: 0, medianBefore: null, drafting: 20 })]);
   });
 
+  it("gives each person's figures for measured and preliminary quotes apart, measured first (2026-12-01)", () => {
+    const sentAt = "2026-11-29T16:00:00.000Z";
+    const r = buildTimeReport(
+      [
+        v({ id: "a", basis: "Preliminary", sentAt, staffTime: staff({ "ann@x.test": { draft: 300 } }) }),
+        v({ id: "b", quoteId: "q2", basis: "Preliminary", sentAt, staffTime: staff({ "ann@x.test": { draft: 420 } }) }),
+        v({ id: "c", quoteId: "q3", sentAt, staffTime: staff({ "ann@x.test": { draft: 2400 }, "bo@x.test": { draft: 1800 } }) }),
+        v({ id: "d", quoteId: "q4", basis: "Preliminary", status: "Draft", staffTime: staff({ "bo@x.test": { draft: 600 } }) }),
+      ],
+      [],
+      name,
+    );
+    expect(r.peopleByBasis.map((g) => g.basis)).toEqual(["Measured", "Preliminary"]);
+    const measured = r.peopleByBasis[0].people;
+    const prelim = r.peopleByBasis[1].people;
+    expect(measured.map((p) => [p.name, p.sent, p.medianBefore])).toEqual([
+      ["ann", 1, 40],
+      ["bo", 1, 30],
+    ]);
+    expect(prelim.find((p) => p.name === "ann")).toMatchObject({ sent: 2, medianBefore: 6 });
+    // A draft counts under its own type only.
+    expect(prelim.find((p) => p.name === "bo")).toMatchObject({ sent: 0, drafting: 10 });
+    expect(measured.find((p) => p.name === "bo")?.drafting).toBe(0);
+    // All quotes together are still there, and the medians per type.
+    expect(r.people.find((p) => p.name === "ann")).toMatchObject({ sent: 3, medianBefore: 7 });
+    expect(r.medianByBasis).toEqual([
+      { basis: "Measured", sent: 1, median: 70 },
+      { basis: "Preliminary", sent: 2, median: 6 },
+    ]);
+  });
+
   it("takes a median the usual way", () => {
     expect(median([])).toBeNull();
     expect(median([3, 1, 2])).toBe(2);

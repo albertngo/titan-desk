@@ -16,12 +16,11 @@ const SHOWN = 150;
 
 /** The page's body (2026-12-01), apart from its loader so it can be drawn from any report. Albert only: see app/toq/page.tsx. */
 export function TimeOnQuotes({ data }: { data: TimeReport }) {
-  const measured = data.sent.filter((r) => !r.isChange && r.before > 0);
-  const allBands = data.bands[0]?.rows.map((b, i) => {
-    const sent = data.bands.reduce((a, g) => a + g.rows[i].sent, 0);
-    const revised = data.bands.reduce((a, g) => a + g.rows[i].revised, 0);
-    return { name: b.label, v: sent ? Math.round((revised / sent) * 100) : null, tip: `${b.label}: ${revised} of ${sent} revised within ${REVISED_DAYS} days` };
-  }) ?? [];
+  const counted = data.sent.filter((r) => !r.isChange && r.before > 0);
+  // Preliminary and measured apart (Albert, 2026-12-01: "preliminaries tend ot be shorter; while measured tend to be longer to setup").
+  const typeMedian = (basis: string) => data.medianByBasis.find((b) => b.basis === basis)?.median ?? null;
+  const typePeople = (basis: string) => data.peopleByBasis.find((b) => b.basis === basis)?.people ?? [];
+  const measuredBands = (data.bands.find((g) => g.basis === "Measured")?.rows ?? []).map((b) => ({ name: b.label, v: b.sent ? Math.round((b.revised / b.sent) * 100) : null, tip: `${b.label}: ${b.revised} of ${b.sent} measured revised within ${REVISED_DAYS} days` }));
   const median = (xs: number[]) => {
     if (!xs.length) return null;
     const s = [...xs].sort((a, b) => a - b);
@@ -44,38 +43,38 @@ export function TimeOnQuotes({ data }: { data: TimeReport }) {
         <section className="card tq-strip" aria-label="Summary">
           <div>
             <span>Quotes sent with time</span>
-            <strong>{measured.length}</strong>
+            <strong>{counted.length}</strong>
           </div>
           <div>
-            <span>Median before sending</span>
-            <strong>{m(median(measured.map((r) => r.before)))}</strong>
+            <span>Median before sending, measured</span>
+            <strong>{m(typeMedian("Measured"))}</strong>
+          </div>
+          <div>
+            <span>Median before sending, preliminary</span>
+            <strong>{m(typeMedian("Preliminary"))}</strong>
           </div>
           <div>
             <span>Revised within {REVISED_DAYS} days</span>
-            <strong>{pct(measured.filter((r) => r.revisedInDays !== null).length, measured.length)}</strong>
+            <strong>{pct(counted.filter((r) => r.revisedInDays !== null).length, counted.length)}</strong>
           </div>
           <div>
             <span>Median customer read</span>
             <strong>{m(median(read.map((r) => r.customer.minutes)))}</strong>
           </div>
-          <div>
-            <span>Being drafted now</span>
-            <strong>{data.drafts.length}</strong>
-          </div>
         </section>
 
         <section className="card pc-grid-wrap">
-          <NamedBars title="Median time before sending" note="Each person's own minutes on a quote before it went out." rows={data.people.map((p) => ({ name: p.name, v: p.medianBefore }))} fmt={(n) => m(n)} empty="No quotes sent with time yet." />
-          <NamedBars title={`Revised within ${REVISED_DAYS} days, by time spent`} note="Share of sent quotes that needed a new version soon after. Higher on the short bands suggests rushing." rows={allBands} fmt={(n) => `${n}%`} max={100} empty="No quotes sent with time yet." />
-          <NamedBars title={`Revised within ${REVISED_DAYS} days, by person`} note="Share of the quotes each person worked on before sending." rows={data.people.map((p) => ({ name: p.name, v: p.sent ? Math.round((p.revised / p.sent) * 100) : null, tip: `${p.name}: ${p.revised} of ${p.sent}` }))} fmt={(n) => `${n}%`} max={100} empty="No quotes sent with time yet." />
+          <NamedBars title="Median before sending: measured" note="Each person's own minutes on a measured quote before it went out." rows={typePeople("Measured").map((p) => ({ name: p.name, v: p.medianBefore, tip: `${p.name}: ${m(p.medianBefore)} over ${p.sent} measured` }))} fmt={(n) => m(n)} empty="No measured quotes sent with time yet." />
+          <NamedBars title="Median before sending: preliminary" note="The same for preliminaries, which are meant to be quick." rows={typePeople("Preliminary").map((p) => ({ name: p.name, v: p.medianBefore, tip: `${p.name}: ${m(p.medianBefore)} over ${p.sent} preliminary` }))} fmt={(n) => m(n)} empty="No preliminaries sent with time yet." />
+          <NamedBars title={`Revised within ${REVISED_DAYS} days, by time spent: measured`} note="Share of measured quotes that needed a new version soon after. Higher on the short bands suggests rushing; preliminaries are in Rushed or careful below." rows={measuredBands} fmt={(n) => `${n}%`} max={100} empty="No measured quotes sent with time yet." />
           <NamedBars title="Customer read time, by outcome" note="Median minutes the customer spent on their link, one figure per quote." rows={data.customerByOutcome.map((c) => ({ name: OUTCOME_WORDS[c.outcome], v: c.medianMinutes, tip: `${OUTCOME_WORDS[c.outcome]}: ${c.quotes} quotes` }))} fmt={(n) => m(n)} empty="No customer has opened a timed link yet." />
         </section>
 
         <section className="card pf">
           <div className="pf-sec">
             <h2 className="pf-h">By person</h2>
-            <p className="pf-note">Ordinary versions they worked on before sending; changes after acceptance are left out. A sitting is a stretch of work with no gap over 15 minutes.</p>
-            {data.people.length === 0 ? (
+            <p className="pf-note">Ordinary versions they worked on before sending, measured and preliminary apart; changes after acceptance are left out. A sitting is a stretch of work with no gap over 15 minutes.</p>
+            {data.peopleByBasis.length === 0 ? (
               <p className="pf-note">Nothing yet.</p>
             ) : (
               <div className="pf-scroll">
@@ -93,23 +92,26 @@ export function TimeOnQuotes({ data }: { data: TimeReport }) {
                       <th>On drafts now</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {data.people.map((p) => (
-                      <tr key={p.email}>
-                        <th scope="row" title={p.email}>{p.name}</th>
-                        <td>{p.sent}</td>
-                        <td>{m(p.medianBefore)}</td>
-                        <td>{p.medianSittings ?? "n/a"}</td>
-                        <td>{m(p.totalBefore)}</td>
-                        <td>
-                          {p.revised} ({pct(p.revised, p.sent)})
-                        </td>
-                        <td>{p.won}</td>
-                        <td>{p.lost}</td>
-                        <td>{p.drafting ? m(p.drafting) : ""}</td>
+                  {data.peopleByBasis.map((g) => (
+                    <tbody key={g.basis}>
+                      <tr className="tq-group">
+                        <th scope="rowgroup" colSpan={9}>{g.basis}</th>
                       </tr>
-                    ))}
-                  </tbody>
+                      {g.people.map((p) => (
+                        <tr key={p.email}>
+                          <th scope="row" title={p.email}>{p.name}</th>
+                          <td>{p.sent}</td>
+                          <td>{m(p.medianBefore)}</td>
+                          <td>{p.medianSittings ?? "n/a"}</td>
+                          <td>{m(p.totalBefore)}</td>
+                          <td>{p.sent ? `${p.revised} (${pct(p.revised, p.sent)})` : ""}</td>
+                          <td>{p.won}</td>
+                          <td>{p.lost}</td>
+                          <td>{p.drafting ? m(p.drafting) : ""}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  ))}
                 </table>
               </div>
             )}
@@ -256,8 +258,8 @@ function QuoteCell({ r }: { r: TimeRow }) {
     <>
       <Link href={`/q/${r.id}`}>{r.quoteName}</Link>
       <span className="tq-sub">
+        {r.basis && <span className={`tq-basis ${r.basis === "Preliminary" ? "pre" : "mea"}`}>{r.basis}</span>}
         {r.label}
-        {r.basis ? ` · ${r.basis}` : ""}
       </span>
     </>
   );
