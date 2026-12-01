@@ -23,6 +23,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "The install (i) shows the rate only",
+    details: ["The (i) beside a flooring now shows the install's name, method, glue and rate, without the install's total."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "A flooring's install details are behind an (i)",
     details: ["In the flooring lists, the install method and price beside each flooring are now behind a small (i): hover it to see that install, its method, its glue, its rate and what it comes to."],
   },

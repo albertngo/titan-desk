@@ -95,7 +95,7 @@ function Handle({ name, first, last, onStep, drag }: { name: string; first: bool
 }
 /**
  * The install with this flooring, behind an (i) (Albert, 2026-12-01: "make it more of a hoverable eye for the install and
- * then the rates that are attached to this at the moment"): its name, method, glue and rate, and what it comes to, whether
+ * then the rates that are attached to this at the moment"): its name, method, glue and rate (no total), whether
  * the plank-width rule set the method or it was picked by hand. Nothing shows on the row itself.
  */
 function InstallInfo({ l }: { l: EditorLine }) {
@@ -107,9 +107,9 @@ function InstallInfo({ l }: { l: EditorLine }) {
       </span>
       <span className="info-line">Method: {methodLabel(l)}</span>
       {glue && <span className="info-line">{glue.trim()}</span>}
+      {/* The rate only (same day: "You don't have to give the total of the install"). */}
       <span className="info-line">
         Rate: {money(priceUsed(l))} / {l.uom ?? "sf"}
-        {l.qty != null ? ` · ${Math.round(l.qty * 100) / 100} ${l.uom ?? "sf"} = ${money(lineTotal(l) ?? 0)}` : ""}
       </span>
     </Info>
   );
