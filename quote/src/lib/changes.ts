@@ -132,6 +132,59 @@ export const CHANGES: Change[] = [
     ],
   },
   {
+    date: "2026-12-01",
+    kind: "new",
+    title: "Building type is required on every new quote",
+    details: [
+      "New quote now asks for the building type (House, Townhouse, Condo / Apartment or Commercial) under Timeline, for a preliminary or a measured quote, and Create waits until one is picked.",
+      "On a quote, a Building type box sits beside the description in the header, to set it on an older quote or change it after the measure. The first-day text uses it for the crew's arrival time.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Request final payment follows a missed second payment and open work orders",
+    details: [
+      "When a job's second payment never came in, the final request now says so. With a work order open, it asks only for what is behind and keeps the rest as the final payment, due once the work order is complete. With no work order on file, it shows what is behind and the final separately, both due now.",
+      "The Request final payment card says which of these will go, with the amounts, before you send. An up-to-date job's final request is unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Paid on completion jobs come up for follow-up after a month",
+    details: [
+      "On Won and Complete, a Paid on completion job (AMICA, in practice) now shows Follow up on the final payment a month after its end date, not two.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "The first-day text says close to 10:30 am for a house",
+    details: [
+      "A house or townhome's first-day text now says the crew will arrive close to 10:30 am, unless otherwise stated, instead of between 10:30 and 11 am.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "A first-day text at 8 am replaces the second-payment reminder",
+    details: [
+      "On a job's first day on site, the customer gets a text from the office at 8 am: when the crew arrives (the booked elevator time for a condo, 10:30 to 11 am for a house, unless otherwise stated), the driveway cleared for the truck or the bin, mention anything they'd like covered, and rooms and the walkway cleared.",
+      "It names the project manager with their phone from Titan Team. On a plan of 3 or more payments it reminds them the second payment is due by the end of the day (\"if you've already sent it, please ignore this part\"); on 2 payments, that the final is due when we finish; on Paid on completion, nothing about payment.",
+      "It goes whatever the payments show, once per job, and is in test (to the office's own contact) until Settings' Payment requests go to customers is on. The separate automatic second-payment and \"have the final ready\" reminders no longer go; the Request buttons on Won and Complete are unchanged.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "fixed",
+    title: "Follow-ups and payment reminders check every hour",
+    details: [
+      "The app now checks for follow-ups and payment reminders to send every hour from 9 am to 7 pm, Monday to Saturday. Before, the check often ran only at night, outside those hours, so little went out on time.",
+      "What gets sent, and the Settings switches that allow it, are unchanged.",
+    ],
+  },
+  {
     date: "2026-11-30",
     kind: "changed",
     title: "Floorings on several installs: click a name to edit, price range on Financials",
@@ -198,6 +251,15 @@ export const CHANGES: Change[] = [
       "A square-foot material now has an Install select under it: pick the install it goes with and it takes that install's square feet, and follows them whenever the install changes. On an option with only one install, a new material is linked to it for you. Installs a material doesn't fit (vinyl on an engineered T&G install, a click plank on a hardwood T&G install, and so on) are greyed out, the search won't add a wrong flooring to a linked install's choices, and a wrong link shows in red and stops the send.",
       "A solid or engineered hardwood 7 in or wider, linked to a Nail down install, moves that install to Nail + glue assist, with the glue already picked on another assist line, else the standard assist glue. A narrower flooring puts Nail down back. A popup says what changed and what it does to the price, in the editor and on the customer's page when they pick a flooring. The install line shows \"Glue set by plank width\" or \"Method picked by hand\": a method you pick yourself (glue assist on a 5 in plank, a full gluedown) is locked and kept for every flooring.",
       "Flooring choices can now go on more than one install: link each flooring to its install, then press \"Offer floorings for this install too\". The customer picks one flooring per install, and every combination (8 at most) is priced, opened and discounted on its own, listed under Every combination.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    kind: "changed",
+    title: "Duplicate quote and Create CompanyCam + folder are in the ⋯ menu",
+    details: [
+      "On a computer, the buttons at the top of a quote are now Discard and Save, with a small ⋯ button beside them. Duplicate quote and Create CompanyCam + folder are in its menu, each only when it applies, as before.",
+      "On a phone nothing moves: Duplicate is in the phone bar's ⋯ and Create CompanyCam + folder in the Job card.",
     ],
   },
   {

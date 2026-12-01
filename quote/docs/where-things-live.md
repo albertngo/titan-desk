@@ -768,6 +768,27 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   see may mention staff time, What's new included. Its 2026-11-28 entry was edited to drop the staff line, a one-time
   exception to rule 7's append-only rule on his instruction; never add a What's new line, label or screen about it. The quick form and
   the quote page are not timed.
+- **Time on quotes, for Albert only (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-time-on-quotes-page`: "admin
+  access (just me) to a viewable dashboard of 'times on quotes'"; asked whether Airtable embedded would look better, "yes
+  build it in the app"). Called **TOQ** on screen (Albert, same day; vault `05_decisions/2026-12-01-quote-time-page-named-toq`:
+  "so staff doesnt easily see I have the option when im next to them"):** `/toq`, read only. The menu item and the page
+  heading say TOQ, and the full name appears in no words a screen shows (the boundary test checks); what the page is
+  sits in its footnote, not under the heading. `src/lib/quotes/timeOnQuotes.ts` loads it (`server-only`; the only reader
+  of the staff time fields besides their writer) and answers not found unless the signed-in email is on `TIME_VIEWERS`
+  in `src/lib/activity/timeReport.ts`, which is Albert alone: never the admin list, which can hold others. The figures are
+  pure, in `timeReport.ts` (`tests/timeReport.test.ts`): per person, median staff minutes before sending and sittings; per
+  sent version, staff time before and after, the customer's time and the options they read longest, and what followed
+  (revised: the next ordinary version made within `REVISED_DAYS` = 7 days of sending; changes after acceptance, on the
+  accepted version; won, lost or open); "Rushed or careful" bands by time before sending, preliminary and measured apart;
+  the customer's read time by outcome; drafts being worked on. **Preliminary and measured apart (Albert, 2026-12-01; vault
+  `05_decisions/2026-12-01-quote-toq-split-preliminary-measured`: "preliminaries tend ot be shorter; while measured tend to
+  be longer to setup"):** per-person figures (`peopleByBasis`), the summary medians (`medianByBasis`), the median charts
+  and the revised-by-time chart (measured only) are per type, and every row carries a Measured or Preliminary tag. The type
+  is the version's Basis as it is now. Changes after acceptance are listed but left out of the
+  medians and bands. The page body is `src/components/TimeOnQuotes.tsx`, charts `TimeCharts.tsx`. The menu link (account
+  menu and phone menu) is decided on the server in `TopBar.tsx` and passed in as `extra`, so the link is on no one
+  else's page. **No What's new entry, ever** (the 2026-11-28 rule above): this change and
+  any later one to the page skip rule 7. `tests/boundary.test.ts` pins the gate, the single importer and the link.
 - **Who worked on a version (Albert, 2026-10-22).** Quote Versions carries **Created By (app)**,
   **Last Edited By**, **Last Edited At** and an append-only **Edit Log** (one line per save, new
   version, quick-form fill or send: Toronto time, the signed-in email, what changed, e.g. `saved: 2
@@ -1630,8 +1651,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     stage's "when" says completion) gets no automatic payment message at all: no deposit, second or ready reminder.
     - The buttons still work.
     - Its rows say "Paid on completion".
-    - On Complete, with a balance, the follow-up comes due 60 days after the end ("Follow up from …", then "Follow up: 2
-      months since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months.
+    - On Complete, with a balance, the follow-up comes due 30 days after the end ("Follow up from …", then "Follow up: a
+      month since the end"; `completionFollowUp()`). Albert: payment from building managers clears in 1 to 2 months;
+      2026-12-01: "make it 1 month and applies to amica in practice" (was 60 days).
     - **The "Paid on completion" plan** (editor's payment schedule, `PRESETS.completion`): one stage, "Payment in full",
       within 48 hours of completion, the balance, nothing up front. `paidOnCompletion()` in
       `src/lib/pricing/schedule.ts` is the one test, used by the reminders above and by the customer's words.
@@ -1896,11 +1918,44 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   **Requested, not paid** and Won **Second payment requested**; each leaves when Notion's payments clear it. Step 2b, the
   automatic reminder (3+ installments: the second on the start day; 2 installments: the final to have ready), is not
   built. Tested in `tests/paymentRequest.test.ts`; pinned in `tests/boundary.test.ts`.
+- **Building Type (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-building-type-field`: "yes required, add the
+  field and build it"; "it should be in the new quote screen too").** Quotes → Building Type (`QUOTE.buildingType`, single
+  select: House, Townhouse, Condo / Apartment, Commercial; `BUILDINGS` and `buildingType()` in `src/lib/quick/plan.ts`).
+  Required on the new-quote screen for either basis (a chip row under Timeline; `parseNewQuote()` refuses without one) and
+  written by `startQuote()`, which keeps the "Building: …" Notes line too; the quick form's own Building chips are hidden
+  there. Set or changed in the quote header beside the description (`QuoteBuilding`, `saveBuilding()` in
+  `src/lib/quotes/describe.ts`, checked against what the page opened with). The first-day text reads the field, then the
+  old Notes line (`buildingOf()`). The 24 quotes with only the Notes line were backfilled.
+- **The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`:
+  "yes build them"; "No 'fix' wording please").** `finalAsk()` in `src/lib/projects/request.ts`, used by the Request card
+  (`RequestPayment`, from the project's Work Order Statuses) and by `requestPayment()` (work orders read from the project
+  page the moment it goes, `projectFacts()`). On a 3+ installment plan whose payments due by day one aren't all in:
+  `workOrder` (an open QA work order, not Done or Dropped) asks only for what is behind and holds the rest as the final,
+  "due once the work order is complete and you're happy with everything", logged with `held`; `behind` (none on file) asks
+  for the whole balance shown as Behind and Final, "If anything still needs our attention, just let us know." Otherwise
+  the final is unchanged. Tested in `tests/finalAsk.test.ts`; the words never say "fix".
+- **The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-carries-second-payment` and
+  `-day-one-text-details`: "it always goes out regardless of the payment statuses ... but rather as a goodwill text").**
+  It replaces the automatic second-payment and "ready" reminders below (`reminderFor()` is no longer called by the run;
+  the Request buttons are unchanged). `runPaymentReminders()` sends it on the project's Confirmed Start Date, from 8 am to
+  noon Toronto, any day (`dayOneWindow()`; the payments cron runs at :20 from 12:00 UTC so 8:20 am lands in both EST and
+  EDT), once per project (`dayOneDue()`, kind `dayone` on Quotes → Payment Requests). A text only, as the office, through
+  the office's own GHL number; test until Settings' "Payment requests go to customers" is on. Paid on completion jobs get
+  it too. The words are `dayOneText()` in `src/lib/projects/dayOne.ts`, tested in `tests/dayOne.test.ts`:
+  - Arrival, "unless otherwise stated": a condo gets "at your booked elevator time", a house or townhome "close to
+    10:30 am" (Albert, same day), from the quote's Notes line "Building: …" (`buildingOf()`); unknown says both.
+  - A house (or unknown) gets the driveway line: cleared "for our truck to back in and offload, or for the bin to be
+    dropped if there is one". Everyone gets: mention furniture or anything to cover, and clear rooms and the walkway.
+  - The PM's name and Titan Team Phone (`pmFor()` now carries `phone`), then the payment reminder under it.
+  - The payment follows the plan, never the payments (`dayOnePayment()`): 3+ installments, "your second payment of $X is
+    due by the end of today ... If you've already sent it, thank you, and please ignore this part" (the scheduled amount
+    of the stages between the deposit and the final); 2 installments, "your final payment of $X will be due when we
+    finish"; Paid on completion, none.
 - **Automatic payment reminders (Albert, 2026-11-27, step 2b; vault `05_decisions/2026-11-27-quote-payment-request-
   buttons-and-auto-second`: "the second payment should be a reminder from office probably automatic"; "send even the 2nd
   request even IF the job is 1 day. If there is only 2 payments; then we can STILL send the reminder for the second payment
   to be READY when the project finishes").** `runPaymentReminders()` in `src/lib/quotes/paymentRequest.ts`, at
-  `/api/followups/payments`, called hourly by `.github/workflows/quote-followups.yml` with the follow-ups' key
+  `/api/followups/payments`, called hourly by Vercel's cron (since 2026-12-01; `CRON_SECRET`, then the follow-ups' key; the workflow is manual only) with the follow-ups' key
   (`QUOTE_FOLLOWUP_KEY`, checked in the route and again in the run; the proxy already lets `/api/followups` through). Who is
   due is `reminderFor()` in `src/lib/projects/request.ts`, from the first day on site (Confirmed Start Date) until the
   project's end date: a plan of **3+ installments** gets the second-payment request while what is due by the first day
@@ -2224,3 +2279,4 @@ the behaviour it describes.** New bullets go here, with a line in the index.
 - **Won and Complete sorted by what to do, and cards for the current view (Albert, 2026-11-29: "Im finding it hard to look and decide on key information to act on"; "This is good lets build it"; "the top cards that get shown are mixed into the main cards. any ways to make it more for the current view"; "The Complete tab also has the same problem as the Won"; vault `05_decisions/2026-11-29-quote-won-list-act-now`).** `nextStep()` in `src/lib/projects/next.ts` (pure, `tests/projectsNext.test.ts`) gives each job its group (Act now, Coming up, Nothing to do), the next step in words, the money it is about, the one button (`second` / `final` request, `address`, `link`) and the tags the cards filter on (Won: `due`, `week`, `fix`; Complete: `owing`, `ready`, `asked`, `notready`), from the rules already in `status.ts` and `request.ts` (on site, second owing, deposit owing, Ready to Collect, requested, paid on completion). `ProjectList` (`src/components/ProjectList.tsx`) draws one line per job, Nothing to do folded; only money due now (Won's `due`, Complete's `ready`) is red and counted in Act now's total; the old `ProjectLine` (without its buttons), the quote number, version, last opened and versions are behind the arrow. `ProjectCards` replaces the old `CollectStrip` and filters the list; the sales cards (`Pulse`) show on every other view and no longer on Won or Complete.
   **Versions folded (Albert, 2026-11-29: "expanding shouldnt expand the entire history of all quotes. just keep that unexpanded").** Behind the arrow the versions and their send history are folded under **Show versions and history (N versions)** (`ProjectVersions` in `src/components/QuoteList.tsx`); the history is read only once that is opened. The other views are unchanged.
 - **No payment plan on Won (Albert, 2026-11-30: "yes build the fix"; vault `05_decisions/2026-11-30-quote-won-no-payment-plan`).** A job won outside the app (store or GHL) has no contract on its quote, so `projectPlan()` uses Notion's Value Approx with no stages, and every stage sum is $0. `nextStep()` used to read that as Paid up to date and fold it under Nothing to do (Dante, PP-492, on site and owing). Now, on the Won view, a plan with no stages and a balance is **No payment plan**, its sub the start (or On site / No start date yet) and the balance owing, `due` the balance with `dueWhen` "balance": Act now once on site or starting within 7 days, else Coming up. It carries no `due` tag, so it stays out of Due now and isn't red: nothing says how much of the balance is due yet. Paid in full, it is Nothing to do as before. An address to confirm still comes first. Complete already went by the balance and is unchanged. Tests: `tests/projectsNext.test.ts`.
+- **The editor header's ⋯ menu (Albert, 2026-11-30: "go with option 2"; vault `05_decisions/2026-11-30-quote-editor-header-more-menu`).** On a computer, Duplicate quote and Create CompanyCam + folder are no longer buttons in the header row: they are items in a ⋯ menu beside Discard (`QuoteMore` in `src/components/QuoteMore.tsx`, the app's `acct-pop` menu, Escape or a click away closes it). Which items it holds is `quoteMoreItems()` in `src/lib/quotes/moreMenu.ts`, the same rules as the buttons had: Duplicate when the version has options, Create CompanyCam + folder when the quote is on a GHL contact and has neither its folder nor its CompanyCam project; with neither there is no ⋯. Create CompanyCam + folder still asks to confirm and shows its answer under the row. A phone hides the ⋯ (`phone.css`): Duplicate is in the phone bar's ⋯ and Create CompanyCam + folder in the Job card (`JobFilesButton`, unchanged). Customer view shows neither. Tests: `tests/quoteMore.test.ts`.

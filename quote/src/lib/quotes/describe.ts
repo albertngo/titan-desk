@@ -5,6 +5,7 @@ import { requireQuoter } from "@/lib/auth";
 import { cleanDescription } from "./group";
 import { str } from "./values";
 import type { SaveDescriptionResult } from "./types";
+import { buildingType } from "@/lib/quick/plan";
 
 /**
  * The quote's description (Albert, 2026-11-03: several AMICA quotes for one customer at one building, a
@@ -38,4 +39,33 @@ export async function saveDescription(quoteRecordId: string, seen: string, input
     return { ok: false, message: `The description wasn't saved (${e instanceof Error ? e.message.slice(0, 120) : "error"}). Try again.` };
   }
   return { ok: true, saved };
+}
+
+export type SaveBuildingResult = { ok: true; saved: string } | { ok: false; message: string };
+
+/**
+ * The quote's Building Type (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-building-type-field), set or changed
+ * from the quote header: one of the four choices, never cleared. Saved only if the field still holds what the page opened
+ * with. Nothing else on the quote changes.
+ */
+export async function saveBuilding(quoteRecordId: string, seen: string, input: unknown): Promise<SaveBuildingResult> {
+  await requireQuoter();
+  if (!REC_ID.test(quoteRecordId)) return { ok: false, message: "This quote isn't in Airtable any more." };
+  const next = buildingType(input);
+  if (!next) return { ok: false, message: "Pick House, Townhouse, Condo / Apartment or Commercial." };
+  let current: string | null;
+  try {
+    current = str((await getRecord(T.quotes, quoteRecordId)).fields[QUOTE.buildingType]);
+  } catch (e) {
+    if (e instanceof AirtableError && (e.status === 404 || e.status === 403)) return { ok: false, message: "This quote isn't in Airtable any more." };
+    return { ok: false, message: `Airtable couldn't be read (${e instanceof Error ? e.message.slice(0, 120) : "error"}), so nothing was saved. Try again.` };
+  }
+  if ((current ?? "") !== (seen ?? "")) return { ok: false, message: `Someone changed the building type since the page opened (it's now ${current ?? "not set"}). Reload and try again.` };
+  if (next === current) return { ok: true, saved: next };
+  try {
+    await updateRecord(T.quotes, quoteRecordId, { [QUOTE.buildingType]: next });
+  } catch (e) {
+    return { ok: false, message: `The building type wasn't saved (${e instanceof Error ? e.message.slice(0, 120) : "error"}). Try again.` };
+  }
+  return { ok: true, saved: next };
 }

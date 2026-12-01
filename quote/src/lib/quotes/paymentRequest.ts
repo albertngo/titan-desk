@@ -7,7 +7,7 @@ import { getContact, locationUsers, searchContacts } from "@/lib/ghl/client";
 import { sendMessage } from "@/lib/make/client";
 import { paymentsForProjects, paymentsReaderOn, projectPayments } from "@/lib/notion/payments";
 import { notionPageId } from "@/lib/notion/rows";
-import { addRequest, daysBetween, DEPOSIT_AFTER_DAYS, DEPOSIT_BEFORE_START_DAYS, DEPOSIT_RECENT_DAYS, depositReminderFor, OFFICE, onCompletionPlan, parseRequests, reminderFor, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
+import { addRequest, daysBetween, DEPOSIT_AFTER_DAYS, DEPOSIT_BEFORE_START_DAYS, DEPOSIT_RECENT_DAYS, depositReminderFor, OFFICE, parseRequests, reminderWindow, requestAmount, requestLogWhat, requestProblem, stageFor, finalAsk, type PaymentRequest, type RequestKind } from "@/lib/projects/request";
 import { billingKind, cleanPayments, contractCopy, type BillingKind } from "@/lib/billing/doc";
 import { requireQuoterPerson } from "@/lib/auth";
 import { money } from "@/lib/format";
@@ -21,8 +21,9 @@ import type { CustomerCopy } from "@/lib/send/copy";
 import { getQuote } from "./load";
 import { refreshFromGhl } from "./refresh";
 import { officeEmail, pickSender } from "./send";
-import { projectPm, projectRowsSince, projectStatusOn } from "@/lib/notion/projectStatus";
+import { projectFacts, projectRowsSince, projectStatusOn } from "@/lib/notion/projectStatus";
 import { followUpKeyOk } from "./followup";
+import { buildingOf, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
 import { torontoDay } from "./group";
 import { ids, str } from "./values";
 
@@ -89,7 +90,11 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   const plan = planProgress(c.contract.stages.map((s) => ({ label: s.label, when: s.when, pay: s.pay, amount: s.amount })), c.contract.totals.total, paid, depositParts(c.contract.stages).length || 1);
   const problem = requestProblem(kind, plan, channels);
   if (problem) return { ok: false, message: problem };
-  const amount = requestAmount(kind, plan);
+  // The project's PM and its work orders, read now (2026-12-01): a final that is behind follows an open work order.
+  const facts = await projectFacts(link.notionProjectUrl).catch(() => null);
+  const workOrders = facts?.workOrders ?? [];
+  const fin = kind === "final" ? finalAsk(plan, workOrders) : null;
+  const amount = requestAmount(kind, plan, workOrders);
 
   // Who it goes to: the customer once the switch is on; until then the sender's own GHL contact, marked Test.
   const live = (await settings()).paymentRequestsLive;
@@ -120,16 +125,17 @@ export async function requestPayment(versionId: string, input: RequestInput): Pr
   }
 
   // The project's PM, cc'd on the email (2026-11-27); not on a test, and not when they are the one sending.
-  const pm = await projectPm(link.notionProjectUrl).catch(() => null);
+  const pm = facts?.pm ?? null;
   const cc = live && pm && pm.email !== sender.email.toLowerCase() && channels.email ? pm.email : null;
 
-  const stage = stageFor(kind, plan);
-  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count, pay: stage?.pay ?? null, doc, depositToo: kind === "second" && plan.depositOwing > 0, testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
+  const stage = stageFor(fin?.case === "workOrder" ? "second" : kind, plan);
+  const final = fin && fin.case !== "upToDate" ? { case: fin.case, behind: fin.behind, held: fin.held } : null;
+  const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count, pay: stage?.pay ?? null, doc, final, depositToo: kind === "second" ? plan.depositOwing > 0 : (fin?.depositToo ?? false), testFor: live ? null : `${link.displayName ?? ([link.firstName, link.lastName].filter(Boolean).join(" ") || link.quoteNumber || "the customer")}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
   // The office signs as the company; a person signs with their first name.
   const { sent, failed } = await deliverAsk({ copy, ask, to, sender, asOffice, cc, channels, etransfer, docKind });
   if (sent.length === 0) return { ok: false, message: failed.join(" ") || "Nothing went." };
 
-  const r: PaymentRequest = { at: new Date().toISOString(), by: actor.email, as: asWho, cc, kind, amount, email: sent.includes("email"), text: sent.includes("text"), test: !live };
+  const r: PaymentRequest = { at: new Date().toISOString(), by: actor.email, as: asWho, cc, kind, amount, ...(fin?.case === "workOrder" ? { held: fin.held } : {}), email: sent.includes("email"), text: sent.includes("text"), test: !live };
   const notes = [...failed];
   try {
     const q = (await listByIds(T.quotes, [link.quoteRecordId], [QUOTE.paymentRequests]))[0];
@@ -198,7 +204,7 @@ export type ReminderRunResult = { ok: true; sent: number; notes: string[] } | { 
 
 /**
  * The automatic payment reminder (step 2b, Albert 2026-11-27; vault 05_decisions/2026-11-27-quote-payment-request-buttons-
- * and-auto-second). Called hourly by .github/workflows/quote-followups.yml at /api/followups/payments, with the follow-ups'
+ * and-auto-second). Called hourly by Vercel's cron (since 2026-12-01) at /api/followups/payments, with the follow-ups'
  * key (QUOTE_FOLLOWUP_KEY, checked first). Rules in `reminderFor()` and `reminderWindow()` (src/lib/projects/request.ts):
  * from the first day on site, the second payment on a plan of 3+ installments, or on a 2-installment plan a reminder that
  * the final is due when the project finishes; once per project; 9 am to 7 pm, Monday to Saturday, Toronto.
@@ -212,7 +218,10 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const now = new Date();
   const st = await settings();
   if (!st.autoPaymentReminders) return { ok: true, sent: 0, notes: ["Automatic payment reminders are off (Settings)."] };
-  if (!reminderWindow(now)) return { ok: true, sent: 0, notes: ["Outside 9 am to 7 pm, Monday to Saturday (Toronto)."] };
+  // The first-day text goes from 8 am to noon, every day (2026-12-01); the deposit reminder 9 am to 7 pm, Monday to Saturday.
+  const morning = dayOneWindow(now);
+  const daytime = reminderWindow(now);
+  if (!morning && !daytime) return { ok: true, sent: 0, notes: ["Outside 8 am to 7 pm (Toronto)."] };
   const office = officeEmail();
   const etransfer = etransferEmail();
   if (!office || !etransfer) return { ok: true, sent: 0, notes: ["The office email or the e-transfer address isn't set, so reminders can't go."] };
@@ -220,12 +229,11 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const live = st.paymentRequestsLive;
   const today = torontoDay(now);
 
-  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract] });
+  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract, QUOTE.notes, QUOTE.siteAddress, QUOTE.buildingType] });
   const linked = quotes.flatMap((q) => {
     const page = notionPageId(str(q.fields[QUOTE.notionProjectUrl]));
     const contract = parseContract(str(q.fields[QUOTE.contract]));
-    // A paid-on-completion contract gets no automatic payment message (2026-11-28).
-    if (contract && onCompletionPlan(contract.stages)) return [];
+    // A paid-on-completion contract gets no payment message (2026-11-28), but does get the first-day text (2026-12-01).
     // The first acceptance, for the two-day deposit reminder.
     const acceptedOn = contract ? (contract.items.map((i) => i.on).filter(Boolean).sort()[0] ?? null) : null;
     return page && str(q.fields[QUOTE.projectNumber]) && ids(q.fields[QUOTE.contractVersion])[0] ? [{ q, page, acceptedOn }] : [];
@@ -240,7 +248,8 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const due = linked.filter(({ page, acceptedOn }) => {
     const r = rows.get(page);
     if (!r || (r.end && r.end < today)) return false;
-    if (r.start && r.start <= today) return true;
+    if (r.start && r.start <= today) return morning && r.start === today;
+    if (!daytime) return false;
     const sinceAccepted = acceptedOn ? daysBetween(acceptedOn, today) : null;
     const toStart = r.start ? daysBetween(today, r.start) : null;
     return toStart !== null ? toStart <= DEPOSIT_BEFORE_START_DAYS : sinceAccepted !== null && sinceAccepted >= DEPOSIT_AFTER_DAYS && sinceAccepted <= DEPOSIT_RECENT_DAYS;
@@ -265,12 +274,12 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
     if (!c) continue;
     const received = cleanPayments(payments.get(page) ?? []);
     const paid = paidTotal(received.map((p) => p.amount));
-    if (onCompletionPlan(c.contract.stages)) continue;
     const depositStages = depositParts(c.contract.stages).length || 1;
     const plan = planProgress(c.contract.stages.map((x) => ({ label: x.label, when: x.when, pay: x.pay, amount: x.amount })), c.contract.totals.total, paid, depositStages);
     const list = parseRequests(str(q.fields[QUOTE.paymentRequests]));
-    const kind = reminderFor(row, plan, list, today, live) ?? (depositReminderFor(row, plan, acceptedOn, list, today, live) ? "deposit" : null);
-    if (!kind) continue;
+    // The first-day text replaces the second-payment and "have the final ready" reminders (2026-12-01).
+    const dayOne = morning && dayOneDue(row, list, today, live);
+    if (!dayOne && !(daytime && depositReminderFor(row, plan, acceptedOn, list, today, live))) continue;
     const name = str(q.fields[QUOTE.displayName]) ?? ([str(q.fields[QUOTE.firstName]), str(q.fields[QUOTE.lastName])].filter(Boolean).join(" ") || str(q.fields[QUOTE.quoteNumber]) || "a customer");
     const contactId = str(q.fields[QUOTE.ghlContactId]);
     if (live && !contactId) {
@@ -284,6 +293,30 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
       notes.push(`${name}: the GHL contact couldn't be read, nothing sent.`);
       continue;
     }
+    if (dayOne) {
+      if (!to.phone) {
+        notes.push(`${name}: the contact has no phone, so the first-day text didn't go.`);
+        continue;
+      }
+      const number = textFromFor(office, await locationUsers().catch(() => []));
+      if (!number) {
+        notes.push(`${name}: ${noNumberWords(office)}`);
+        continue;
+      }
+      const payment = dayOnePayment(plan, depositStages);
+      const pm = row.pm ? { name: row.pm.name, phone: row.pm.phone ?? null } : null;
+      try {
+        await sendMessage(fromTheirNumber(dayOneText({ to, company: contractCopy(c.view).company.name, street: str(q.fields[QUOTE.siteAddress]), building: buildingOf(str(q.fields[QUOTE.notes]), str(q.fields[QUOTE.buildingType])), pm, payment, etransfer, testFor: live ? null : name }), number));
+      } catch (e) {
+        notes.push(`${name}: the first-day text didn't go: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`);
+        continue;
+      }
+      sent++;
+      const entry: PaymentRequest = { at: new Date().toISOString(), by: "app", as: OFFICE, cc: null, kind: "dayone", amount: payment?.amount ?? 0, auto: true, email: false, text: true, test: !live };
+      notes.push(...(await recordReminder(q, entry)).map((n) => `${name}: ${n}`));
+      notes.push(`${name}: first-day text${payment ? `, with the ${payment.kind} payment of ${money(payment.amount)}` : ""}${live ? "" : " (test, to the office)"}.`);
+      continue;
+    }
     // A statement project's reminder is a text only; an invoice project's goes by text and email (2026-11-28).
     const copy = contractCopy(c.view);
     const docKind = billingKind(copy);
@@ -292,11 +325,12 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
       notes.push(`${name}: ${docKind === "invoice" ? "the contact has no email or phone" : "the contact has no phone (a statement project's reminder is a text only)"}, nothing sent.`);
       continue;
     }
-    const amount = kind === "deposit" ? plan.depositOwing : kind === "second" ? plan.secondOwing : plan.balance;
-    const stage = kind === "deposit" ? (plan.stages.slice(0, depositStages).find((s) => s.state !== "paid") ?? plan.stages[0]) : kind === "second" ? stageFor("second", plan) : stageFor("final", plan);
+    const kind = "deposit" as const;
+    const amount = plan.depositOwing;
+    const stage = plan.stages.slice(0, depositStages).find((s) => s.state !== "paid") ?? plan.stages[0];
     const pm = row.pm;
     const cc = live && pm && pm.email !== office && channels.email ? pm.email : null;
-    const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count: received.length, pay: stage?.pay ?? null, doc: null, endsOn: row.end, startsOn: row.start, depositToo: kind === "second" && plan.depositOwing > 0, testFor: live ? null : `${name}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
+    const ask: PaymentAsk = { kind, due: amount, total: plan.total, paid: plan.paid, count: received.length, pay: stage?.pay ?? null, doc: null, endsOn: row.end, startsOn: row.start, depositToo: false, testFor: live ? null : `${name}${pm && channels.email ? `, would cc ${pm.name}` : ""}` };
     const r = await deliverAsk({ copy, ask, to, sender: { email: office, name: null }, asOffice: true, cc, channels, etransfer, docKind });
     if (r.sent.length === 0) {
       notes.push(`${name}: not sent, ${r.failed.join(" ").slice(0, 160)}`);
@@ -304,15 +338,21 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
     }
     sent++;
     const entry: PaymentRequest = { at: new Date().toISOString(), by: "app", as: OFFICE, cc, kind, amount, auto: true, email: r.sent.includes("email"), text: r.sent.includes("text"), test: !live };
-    try {
-      await updateRecord(T.quotes, q.id, { [QUOTE.paymentRequests]: addRequest(str(q.fields[QUOTE.paymentRequests]), entry) });
-      const versionId = ids(q.fields[QUOTE.contractVersion])[0];
-      const v = (await listByIds(T.versions, [versionId], [VERSION.editLog]))[0];
-      await updateRecord(T.versions, versionId, authorFields({ email: "app", name: "Quote app" }, new Date(), requestLogWhat(entry, money), str(v?.fields[VERSION.editLog])));
-    } catch {
-      notes.push(`${name}: sent, but Airtable didn't record it (it may go again next hour).`);
-    }
-    notes.push(`${name}: ${kind === "deposit" ? "deposit not in" : kind === "second" ? "second payment" : "final, to have ready"}, ${money(amount)}, by ${r.sent.join(" and ")}${live ? "" : " (test, to the office)"}.`);
+    notes.push(...(await recordReminder(q, entry)).map((n) => `${name}: ${n}`));
+    notes.push(`${name}: deposit not in, ${money(amount)}, by ${r.sent.join(" and ")}${live ? "" : " (test, to the office)"}.`);
   }
   return { ok: true, sent, notes };
+}
+
+/** An automatic send on the quote's Payment Requests and one line on the contract version's history. Returns a note when Airtable didn't take it. */
+async function recordReminder(q: { id: string; fields: Record<string, unknown> }, entry: PaymentRequest): Promise<string[]> {
+  try {
+    await updateRecord(T.quotes, q.id, { [QUOTE.paymentRequests]: addRequest(str(q.fields[QUOTE.paymentRequests]), entry) });
+    const versionId = ids(q.fields[QUOTE.contractVersion])[0];
+    const v = (await listByIds(T.versions, [versionId], [VERSION.editLog]))[0];
+    await updateRecord(T.versions, versionId, authorFields({ email: "app", name: "Quote app" }, new Date(), requestLogWhat(entry, money), str(v?.fields[VERSION.editLog])));
+    return [];
+  } catch {
+    return ["sent, but Airtable didn't record it (it may go again next hour)."];
+  }
 }

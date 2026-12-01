@@ -459,6 +459,15 @@ describe("automatic follow-ups (2026-11-09: no sign-in, key-gated, off unless Al
     expect(all.filter((f) => /from ["']@\/lib\/quotes\/followup["']/.test(f.text) && /runAutoFollowUps/.test(f.text)).map((f) => f.rel)).toEqual([ROUTE]);
   });
 
+  it("Vercel's cron (2026-12-01) calls GET with CRON_SECRET, then the same key-checked run", () => {
+    const route = code(all.find((f) => f.rel === ROUTE)!.text);
+    expect(route).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*return run\(process\.env\.QUOTE_FOLLOWUP_KEY \?\? null\);/);
+    const cron = code(all.find((f) => f.rel === "lib/cron.ts")!.text);
+    expect(cron).toMatch(/const secret = process\.env\.CRON_SECRET\?\.trim\(\);\s*if \(!secret \|\| !authorization \|\| isCustomerDeployment\(\)\) return false;/);
+    expect(cron).toMatch(/timingSafeEqual\(a, b\)/);
+    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/followups/payments/route.ts", ROUTE]);
+  });
+
   it("sends only texts and emails to the customer, never a GHL write of any other kind", () => {
     const text = code(all.find((f) => f.rel === FU)!.text);
     const deliver = text.slice(text.indexOf("async function deliver("), text.indexOf("async function recordSend("));
@@ -579,7 +588,9 @@ describe("Payment requests (2026-11-27)", () => {
   });
   it("checks the quoter, works the amount out on the server, and goes to the customer only with the Settings switch on", () => {
     expect(text()).toMatch(/const actor = await requireQuoterPerson\(\);/);
-    expect(text()).toMatch(/const amount = requestAmount\(kind, plan\);/);
+    // Since 2026-12-01 the final follows the project's work orders, read on the server too.
+    expect(text()).toMatch(/const amount = requestAmount\(kind, plan, workOrders\);/);
+    expect(text()).toMatch(/const facts = await projectFacts\(link\.notionProjectUrl\)/);
     expect(text()).toMatch(/const live = \(await settings\(\)\)\.paymentRequestsLive;/);
     expect(text()).toMatch(/if \(live\) \{[\s\S]{0,160}contactId: link\.ghlContactId/);
     expect(all.filter((f) => /from ["']@\/lib\/quotes\/paymentRequest["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/actions/paymentRequest.ts", "app/api/followups/payments/route.ts"]);
@@ -587,6 +598,7 @@ describe("Payment requests (2026-11-27)", () => {
   it("the automatic reminder (2026-11-27) is key-gated, goes only as the office, and to customers only with the switch on", () => {
     const route = code(all.find((f) => f.rel === "app/api/followups/payments/route.ts")!.text);
     expect(route).toMatch(/if \(!followUpKeyOk\(key\)\) return NextResponse\.json/);
+    expect(route).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*return run\(process\.env\.QUOTE_FOLLOWUP_KEY \?\? null\);/);
     const run = text().slice(text().indexOf("export async function runPaymentReminders"));
     expect(run).toMatch(/^export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/);
     expect(run).toMatch(/if \(!st\.autoPaymentReminders\) return/);
@@ -795,9 +807,35 @@ describe("staff time (2026-11-28: stored only, for Albert)", () => {
     expect([...text().matchAll(/\[VERSION\.(\w+)\]:/g)].map((m) => m[1]).sort()).toEqual(["staffMinutesBeforeSend", "staffTime"]);
   });
 
-  it("is reached only from the editor's server action, and shown nowhere", () => {
+  it("is reached only from the editor's server action, and read only by Albert's Time on quotes page (2026-12-01)", () => {
     expect(all.filter((f) => /@\/lib\/quotes\/staffTime/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/edit/actions.ts"]);
-    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel)).toEqual([rel]);
+    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([rel, "lib/quotes/timeOnQuotes.ts"].sort());
+  });
+});
+
+describe("Time on quotes (Albert, 2026-12-01: \"just me\")", () => {
+  const rel = "lib/quotes/timeOnQuotes.ts";
+  const text = () => code(all.find((f) => f.rel === rel)!.text);
+
+  it("is server-only, turns away anyone but Albert before reading anything, and writes nothing", () => {
+    expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
+    const t = text();
+    const gate = t.indexOf("if (!isTimeViewer(person.email)) notFound();");
+    expect(gate).toBeGreaterThan(t.indexOf("const person = await requireQuoterPerson();"));
+    expect(t.indexOf("listRecords(")).toBeGreaterThan(gate);
+    expect(t).not.toMatch(/createRecords?\(|updateRecords?\(|write\(|uploadAttachment\(/);
+    expect(all.find((f) => f.rel === "lib/activity/timeReport.ts")!.text).toMatch(/TIME_VIEWERS: readonly string\[\] = \["albert@titanfloors\.ca"\];/);
+  });
+
+  it("is reached only from its page, and only the server-side top bar names the link", () => {
+    expect(all.filter((f) => /@\/lib\/quotes\/timeOnQuotes/.test(f.text)).map((f) => f.rel)).toEqual(["app/toq/page.tsx"]);
+    expect(all.filter((f) => /isTimeViewer\(/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["components/TopBar.tsx", "lib/quotes/timeOnQuotes.ts"].sort());
+    // Called TOQ on screen and at /toq (Albert, 2026-12-01: "so staff doesnt easily see I have the option"): the full name is
+    // in comments only, never in words a screen shows.
+    expect(all.filter((f) => /Time on quotes/i.test(code(f.text))).map((f) => f.rel)).toEqual([]);
+    expect(code(all.find((f) => f.rel === "components/TopBar.tsx")!.text)).toMatch(/\{ href: "\/toq", label: "TOQ" \}/);
+    expect(all.some((f) => f.rel.startsWith("app/time/"))).toBe(false);
+    expect(all.find((f) => f.rel === "components/TopBar.tsx")!.text).not.toMatch(/^\s*"use client"/);
   });
 });
 

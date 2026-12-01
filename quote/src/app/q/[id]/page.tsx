@@ -1,4 +1,6 @@
 import { JobFilesButton } from "@/components/JobFilesButton";
+import { QuoteMore } from "@/components/QuoteMore";
+import { quoteMoreItems } from "@/lib/quotes/moreMenu";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AcceptedCard, AcceptForCustomer, ChangeCard } from "@/components/AcceptStaff";
@@ -34,6 +36,7 @@ import { parseStored } from "@/lib/sitesheet/sheet";
 import { refreshFromGhl } from "@/lib/quotes/refresh";
 import { loadCompanyCam } from "@/lib/quotes/companycam";
 import { customerView } from "@/lib/view";
+import { QuoteBuilding } from "@/components/QuoteBuilding";
 import { QuoteDescription } from "@/components/QuoteDescription";
 import { fromQuote } from "@/lib/editor/model";
 import { previewCopy } from "@/lib/quotes/send";
@@ -368,14 +371,19 @@ export default async function QuotePage({
           readOnly={locked}
           acceptedIds={[...acceptedIds]}
           slots={{
-            description: !customer && quote.link ? <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} /> : null,
-            actions: !customer ? (
+            description: !customer && quote.link ? (
               <>
-                {quote.options.length > 0 && (
-                  <Link className="btn" href={`/new?from=${quote.id}`} title="Start a new quote, for any customer, with this version's options">Duplicate quote</Link>
-                )}
-                {quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && <JobFilesButton versionId={quote.id} />}
+                <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} />
+                {/* Building Type (2026-12-01), beside the description. */}
+                <QuoteBuilding key={`b-${quote.link.quoteRecordId}`} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.building ?? null} />
               </>
+            ) : null,
+            // Duplicate quote and Create CompanyCam + folder live in a ⋯ menu beside Discard (Albert, 2026-11-30).
+            actions: !customer ? (
+              <QuoteMore
+                versionId={quote.id}
+                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null })}
+              />
             ) : null,
             top: (
               <>

@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 /**
  * The signed-in person in the top bar (2026-10-28): initials that open the email and Sign out, so the bar stays short.
  * An admin also gets Settings here (Albert, 2026-11-17: "on the top main bar? under the user dropdown as an option").
+ * `extra`: links the server decided this person gets (2026-12-01); the words come from the server, never this file.
  */
-export function AccountMenu({ email, admin = false }: { email: string; admin?: boolean }) {
+export function AccountMenu({ email, admin = false, extra = [] }: { email: string; admin?: boolean; extra?: { href: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
@@ -43,6 +44,11 @@ export function AccountMenu({ email, admin = false }: { email: string; admin?: b
               Settings
             </Link>
           )}
+          {extra.map((x) => (
+            <Link key={x.href} href={x.href} className="acct-item" role="menuitem" onClick={() => setOpen(false)}>
+              {x.label}
+            </Link>
+          ))}
           <form action="/auth/signout" method="post">
             <button ref={admin ? undefined : first} className="acct-item" role="menuitem">Sign out</button>
           </form>

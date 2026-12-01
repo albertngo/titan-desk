@@ -24,10 +24,15 @@ export async function projectRowsSince(since: string): Promise<Map<string, Omit<
   }));
 }
 
-/** One project's PM (a payment request's cc), read the moment it is sent. Null when the project has none on the team. */
-export async function projectPm(projectUrl: string | null | undefined): Promise<{ name: string; email: string } | null> {
+/**
+ * One project's PM and the status of each of its QA work orders (2026-12-01), read the moment a final request is sent:
+ * the final follows an open work order (`finalAsk()` in src/lib/projects/request.ts). Null when the page can't be read.
+ */
+export async function projectFacts(projectUrl: string | null | undefined): Promise<{ pm: { name: string; email: string } | null; workOrders: string[] } | null> {
   const page = await projectPage(projectUrl);
-  return page ? pmFor(projectRow(page).pmIds, await team()) : null;
+  if (!page) return null;
+  const r = projectRow(page);
+  return { pm: pmFor(r.pmIds, await team()), workOrders: r.status.workOrders };
 }
 
 /**
