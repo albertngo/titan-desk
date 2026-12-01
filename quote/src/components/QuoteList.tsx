@@ -260,7 +260,8 @@ const quotesWord = (n: number) => `${n} quote${n === 1 ? "" : "s"}`;
 /**
  * The last six periods under a history card (Albert, 2026-12-01), oldest first, the chosen one on the right and
  * darker. Bars are the value; when nothing in them is priced they show the count. A fixed height, so the card never
- * moves. The numbers are in each bar's tooltip.
+ * moves. Hovering a bar shows its period, value and count straight away (Albert, 2026-12-01: "when you hover the
+ * month; should see the value too"), a popup over the card, never a native tooltip.
  */
 function Bars({ rows, today }: { rows: { period: Period; t: Tally }[]; today: string }) {
   const byValue = rows.some((r) => r.t.value > 0);
@@ -274,7 +275,7 @@ function Bars({ rows, today }: { rows: { period: Period; t: Tally }[]; today: st
         // Weeks read "Oct 26, Nov 2, 9, 16": the month only where it changes, so six fit a narrow card.
         const label = r.period.unit === "week" && i > 0 && rows[i - 1].period.start.slice(5, 7) === r.period.start.slice(5, 7) ? String(Number(r.period.start.slice(8, 10))) : w.short;
         return (
-          <span key={r.period.start} className={`qp-bar${i === rows.length - 1 ? " on" : ""}`} title={`${w.title}: ${quotesWord(r.t.count)}${r.t.count ? `, ${money(r.t.value)}` : ""}`}>
+          <span key={r.period.start} className={`qp-bar${i === rows.length - 1 ? " on" : ""}`} data-tip={`${w.title} · ${money(r.t.value)} · ${quotesWord(r.t.count)}${r.t.unpriced ? `, ${r.t.unpriced} unpriced` : ""}`}>
             <i style={{ height: `${v > 0 ? Math.max(8, Math.round((v / max) * 100)) : 0}%` }} />
             <b>{label}</b>
           </span>
@@ -287,7 +288,7 @@ function Bars({ rows, today }: { rows: { period: Period; t: Tally }[]; today: st
 /** A card with a history under it; pressed, it filters the list to what it counts. */
 function HistoryTile({ k, big, sub, tone, on, onPress, rows, today, title }: { k: string; big: string; sub: string; tone?: string; on: boolean; onPress: () => void; rows: { period: Period; t: Tally }[]; today: string; title: string }) {
   return (
-    <button type="button" className={`qp-t qp-h${tone ? ` ${tone}` : ""}`} aria-pressed={on} onClick={onPress} title={on ? "Show all quotes" : title}>
+    <button type="button" className={`qp-t qp-h${tone ? ` ${tone}` : ""}`} aria-pressed={on} onClick={onPress} aria-label={`${k}: ${big}, ${sub}. ${on ? "Show all quotes" : title}`}>
       <span className="k">{k}</span>
       <span className="big">{big}</span>
       <span className="sub">{sub}</span>

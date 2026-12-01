@@ -22,6 +22,12 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "changed",
+    title: "Hover a bar on the cards to see its value",
+    details: ["On Out with customers and Accepted, hovering a period's bar now shows its value and number of quotes straight away, $0 included."],
+  },
+  {
+    date: "2026-12-01",
     kind: "new",
     title: "History on the Out with customers and Accepted cards",
     details: [
