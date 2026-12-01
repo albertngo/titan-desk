@@ -136,6 +136,7 @@ export function QuickWork({
   value,
   onChange,
   quoteWide = "one",
+  showBuilding = true,
 }: {
   choices: QuickChoice[];
   profiles: QuickProfile[];
@@ -143,6 +144,8 @@ export function QuickWork({
   onChange: (w: WorkState) => void;
   /** Building and the project description belong to the quote: "one" option, "shared" by several tabs (said so), or "hidden" (the editor's + From quick form). */
   quoteWide?: "one" | "shared" | "hidden";
+  /** The new-quote screen asks for the building itself, required, for every quote (2026-12-01), so it hides it here. */
+  showBuilding?: boolean;
 }) {
   const byId = useMemo(() => new Map(choices.map((c) => [c.id, c])), [choices]);
   const profileById = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
@@ -408,7 +411,7 @@ export function QuickWork({
 
       <section className="qw-part" aria-labelledby="qw-else">
         <h3 className="qw-part-h" id="qw-else">Anything else</h3>
-        {quoteWide !== "hidden" && (
+        {quoteWide !== "hidden" && showBuilding && (
           <div className="qw-field">
             <span className="k">Building{quoteWide === "shared" && <span className="faint"> (the same on every option)</span>}</span>
             <Chips label="Building" options={BUILDINGS} value={value.building} onChange={(v) => set({ building: v })} allowNone />
@@ -468,7 +471,7 @@ function ChoiceField({ label, none, options, value, onChange }: { label: string;
 }
 
 /** Fixed words as chips (stair types and methods, building). Tapping the chosen one again clears it when allowed. */
-function Chips({ label, options, value, onChange, allowNone = false }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
+export function Chips({ label, options, value, onChange, allowNone = false }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
   return (
     <div className="qw-chips" role="radiogroup" aria-label={label}>
       {options.map((o) => (

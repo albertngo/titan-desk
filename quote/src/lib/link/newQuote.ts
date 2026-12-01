@@ -1,4 +1,5 @@
 import { displayPhone, normalizeEmail, normalizePhone } from "./identity";
+import { buildingType, type BuildingType } from "@/lib/quick/plan";
 import { isTiming, type Timing } from "./lead";
 import { isOrigin, type Origin } from "./origin";
 import { cleanDescription } from "@/lib/quotes/group";
@@ -44,6 +45,8 @@ export type NewQuoteRequest = {
   origin: Origin | null;
   /** The quote's description (2026-11-03): staff's short label for All quotes, e.g. "Unit 1204 · kitchen + hall"; null when blank. */
   description: string | null;
+  /** Building Type (2026-12-01), required: one of BUILDINGS. */
+  building: BuildingType;
 };
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -59,6 +62,9 @@ function text(v: unknown, max = 200): string | null {
 export function parseNewQuote(raw: unknown): Parsed<NewQuoteRequest> {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!isTiming(r.timing)) return { ok: false, message: "Choose when they're planning to do the project." };
+  // Required (Albert, 2026-12-01: "yes required"): the first-day text's arrival time follows it.
+  const building = buildingType(r.building);
+  if (!building) return { ok: false, message: "Pick the building type: House, Townhouse, Condo / Apartment or Commercial." };
 
   const contactId = text(r.contactId, 40);
   const opportunityId = text(r.opportunityId, 40);
@@ -72,7 +78,7 @@ export function parseNewQuote(raw: unknown): Parsed<NewQuoteRequest> {
   const origin = isOrigin(r.origin) ? r.origin : null;
   const description = cleanDescription(r.description);
   if (contactId) {
-    return { ok: true, value: { contactId, opportunityId, timing: r.timing, addressConfirmed: r.addressConfirmed === true, newCustomer: null, forceNew: false, basis, origin, description } };
+    return { ok: true, value: { contactId, opportunityId, timing: r.timing, addressConfirmed: r.addressConfirmed === true, newCustomer: null, forceNew: false, basis, origin, description, building } };
   }
   if (opportunityId) return { ok: false, message: "Pick the customer before their opportunity." };
 
@@ -100,6 +106,7 @@ export function parseNewQuote(raw: unknown): Parsed<NewQuoteRequest> {
       basis,
       origin,
       description,
+      building,
     },
   };
 }

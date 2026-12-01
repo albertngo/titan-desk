@@ -140,7 +140,7 @@ export async function startQuote(raw: unknown): Promise<StartResult> {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
     const note = [
       linked ? null : `${today}: started in the quote app by ${email}. Needs ${req.contactId ? "a new GHL opportunity" : "a new GHL contact and opportunity"}; link it once it exists.`,
-      work?.building ? `Building: ${work.building}.` : null,
+      `Building: ${req.building}.`,
       work?.description ? `Description of project (internal): ${work.description}` : null,
     ]
       .filter(Boolean)
@@ -152,6 +152,8 @@ export async function startQuote(raw: unknown): Promise<StartResult> {
       [QUOTE.customerName]: [who.first, who.last].filter(Boolean).join(" ") || null,
       // The quote's description (2026-11-03), when one was typed: a staff-only label for All quotes.
       ...(req.description ? { [QUOTE.description]: req.description } : {}),
+      // Building Type (2026-12-01), required on the screen; the Notes line above stays for a person reading Notes.
+      [QUOTE.buildingType]: req.building,
       [QUOTE.phone]: who.phone,
       [QUOTE.email]: who.email,
       [QUOTE.siteAddress]: who.address,

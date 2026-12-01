@@ -246,6 +246,7 @@ function linkOf(r: AirtableRecord): QuoteLink {
     projectNumber: str(f[QUOTE.projectNumber]),
     notionProjectUrl: str(f[QUOTE.notionProjectUrl]),
     description: str(f[QUOTE.description]),
+    building: str(f[QUOTE.buildingType]),
     contractVersionId: ids(f[QUOTE.contractVersion])[0] ?? null,
     rooms: roomsRaw(f[QUOTE.rooms]),
     siteSheet: sheetRaw(f[QUOTE.siteSheet]),

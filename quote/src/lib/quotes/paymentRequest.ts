@@ -229,7 +229,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const live = st.paymentRequestsLive;
   const today = torontoDay(now);
 
-  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract, QUOTE.notes, QUOTE.siteAddress] });
+  const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract, QUOTE.notes, QUOTE.siteAddress, QUOTE.buildingType] });
   const linked = quotes.flatMap((q) => {
     const page = notionPageId(str(q.fields[QUOTE.notionProjectUrl]));
     const contract = parseContract(str(q.fields[QUOTE.contract]));
@@ -306,7 +306,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
       const payment = dayOnePayment(plan, depositStages);
       const pm = row.pm ? { name: row.pm.name, phone: row.pm.phone ?? null } : null;
       try {
-        await sendMessage(fromTheirNumber(dayOneText({ to, company: contractCopy(c.view).company.name, street: str(q.fields[QUOTE.siteAddress]), building: buildingOf(str(q.fields[QUOTE.notes])), pm, payment, etransfer, testFor: live ? null : name }), number));
+        await sendMessage(fromTheirNumber(dayOneText({ to, company: contractCopy(c.view).company.name, street: str(q.fields[QUOTE.siteAddress]), building: buildingOf(str(q.fields[QUOTE.notes]), str(q.fields[QUOTE.buildingType])), pm, payment, etransfer, testFor: live ? null : name }), number));
       } catch (e) {
         notes.push(`${name}: the first-day text didn't go: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`);
         continue;

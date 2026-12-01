@@ -37,6 +37,10 @@ describe("what it says", () => {
     expect(buildingOf("Building: House.")).toBe("house");
     expect(buildingOf("Building: Commercial.")).toBeNull();
     expect(buildingOf(null)).toBeNull();
+    // Quotes → Building Type wins over the old Notes line (2026-12-01).
+    expect(buildingOf("Building: House.", "Condo / Apartment")).toBe("condo");
+    expect(buildingOf(null, "Townhouse")).toBe("house");
+    expect(buildingOf("Building: Condo / Apartment.", null)).toBe("condo");
   });
 
   it("the payment follows the plan, never the payments", () => {

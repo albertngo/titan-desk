@@ -11,7 +11,8 @@ import { distinctNames, MAX_QUICK_OPTIONS, type QuickChoice, type QuickProfile }
 import type { CustomerSearch, FoundCustomer } from "@/lib/quotes/types";
 import { money } from "@/lib/format";
 import { Conversation } from "./Conversation";
-import { copyWork, estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "./QuickWork";
+import { BUILDINGS } from "@/lib/quick/plan";
+import { Chips, copyWork, estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "./QuickWork";
 import { DESCRIPTION_MAX } from "@/lib/quotes/group";
 import { PastQuotes, type PickedVersion } from "./PastQuotes";
 import type { DuplicateOf } from "@/lib/quotes/past";
@@ -47,6 +48,8 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
   const [origin, setOrigin] = useState("");
   /** The quote's description (2026-11-03): optional, staff only, shown under the name on All quotes. */
   const [description, setDescription] = useState("");
+  /** Building Type (Albert, 2026-12-01: "yes required"; "it should be in the new quote screen too"): every quote, either basis. */
+  const [building, setBuilding] = useState("");
   const [error, setError] = useState<string | null>(null);
   /** Set when a "new" customer turned out to be in GHL already; the matches are in `result`. */
   const [dupeNote, setDupeNote] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
 
   function create(forceNew = false) {
     setError(null);
-    const shared = { timing, basis, kind: prelim ? "preliminary" : "measured", works: prelim ? works.map((w) => workInput(w, choices)) : undefined, origin: prelim && origin ? origin : undefined, description: description.trim() || undefined };
+    const shared = { timing, basis, kind: prelim ? "preliminary" : "measured", works: prelim ? works.map((w) => workInput({ ...w, building }, choices)) : undefined, building, origin: prelim && origin ? origin : undefined, description: description.trim() || undefined };
     const input = picked
       ? { ...shared, contactId: picked.contact.id, opportunityId: (choice as { opportunityId: string | null }).opportunityId, addressConfirmed: confirmed }
       : { ...shared, newCustomer: nc, forceNew };
@@ -99,7 +102,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
   }
 
   const linked = picked !== null && (choice as { opportunityId: string | null }).opportunityId !== null;
-  const ready = timing !== null && (picked !== null || (isNew && (nc.firstName.trim() || nc.lastName.trim()) && (nc.phone.trim() || nc.email.trim())));
+  const ready = timing !== null && building !== "" && (picked !== null || (isNew && (nc.firstName.trim() || nc.lastName.trim()) && (nc.phone.trim() || nc.email.trim())));
   const estimates = prelim ? works.map((w) => estimateWork(choices, profiles, w)) : [];
   const names = distinctNames(estimates);
   const estimate = prelim ? estimates[Math.min(tab, works.length - 1)] : null;
@@ -170,7 +173,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
                 <button type="button" className="tab nq-tab-x" onClick={() => removeWork(Math.min(tab, works.length - 1))}>Remove option {Math.min(tab, works.length - 1) + 1}</button>
               )}
             </nav>
-            <QuickWork key={Math.min(tab, works.length - 1)} choices={choices} profiles={profiles} value={work} onChange={setWork} quoteWide={works.length > 1 ? "shared" : "one"} />
+            <QuickWork key={Math.min(tab, works.length - 1)} choices={choices} profiles={profiles} value={work} onChange={setWork} quoteWide={works.length > 1 ? "shared" : "one"} showBuilding={false} />
           </div>
         </section>
       )}
@@ -344,6 +347,11 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
               </label>
             ))}
           </div>
+          {/* Building Type (2026-12-01): required on every new quote; the first-day text's arrival time follows it. */}
+          <div className="nq-site nq-building">
+            <span className="nq-site-h">Building type <span className="faint">(required)</span></span>
+            <Chips label="Building type" options={BUILDINGS} value={building} onChange={setBuilding} />
+          </div>
           {/* Quote Description (2026-11-03): several quotes for one customer at one address (a building's units) read apart on All quotes. */}
           <label className="nq-site nq-desc">
             <span className="nq-site-h">Description <span className="faint">(optional, staff only)</span></span>
@@ -433,7 +441,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
           </div>
         )}
         {glueNote && <span className="sand-flag" role="status">{glueNote}</span>}
-        <button className="btn primary" type="button" disabled={!ready || creating || glueNote !== null} title={glueNote ?? undefined} onClick={() => create()}>
+        <button className="btn primary" type="button" disabled={!ready || creating || glueNote !== null} title={building === "" ? "Pick the building type first" : (glueNote ?? undefined)} onClick={() => create()}>
           {creating ? "Creating…" : `Create ${basis.toLowerCase()}${prelim && works.length > 1 ? `, ${works.length} options` : ""}`}
         </button>
       </div>

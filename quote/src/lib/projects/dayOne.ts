@@ -33,9 +33,12 @@ export function dayOneDue(p: { start: string | null; end: string | null }, list:
 
 export type Building = "condo" | "house" | null;
 
-/** From the quote's Notes line the quick form writes ("Building: Condo / Apartment."). Commercial and unknown are null. */
-export function buildingOf(notes: string | null | undefined): Building {
-  const m = /Building:\s*(House|Townhouse|Condo \/ Apartment|Commercial)/i.exec(notes ?? "");
+/**
+ * Quotes → Building Type first (2026-12-01), then the Notes line the quick form wrote before that ("Building: Condo /
+ * Apartment."). Commercial and unknown are null.
+ */
+export function buildingOf(notes: string | null | undefined, field?: string | null): Building {
+  const m = /^(House|Townhouse|Condo \/ Apartment|Commercial)$/i.exec((field ?? "").trim()) ?? /Building:\s*(House|Townhouse|Condo \/ Apartment|Commercial)/i.exec(notes ?? "");
   if (!m) return null;
   const b = m[1].toLowerCase();
   return b.startsWith("condo") ? "condo" : b === "house" || b === "townhouse" ? "house" : null;

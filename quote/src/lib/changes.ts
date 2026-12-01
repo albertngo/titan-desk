@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
+    kind: "new",
+    title: "Building type is required on every new quote",
+    details: [
+      "New quote now asks for the building type (House, Townhouse, Condo / Apartment or Commercial) under Timeline, for a preliminary or a measured quote, and Create waits until one is picked.",
+      "On a quote, a Building type box sits beside the description in the header, to set it on an older quote or change it after the measure. The first-day text uses it for the crew's arrival time.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     kind: "changed",
     title: "Request final payment follows a missed second payment and open work orders",
     details: [

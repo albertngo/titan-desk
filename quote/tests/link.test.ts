@@ -56,15 +56,15 @@ describe("is this \"new\" customer already in GHL?", () => {
     expect(sameCustomer({ phone: null, email: null }, { phone: null, email: null })).toBe(false);
   });
   it("lets staff confirm a different person", () => {
-    const r = parseNewQuote({ timing: "Not sure", forceNew: true, newCustomer: { lastName: "Doe", email: "jane@example.com" } });
+    const r = parseNewQuote({ building: "House", timing: "Not sure", forceNew: true, newCustomer: { lastName: "Doe", email: "jane@example.com" } });
     expect(r.ok && r.value.forceNew).toBe(true);
   });
   it("carries an optional description, cleaned, for both kinds of customer (2026-11-03)", () => {
-    const picked = parseNewQuote({ timing: "Not sure", contactId: "abcDEF123456", description: "  Unit 101 ·  kitchen " });
+    const picked = parseNewQuote({ building: "House", timing: "Not sure", contactId: "abcDEF123456", description: "  Unit 101 ·  kitchen " });
     expect(picked.ok && picked.value.description).toBe("Unit 101 · kitchen");
-    const fresh = parseNewQuote({ timing: "Not sure", newCustomer: { lastName: "Doe", email: "jane@example.com" }, description: "Unit 2304" });
+    const fresh = parseNewQuote({ building: "House", timing: "Not sure", newCustomer: { lastName: "Doe", email: "jane@example.com" }, description: "Unit 2304" });
     expect(fresh.ok && fresh.value.description).toBe("Unit 2304");
-    const none = parseNewQuote({ timing: "Not sure", contactId: "abcDEF123456", description: "   " });
+    const none = parseNewQuote({ building: "House", timing: "Not sure", contactId: "abcDEF123456", description: "   " });
     expect(none.ok && none.value.description).toBeNull();
   });
 });
@@ -138,58 +138,58 @@ describe("lead stage and address status", () => {
 
 describe("the New quote form", () => {
   it("needs the timing question answered", () => {
-    expect(parseNewQuote({ contactId: "abcDEF123456" })).toEqual({ ok: false, message: "Choose when they're planning to do the project." });
+    expect(parseNewQuote({ building: "House", contactId: "abcDEF123456" })).toEqual({ ok: false, message: "Choose when they're planning to do the project." });
   });
 
   it("takes an existing contact with one of their opportunities, or a new one", () => {
-    const r = parseNewQuote({ contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true });
+    const r = parseNewQuote({ building: "House", contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true });
     expect(r).toEqual({
       ok: true,
-      value: { contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true, newCustomer: null, forceNew: false, basis: "Preliminary", origin: null, description: null },
+      value: { contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true, newCustomer: null, forceNew: false, basis: "Preliminary", origin: null, description: null, building: "House" },
     });
-    const n = parseNewQuote({ contactId: "abcDEF123456", opportunityId: "", timing: "Not sure" });
+    const n = parseNewQuote({ building: "House", contactId: "abcDEF123456", opportunityId: "", timing: "Not sure" });
     expect(n.ok && n.value.opportunityId).toBeNull();
   });
 
   it("takes where they found us from the list only (2026-10-27)", () => {
-    const pick = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", origin: "Meta Ad" });
+    const pick = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", origin: "Meta Ad" });
     expect(pick.ok && pick.value.origin).toBe("Meta Ad");
-    const neighbour = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", origin: "Neighbour Ad" });
+    const neighbour = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", origin: "Neighbour Ad" });
     expect(neighbour.ok && neighbour.value.origin).toBe("Neighbour Ad");
-    const off = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", origin: "Billboard" });
+    const off = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", origin: "Billboard" });
     expect(off.ok && off.value.origin).toBeNull();
-    const fresh = parseNewQuote({ timing: "Not sure", origin: "Direct: Walk-in", newCustomer: { firstName: "Jane", phone: "416-555-0199" } });
+    const fresh = parseNewQuote({ building: "House", timing: "Not sure", origin: "Direct: Walk-in", newCustomer: { firstName: "Jane", phone: "416-555-0199" } });
     expect(fresh.ok && fresh.value.origin).toBe("Direct: Walk-in");
   });
 
   it("makes a preliminary unless asked for a measured quote (2026-10-18)", () => {
-    const m = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", kind: "measured" });
+    const m = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", kind: "measured" });
     expect(m.ok && m.value.basis).toBe("Measured");
-    const p = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", kind: "preliminary" });
+    const p = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", kind: "preliminary" });
     expect(p.ok && p.value.basis).toBe("Preliminary");
-    const odd = parseNewQuote({ timing: "Not sure", newCustomer: { firstName: "Sam", phone: "416-555-0100" }, kind: "whatever" });
+    const odd = parseNewQuote({ building: "House", timing: "Not sure", newCustomer: { firstName: "Sam", phone: "416-555-0100" }, kind: "whatever" });
     expect(odd.ok && odd.value.basis).toBe("Preliminary");
     // Picked on either screen since 2026-11-07: `basis` wins over the screen.
-    const pick = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", kind: "preliminary", basis: "Measured" });
+    const pick = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", kind: "preliminary", basis: "Measured" });
     expect(pick.ok && pick.value.basis).toBe("Measured");
-    const pick2 = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", kind: "measured", basis: "Preliminary" });
+    const pick2 = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", kind: "measured", basis: "Preliminary" });
     expect(pick2.ok && pick2.value.basis).toBe("Preliminary");
-    const bad = parseNewQuote({ contactId: "abcDEF123456", timing: "Not sure", kind: "measured", basis: "Sometime" });
+    const bad = parseNewQuote({ building: "House", contactId: "abcDEF123456", timing: "Not sure", kind: "measured", basis: "Sometime" });
     expect(bad.ok && bad.value.basis).toBe("Measured");
   });
 
   it("refuses ids that aren't GHL ids, and an opportunity with no customer", () => {
-    expect(parseNewQuote({ contactId: "x'; DROP", timing: "Not sure" }).ok).toBe(false);
-    expect(parseNewQuote({ opportunityId: "oppXYZ987654", timing: "Not sure" }).ok).toBe(false);
+    expect(parseNewQuote({ building: "House", contactId: "x'; DROP", timing: "Not sure" }).ok).toBe(false);
+    expect(parseNewQuote({ building: "House", opportunityId: "oppXYZ987654", timing: "Not sure" }).ok).toBe(false);
   });
 
   it("takes a new customer with a name and a way to reach them", () => {
-    expect(parseNewQuote({ timing: "3+ months", newCustomer: { firstName: "Jane" } })).toEqual({
+    expect(parseNewQuote({ building: "House", timing: "3+ months", newCustomer: { firstName: "Jane" } })).toEqual({
       ok: false,
       message: "Add a phone number or an email, so GHL can reach them.",
     });
-    expect(parseNewQuote({ timing: "3+ months", newCustomer: { firstName: "Jane", phone: "555-01" } }).ok).toBe(false);
-    const r = parseNewQuote({ timing: "Within 1 month", newCustomer: { firstName: " Jane ", lastName: "Doe", phone: "(416) 555 0199", email: "JANE@EXAMPLE.COM" } });
+    expect(parseNewQuote({ building: "House", timing: "3+ months", newCustomer: { firstName: "Jane", phone: "555-01" } }).ok).toBe(false);
+    const r = parseNewQuote({ building: "House", timing: "Within 1 month", newCustomer: { firstName: " Jane ", lastName: "Doe", phone: "(416) 555 0199", email: "JANE@EXAMPLE.COM" } });
     expect(r).toEqual({
       ok: true,
       value: {
@@ -202,12 +202,23 @@ describe("the New quote form", () => {
         basis: "Preliminary",
         origin: null,
         description: null,
+        building: "House",
       },
     });
   });
 
   it("treats an address typed for a new customer as confirmed", () => {
-    const r = parseNewQuote({ timing: "Not sure", newCustomer: { lastName: "Doe", email: "d@example.com", address: "12 Example St", city: "Oakville" } });
+    const r = parseNewQuote({ building: "House", timing: "Not sure", newCustomer: { lastName: "Doe", email: "d@example.com", address: "12 Example St", city: "Oakville" } });
     expect(r.ok && r.value.addressConfirmed).toBe(true);
+  });
+});
+
+describe("building type on a new quote (2026-12-01)", () => {
+  it("is required, and only one of the four", async () => {
+    const { parseNewQuote: parse } = await import("../src/lib/link/newQuote");
+    expect(parse({ timing: "Not sure", contactId: "abcDEF123456" }).ok).toBe(false);
+    expect(parse({ timing: "Not sure", contactId: "abcDEF123456", building: "Igloo" }).ok).toBe(false);
+    const r = parse({ timing: "Not sure", contactId: "abcDEF123456", building: "Condo / Apartment" });
+    expect(r.ok && r.value.building).toBe("Condo / Apartment");
   });
 });

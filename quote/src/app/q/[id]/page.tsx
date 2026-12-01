@@ -36,6 +36,7 @@ import { parseStored } from "@/lib/sitesheet/sheet";
 import { refreshFromGhl } from "@/lib/quotes/refresh";
 import { loadCompanyCam } from "@/lib/quotes/companycam";
 import { customerView } from "@/lib/view";
+import { QuoteBuilding } from "@/components/QuoteBuilding";
 import { QuoteDescription } from "@/components/QuoteDescription";
 import { fromQuote } from "@/lib/editor/model";
 import { previewCopy } from "@/lib/quotes/send";
@@ -370,7 +371,13 @@ export default async function QuotePage({
           readOnly={locked}
           acceptedIds={[...acceptedIds]}
           slots={{
-            description: !customer && quote.link ? <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} /> : null,
+            description: !customer && quote.link ? (
+              <>
+                <QuoteDescription key={quote.link.quoteRecordId} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.description ?? null} />
+                {/* Building Type (2026-12-01), beside the description. */}
+                <QuoteBuilding key={`b-${quote.link.quoteRecordId}`} quoteRecordId={quote.link.quoteRecordId} initial={quote.link.building ?? null} />
+              </>
+            ) : null,
             // Duplicate quote and Create CompanyCam + folder live in a ⋯ menu beside Discard (Albert, 2026-11-30).
             actions: !customer ? (
               <QuoteMore
