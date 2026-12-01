@@ -21,6 +21,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "Drag floorings into order; the top one is shown first",
+    details: [
+      "The tick beside each flooring is gone. Drag a flooring by its handle to reorder the list: the top one is what the customer sees first, and they see the floorings in this order. On a phone, use the arrows. Clicking a flooring's name still opens it to edit, with Financials following it, wherever it is in the list.",
+    ],
+  },
+  {
     date: "2026-11-30",
     kind: "changed",
     title: "Floorings on several installs: click a name to edit, price range on Financials",

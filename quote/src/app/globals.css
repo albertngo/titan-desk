@@ -1071,6 +1071,13 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .ed-combos-h { border-top: 1px solid var(--line); }
 .fin-picks { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; display: grid; gap: 2px; }
 .fin-picks .faint { font-weight: 400; }
+/* Drag to order the floorings (Albert, 2026-12-01): the top one is shown first; ↑ ↓ on a phone (phone.css). */
+.ed-drag { display: flex; align-items: center; justify-content: center; }
+.ed-drag-h { cursor: grab; color: var(--fg-faint); font-size: 15px; line-height: 1; user-select: none; }
+.ed-choices-l li[draggable="true"] { cursor: default; }
+.ed-choices-l li.dragging { opacity: 0.45; }
+.ed-choices-l li.drop-here { box-shadow: inset 0 2px 0 var(--accent); }
+.ed-choice-move { display: none; }
 .t-choices { font-weight: 400; color: var(--fg-dim); font-size: .9em; }
 @media (max-width: 640px) { .ed-choices-l li { grid-template-columns: 24px minmax(0, 1fr) 90px 24px; } .ed-choice-m { display: none; } }
 .sched { container-type: inline-size; }

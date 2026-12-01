@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDiscount, addLine, blankQuote, buildCatalogue, lineFromEntry, manualLine, productLine, removeDiscount, updateLine, type CardEntry, type EditorQuote } from "../src/lib/editor/model";
-import { addChoice, addProblem, choicesOf, choiceLabel, inSlot, removeAlternative, slotsOf, startChoices, startProblem, syncChoices, MAX_COMBOS } from "../src/lib/editor/choices";
+import { addChoice, addProblem, choicesOf, choiceLabel, inSlot, orderAlternatives, orderOptions, removeAlternative, slotsOf, startChoices, startProblem, syncChoices, MAX_COMBOS } from "../src/lib/editor/choices";
 import { autoLink, fits, floorType, followInstall, glueChip, glueForWidth, installKind, isLinkableInstall, linkMaterial, linkProblems, needsGlue, plankWidth, resetMethod, type FactsMap } from "../src/lib/editor/links";
 import type { MaterialRow, RateRow } from "../src/lib/quotes/types";
 
@@ -324,6 +324,39 @@ describe("choices on several installs (2026-11-30)", () => {
     q = addLine(q, opt, { ...manualLine("Discounts", "Accepted price discount"), uom: "flat", qty: 1, unitPrice: -500 });
     q = addChoice(q, opt, prod("ENG75", "Oak 7.5in", 8), oKey);
     expect(q.options[1].lines.some((l) => l.description === "Accepted price discount")).toBe(false);
+  });
+
+  it("orders floorings by dragging: the top of each install is shown first, in that order (2026-12-01)", () => {
+    const { q: q0, opt, oak, vinyl } = twoAreas();
+    let q = startChoices(q0, opt, oak);
+    const oKey = q.options[0].lines.find((l) => l.id === oak)!.link!;
+    q = addChoice(q, opt, prod("ENG75", "Oak 7.5in", 8), oKey);
+    q = startChoices(q, opt, vinyl);
+    const vKey = q.options[0].lines.find((l) => l.id === vinyl)!.link!;
+    q = addChoice(q, opt, prod("LAM", "Laminate", 3), vKey);
+    q = { ...q, options: q.options.map((o, i) => ({ ...o, recommended: i === 0 })) };
+    const g = q.options[0].choiceGroup!;
+    const names = (x: typeof q, k: string) => slotsOf(choicesOf(x, x.options[0])).find((s) => s.slot === k)!.alts.map((a) => a.line.description);
+    // Laminate to the top of the basement: the first combination has it, and the main floor's order holds.
+    const lamKey = slotsOf(choicesOf(q, q.options[0])).find((s) => s.slot === vKey)!.alts[1].key;
+    const vinylKey = slotsOf(choicesOf(q, q.options[0])).find((s) => s.slot === vKey)!.alts[0].key;
+    const r = orderAlternatives(q, g, vKey, [lamKey, vinylKey]);
+    expect(names(r, vKey)[0]).toMatch(/^Laminate/);
+    expect(names(r, oKey)).toEqual(names(q, oKey));
+    expect(choiceLabel(r.options[0])).toMatch(/^Oak 5in.*\+ Laminate/);
+    // Recommended stays on the first.
+    expect(r.options.map((o) => o.recommended)).toEqual([true, false, false, false]);
+    // The options keep the places the group had; nothing else moves.
+    expect(new Set(r.options.map((o) => o.id))).toEqual(new Set(q.options.map((o) => o.id)));
+  });
+
+  it("orders floorings on one install by option", () => {
+    const { q: q0, opt, oak } = twoAreas();
+    let q = startChoices(q0, opt, oak);
+    q = addChoice(q, opt, prod("ENG75", "Oak 7.5in", 8), q.options[0].lines.find((l) => l.id === oak)!.link);
+    const [a, b] = q.options;
+    const r = orderOptions(q, a.choiceGroup!, [b.id, a.id]);
+    expect(r.options.map((o) => o.id)).toEqual([b.id, a.id]);
   });
 
   it("puts glue on only the combinations whose flooring is wide", () => {

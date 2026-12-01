@@ -289,6 +289,53 @@ export function showFirst(q: EditorQuote, optionId: string): EditorQuote {
 }
 
 /**
+ * Put a group's floorings in this order (Albert, 2026-12-01: "make the ordering of the flooring options a 'drag and
+ * droppable' instead. and no tick"): `ids` are the group's options, first shown first. They take the places the group
+ * held in the quote, and the first one's Recommended passes to the new first. Ids not in the group are ignored; options
+ * left out keep their order after the ones named.
+ */
+export function orderOptions(q: EditorQuote, groupKey: string, ids: string[]): EditorQuote {
+  const group = q.options.filter((o) => o.choiceGroup === groupKey);
+  if (group.length < 2) return q;
+  const named = ids.flatMap((id) => group.filter((o) => o.id === id));
+  const order = [...named, ...group.filter((o) => !named.includes(o))];
+  if (order.every((o, i) => o === group[i])) return q;
+  const rec = group[0].recommended;
+  let k = 0;
+  return {
+    ...q,
+    options: q.options.map((o) => {
+      if (o.choiceGroup !== groupKey) return o;
+      const next = order[k++];
+      return { ...next, recommended: k === 1 ? rec : false };
+    }),
+  };
+}
+
+/**
+ * Order one install's floorings on a group with several installs (2026-12-01): `keys` are that set's floorings
+ * (`altKey()`), first shown first. The combinations are sorted by each install's order in turn, so each install's top
+ * flooring is in the first combination and every set lists in its own order (the customer's page and the editor).
+ */
+export function orderAlternatives(q: EditorQuote, groupKey: string, slot: string, keys: string[]): EditorQuote {
+  const ready = keyed(q, groupKey);
+  const group = ready.options.filter((o) => o.choiceGroup === groupKey);
+  const sets = slotsOf(group).map((x) => {
+    const own = x.alts.map((a) => a.key);
+    const want = x.slot === slot ? [...keys.filter((k) => own.includes(k)), ...own.filter((k) => !keys.includes(k))] : own;
+    return { slot: x.slot, rank: new Map(want.map((k, i) => [k, i])) };
+  });
+  const rankOf = (o: EditorOption) => sets.map((x) => { const l = inSlot(o, x.slot); return l ? (x.rank.get(altKey(l)) ?? 99) : 99; });
+  const sorted = [...group].sort((a, b) => {
+    const ra = rankOf(a);
+    const rb = rankOf(b);
+    for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+    return 0;
+  });
+  return orderOptions(ready, groupKey, sorted.map((o) => o.id));
+}
+
+/**
  * Round floorings up to their whole boxes (`fullBoxes()`), each on its own box size: only their own quantity changes.
  * `boxSf` is each product's square feet a box, by record id.
  */

@@ -949,14 +949,15 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Key; discount items are the whole option's, shared like any line; no accepted price is offered there (`PriceCard`, with a
   button to clear one set before), a new combination starts without one, and one set before goes at the next edit
   (`syncChoices()`; same day: its lock box came up on every change, "Why does this show up every time"). The editor shows each install's floorings under
-  its flooring line, each with a tick (same day: "No need for the open… keep the checkbox beside it to have those options
-  'show first' and we see the selected show first flooring selections for the finanacial preview card"): the ticked flooring
-  of each install is what the customer sees first; ticking one makes the combination with it and the other installs'
-  ticked floorings the group's first (`showFirst()`). **A name opens a flooring to edit** (same day: "'selecting' it from the
-  middle words puts it in the 'editable' stage so i can alter rates"): the pick with it and the open one's other floorings,
-  marked **Editing**; the tick and the one being edited may differ. The list stays where it was on screen. **Financials**
-  names the floorings open and "Picks run $X to $Y" (`picks` on `Financials`, the money strip's sheet too), so the list
-  carries no prices but each flooring's own. There is no list of combinations. The tab
+  its flooring line. **Drag to order, no tick** (Albert, 2026-12-01: "I find it slightly confusing when ticking the 'shown
+  first' moves the rows. Can we not make the ordering of the flooring options a 'drag and droppable' instead. and no tick"):
+  the top flooring of each install is shown first, and the customer's page lists them in this order (`orderAlternatives()`
+  sorts the combinations by each install's order in turn; `orderOptions()` with one install, Recommended passing to the new
+  first). A phone gets ↑ and ↓ in place of the handle (`phone.css`). The same goes for the one-install list. **A name opens a
+  flooring to edit** (2026-12-01: "'selecting' it from the middle words puts it in the 'editable' stage so i can alter
+  rates"), wherever it sits: the pick with it and the open one's other floorings, marked **Editing**, and Financials follow
+  it. **Financials** names the floorings open and "Picks run $X to $Y" (`picks` on `Financials`, the money strip's sheet
+  too). There is no list of combinations. The tab
   reads "4 combinations" (`choiceCount()`). The copy's `choiceLabel` joins the floorings ("Oak 7.5in + Vinyl
   X") and `choiceSlots` names each install and its flooring; the customer's page shows one picker per install, each flooring
   with what it adds or takes off against the combination picked.

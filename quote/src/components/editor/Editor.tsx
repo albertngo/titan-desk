@@ -86,7 +86,7 @@ import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
 import { ChoiceList } from "./ChoiceList";
-import { addChoice, addProblem, choiceCount, choiceLabel, choicesOf, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, showFirst, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
+import { addChoice, addProblem, choiceCount, choiceLabel, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, roundChoices, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
 import { autoLink, fits, followInstall, glueChip, glueForWidth, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
 
 /** Edits that move one flooring's square feet only (a rounding to whole boxes), so the others keep theirs (2026-11-26). */
@@ -1949,10 +1949,10 @@ export default function Editor({
                           discountRate={quote.discountRate}
                           hstOf={(o) => o.showHst ?? quote.showHst}
                           boxSf={boxSf}
-                          onShowFirst={(id) => {
-                            // The tick only says what the customer sees first (2026-11-30); a name opens a flooring to edit.
-                            apply(keepQty(showFirst(quote, id)));
-                            if (option.choiceGroup && slotsOf(choicesOf(quote, option)).length < 2) setActiveId(id);
+                          onOrder={(slot, keys) => {
+                            // Drag to order (2026-12-01): the top one is shown first; what is being edited stays open.
+                            const g = option.choiceGroup!;
+                            apply(keepQty(slotsOf(choicesOf(quote, option)).length > 1 ? orderAlternatives(quote, g, slot, keys) : orderOptions(quote, g, keys)));
                           }}
                           onRemove={(id) => {
                             const next = removeChoice(quote, id);

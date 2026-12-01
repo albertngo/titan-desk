@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { lineTotal, optionTotals, priceUsed } from "@/lib/calc";
 import { money } from "@/lib/format";
 import { altKey, choiceLabel, choiceLineOf, inSlot, MAX_CHOICES, slotsOf } from "@/lib/editor/choices";
@@ -12,9 +13,75 @@ import { fullBoxes, type EditorOption } from "@/lib/editor/model";
  * with it. The first is the one the customer sees first. Pure display; every change goes through the editor's apply.
  *
  * Several installs (Albert, 2026-11-30: "multiple groups of multiple selects"): under each flooring line with choices, its
- * install's floorings (add one, stop offering one); under the last of them, every combination with its total, to open and
- * price on its own and to pick the one shown first. With one install it is the one list it always was.
+ * install's floorings (add one, stop offering one). With one install it is the one list it always was.
+ *
+ * Order by dragging (Albert, 2026-12-01: "I find it slightly confusing when ticking the 'shown first' moves the rows. Can
+ * we not make the ordering of the flooring options a 'drag and droppable' instead. and no tick"): the top flooring is the
+ * one shown first, and the customer sees them in this order. On a phone, where dragging is unreliable, ↑ and ↓ do it.
+ * A name opens that flooring to edit, and Financials follow it, wherever it sits.
  */
+
+/** Dragging rows into a new order: what is being dragged, and where it would land. */
+function useDragOrder(keys: string[], onOrder: (keys: string[]) => void) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const moved = (from: string, to: string) => {
+    const rest = keys.filter((k) => k !== from);
+    const at = rest.indexOf(to) + (keys.indexOf(from) < keys.indexOf(to) ? 1 : 0);
+    return [...rest.slice(0, at), from, ...rest.slice(at)];
+  };
+  const step = (key: string, by: -1 | 1) => {
+    const i = keys.indexOf(key);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= keys.length) return;
+    const next = [...keys];
+    [next[i], next[j]] = [next[j], next[i]];
+    onOrder(next);
+  };
+  const row = (key: string) => ({
+    draggable: keys.length > 1,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", key);
+      setDragging(key);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragging) return;
+      e.preventDefault();
+      if (over !== key) setOver(key);
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      if (dragging && dragging !== key) onOrder(moved(dragging, key));
+      setDragging(null);
+      setOver(null);
+    },
+    onDragEnd: () => {
+      setDragging(null);
+      setOver(null);
+    },
+  });
+  const cls = (key: string) => [dragging === key ? "dragging" : "", over === key && dragging !== key ? "drop-here" : ""].filter(Boolean).join(" ");
+  return { row, cls, step };
+}
+
+function Handle({ name, first, last, onStep }: { name: string; first: boolean; last: boolean; onStep: (by: -1 | 1) => void }) {
+  return (
+    <span className="ed-choice-first ed-drag" title="Drag to reorder. The top one is shown first">
+      <span className="ed-drag-h" aria-hidden>
+        ⠿
+      </span>
+      <span className="ed-choice-move">
+        <button type="button" className="linkbtn" disabled={first} onClick={() => onStep(-1)} aria-label={`Move ${name} up`}>
+          ↑
+        </button>
+        <button type="button" className="linkbtn" disabled={last} onClick={() => onStep(1)} aria-label={`Move ${name} down`}>
+          ↓
+        </button>
+      </span>
+    </span>
+  );
+}
 export function ChoiceList({
   options,
   editing,
@@ -22,7 +89,7 @@ export function ChoiceList({
   discountRate,
   hstOf,
   boxSf,
-  onShowFirst,
+  onOrder,
   onRemove,
   onRemoveAlt,
   onRound,
@@ -39,7 +106,8 @@ export function ChoiceList({
   discountRate: number;
   hstOf: (o: EditorOption) => boolean;
   boxSf: Readonly<Record<string, number | null | undefined>>;
-  onShowFirst: (optionId: string) => void;
+  /** The floorings in a new order, first shown first (2026-12-01): option ids with one install, else the set's keys. */
+  onOrder: (slot: string, keys: string[]) => void;
   onRemove: (optionId: string) => void;
   /** Stop offering one flooring of an install's set (several installs, 2026-11-30). */
   onRemoveAlt: (slot: string, key: string) => void;
@@ -57,49 +125,42 @@ export function ChoiceList({
   const multi = slots.length > 1;
   const lo = Math.min(...totals);
   const hi = Math.max(...totals);
+  const set = multi ? (slots.find((x) => x.slot === slot) ?? slots[0]) : null;
+  const drag = useDragOrder(set ? set.alts.map((a) => a.key) : options.map((o) => o.id), (keys) => onOrder(set ? set.slot : slot, keys));
 
-  if (multi) {
-    // No pricing per combination (Albert, 2026-11-30: "No 'combo' pricing for each flooring option"). Two things per
-    // flooring (same day): the tick, "ticking an option makes it shown first"; and its name, "'selecting' it from the
-    // middle words puts it in the 'editable' stage so i can alter rates", which opens the pick with it and the open one's
-    // other floorings, marked Editing. Its rate is the same in every combination with it. The price range is on Financials.
-    const set = slots.find((x) => x.slot === slot) ?? slots[0];
+  if (set) {
+    // No pricing per combination (Albert, 2026-11-30); a name opens the flooring to edit (its rate), marked Editing.
     const install = options[0].lines.find((l) => l.link === set.slot && l.section !== "Materials");
     const why = addWhy(set.slot);
-    const first = options[0];
-    const open = options.find((o) => o.id === editing) ?? first;
+    const open = options.find((o) => o.id === editing) ?? options[0];
     const keyIn = (o: EditorOption, s: string) => { const l = inSlot(o, s); return l ? altKey(l) : ""; };
-    /** The pick with `key` for this install and `base`'s floorings for the others (else any pick with it). */
-    const withAlt = (key: string, base: EditorOption) =>
-      options.find((o) => keyIn(o, set.slot) === key && slots.every((x) => x.slot === set.slot || keyIn(o, x.slot) === keyIn(base, x.slot))) ?? options.find((o) => keyIn(o, set.slot) === key);
+    /** The pick with `key` for this install and the open one's floorings for the others (else any pick with it). */
+    const toEdit = (key: string) =>
+      options.find((o) => keyIn(o, set.slot) === key && slots.every((x) => x.slot === set.slot || keyIn(o, x.slot) === keyIn(open, x.slot))) ?? options.find((o) => keyIn(o, set.slot) === key);
     return (
       <section className="ed-choices" data-choice-slot={set.slot} aria-label="Floorings the customer can choose for this install">
         <div className="ed-choices-h">
           <b>Floorings for {install ? installName(install) : "this install"}</b>
-          <span className="faint">Tick the one shown first · click a name to edit it</span>
+          <span className="faint">Drag to order · the top one is shown first · click a name to edit it</span>
         </div>
         <ol className="ed-choices-l">
-          {set.alts.map((a) => {
-            const shown = keyIn(first, set.slot) === a.key;
+          {set.alts.map((a, i) => {
             const editingThis = keyIn(open, set.slot) === a.key;
-            const toShow = withAlt(a.key, first);
-            const toEdit = withAlt(a.key, open);
-            const glue = toEdit?.lines.some((l) => l.glueByWidth && l.link === set.slot);
+            const target = toEdit(a.key);
+            const glue = target?.lines.some((l) => l.glueByWidth && l.link === set.slot);
             return (
-              <li key={a.key} className={[shown ? "first" : "", editingThis ? "editing" : ""].filter(Boolean).join(" ") || undefined}>
-                <label className="ed-choice-first" title="The flooring the customer sees first for this install">
-                  <input type="radio" name={`first-${options[0].choiceGroup}-${set.slot}`} checked={shown} onChange={() => toShow && onShowFirst(toShow.id)} aria-label={`Show ${a.line.description} first`} />
-                </label>
+              <li key={a.key} {...drag.row(a.key)} className={[i === 0 ? "first" : "", editingThis ? "editing" : "", drag.cls(a.key)].filter(Boolean).join(" ") || undefined}>
+                <Handle name={a.line.description} first={i === 0} last={i === set.alts.length - 1} onStep={(by) => drag.step(a.key, by)} />
                 <span className="ed-choice-n">
                   <span className="ed-choice-name">
-                    {editingThis || !toEdit ? (
+                    {editingThis || !target ? (
                       <b>{a.line.description}</b>
                     ) : (
-                      <button type="button" className="linkbtn" onClick={() => onEdit(toEdit.id)} title="Edit this flooring's rate and see the quote with it">
+                      <button type="button" className="linkbtn" onClick={() => onEdit(target.id)} title="Edit this flooring's rate and see the quote with it">
                         {a.line.description}
                       </button>
                     )}
-                    {shown && <span className="chip">Shown first</span>}
+                    {i === 0 && <span className="chip">Shown first</span>}
                     {editingThis && <span className="chip ok">Editing</span>}
                     {glue && <span className="chip glue-chip auto" title="7 in or wider: its install is nailed with glue assist">Glue assist</span>}
                   </span>
@@ -137,6 +198,7 @@ export function ChoiceList({
     <section className="ed-choices" data-choice-slot={slot} aria-label="Floorings the customer can choose">
       <div className="ed-choices-h">
         <b>Floorings the customer can choose</b>
+        {options.length > 1 && <span className="faint">Drag to order · the top one is shown first</span>}
         <span className="faint">
           {options.length > 1 ? `Total ${money(lo)} to ${money(hi)}` : "Add a second flooring to offer a choice"}
           {roundable.length > 1 && (
@@ -155,10 +217,8 @@ export function ChoiceList({
           const fb = boxes[i];
           const box = l?.sourceId ? boxSf[l.sourceId] : null;
           return (
-            <li key={o.id} className={[i === 0 ? "first" : "", o.id === editing ? "editing" : ""].filter(Boolean).join(" ") || undefined}>
-              <label className="ed-choice-first" title="The flooring the customer sees first">
-                <input type="radio" name={`first-${options[0].choiceGroup}`} checked={i === 0} onChange={() => onShowFirst(o.id)} aria-label={`Show ${choiceLabel(o)} first`} />
-              </label>
+            <li key={o.id} {...drag.row(o.id)} className={[i === 0 ? "first" : "", o.id === editing ? "editing" : "", drag.cls(o.id)].filter(Boolean).join(" ") || undefined}>
+              <Handle name={choiceLabel(o)} first={i === 0} last={i === options.length - 1} onStep={(by) => drag.step(o.id, by)} />
               <span className="ed-choice-n">
                 <span className="ed-choice-name">
                   {o.id === editing ? (
@@ -202,8 +262,8 @@ export function ChoiceList({
         </button>
       )}
       <p className="note">
-        Click a flooring to edit its own price: its flooring line and its price card (discounts, accepted price) are its own. The square feet, waste and every
-        other line are shared, wherever you change them. A plank 7 in or wider gets glue assist on its install, on that flooring only.
+        Drag to order: the top one is shown first. Click a flooring to edit its own price: its flooring line and its price card (discounts, accepted price)
+        are its own. The square feet, waste and every other line are shared. A plank 7 in or wider gets glue assist on its install, on that flooring only.
       </p>
     </section>
   );
