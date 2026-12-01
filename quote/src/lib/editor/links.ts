@@ -453,7 +453,8 @@ export function glueChip(o: Pick<EditorOption, "lines">, l: EditorLine, facts: F
   if (!l.link || !isLinkableInstall(l) || installKind(l) !== "hardwood-tg") return null;
   if (l.glueByWidth && isAssist(l)) return { tone: "auto", text: "Glue set by plank width", title: `A linked flooring is ${WIDE_PLANK_IN} in or wider, so this install is nailed with glue assist. A narrower flooring puts Nail down back. Pick another method to lock one in.` };
   const wide = o.lines.some((m) => m.link === l.link && sectionOf(m) === "Materials" && needsGlue(m, facts));
-  if (!isNailDown(l)) return { tone: "hand", text: "Method picked by hand", title: wide ? "Kept for every flooring: the plank-width rule never changes a method someone picked. Reset hands it back to the rule." : "Kept for every flooring, whatever the plank width. Reset hands it back to the rule." };
+  // Albert, 2026-12-01: "alongside the method picked by hand, it should say… locked to all flooring selections linked".
+  if (!isNailDown(l)) return { tone: "hand", text: "Method picked by hand · locked to every flooring linked to this install", title: wide ? "Kept for every flooring: the plank-width rule never changes a method someone picked. Reset hands it back to the rule." : "Kept for every flooring, whatever the plank width. Reset hands it back to the rule." };
   return null;
 }
 

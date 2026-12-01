@@ -23,6 +23,21 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     kind: "changed",
+    title: "Roy is the default installer",
+    details: [
+      "New flooring and stairs work goes to Roy when he has a rate for it, instead of the cheapest contractor. An option's crew, or a contractor you pick on a line, still comes first.",
+      "On the payout cards, stairs and other lines with nobody on them go on Roy's card instead of a card with no name.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
+    title: "A hand-picked method says it is locked",
+    details: ["An install whose method you picked now reads Method picked by hand, locked to every flooring linked to this install: it is the same for each of them, whatever the plank width."],
+  },
+  {
+    date: "2026-12-01",
+    kind: "changed",
     title: "The install (i) shows the rate only",
     details: ["The (i) beside a flooring now shows the install's name, method, glue and rate, without the install's total."],
   },

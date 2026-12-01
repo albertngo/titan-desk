@@ -182,6 +182,16 @@ describe("building the cards", () => {
     expect(set.options).toEqual([opt.id]);
   });
 
+  it("puts lines with nobody on them on Roy's card when he is in Titan Team (2026-12-01)", () => {
+    const roy: Payee[] = [{ id: M1, name: "Roy", oldName: null, active: true, roles: ["Subcontractor"] }];
+    const set = buildCards(quote([opt]), [opt.id], card, null, roy);
+    expect(set.cards.map((c) => [c.contractor, c.lines.map((l) => l.description)])).toEqual([
+      ["Crew A", ["Install vinyl plank"]],
+      ["Crew B", ["Step", "Remove carpet"]],
+      ["Roy", ["Delivery"]],
+    ]);
+  });
+
   it("puts two options' lines for one contractor on one card", () => {
     const other = option({ name: "Stairs", lines: [line({ section: "Stairs", description: "Riser", qty: 13, unitCostSnap: 12, contractor: "crew a" })] });
     const set = buildCards(quote([opt, other]), [opt.id, other.id], card, null);

@@ -823,6 +823,12 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   "Contractor pricing (10% off)", 10% of the list price, kept in step after every editor change
   (`settleContractor()`, run by the editor's `apply`) and removed on any other level. Service Level gets
   the "Contractor" choice by typecast on the first save.
+- **Roy is the default installer (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-roy-default-installer`: "put the
+  installer default if Roy is an option to be the default for stairs and flooring").** New work with nobody picked goes to
+  Roy when he has a Rate Card row for it, else the cheapest as before (`bestContractor()` / `DEFAULT_INSTALLER` in
+  `model.ts`); the option's crew or a contractor picked on the line still comes first. On the payout cards, lines with
+  nobody on them (Stair Items, typed lines) go on Roy's card when exactly one active Titan Team person is Roy
+  (`groupCards()` in `src/lib/payout/cards.ts`), else a card with no name as before.
 - **Crew per option (Albert, 2026-10-16).** Pick one contractor for a whole option (Quote Options →
   Crew) and every line that crew has a Rate Card row for moves to them; any single line can still be
   set to someone else by hand, and stays that way when the crew changes ("back to <crew>" undoes it).
@@ -921,7 +927,8 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   A ticked install whose flooring is no longer wide goes back to Nail down; moving back and forth restores the method as it
   was (glue and typed prices). **The lock** (Albert, same day: "Is there a way to 'lock' the install method… Or what if its a
   full gluedown?"): a method picked by hand (`switchMethod()` drops the tick) is never touched, whatever the width; the line
-  shows "Glue set by plank width" or "Method picked by hand" (`glueChip()`). Since 2026-12-01 a hand switch says its
+  shows "Glue set by plank width" or "Method picked by hand · locked to every flooring linked to this install" (`glueChip()`;
+  the second wording 2026-12-01, Albert: "it should say… locked to all flooring selections linked"). Since 2026-12-01 a hand switch says its
   dropped keys as undefined (`switchMethod()`), since the editor merges it over the old line and a left-off key kept the
   old mark, and `glueForWidth()` drops a mark on any line no longer on its assist row. The flooring lists show each
   flooring's install behind an (i) (`InstallInfo` in `ChoiceList.tsx`; same day, Albert: "make it more of a hoverable eye

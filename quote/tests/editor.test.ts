@@ -90,6 +90,9 @@ describe("catalogue", () => {
   it("groups contractors under one entry, cheapest first", () => {
     expect(click.contractors.map((c) => c.name)).toEqual(["Crew B", "Crew A"]);
     expect(bestContractor(click).name).toBe("Crew B");
+    // Roy, when he has a row for the work, whatever it costs (Albert, 2026-12-01).
+    const withRoy = buildCatalogue([...rates, R({ id: "recRateRoy0000001", contractor: "Roy", cost: 1.5 })], stairs).find((e) => e.key === "Install|CLICK PLANK") as Extract<CardEntry, { kind: "rate" }>;
+    expect(bestContractor(withRoy).name).toBe("Roy");
     expect(cat.filter((e) => e.kind === "rate")).toHaveLength(4);
   });
 

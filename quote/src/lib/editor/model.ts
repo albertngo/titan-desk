@@ -269,8 +269,14 @@ export const materialKind = (group: string | null | undefined) => (group && /glu
 /** The line's words for its material: " · Glue: Silane, Bona R850T or equivalent". */
 export const materialPart = (group: string | null | undefined, words: string) => ` · ${materialKind(group)}: ${words}`;
 
-/** Cheapest contractor for the same work; the card lists them cheapest first. */
-export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => e.contractors[0];
+/** The installer new work goes to when he has a rate for it (Albert, 2026-12-01: "put the installer default if Roy is an option"). */
+export const DEFAULT_INSTALLER = "Roy";
+
+/**
+ * Who new work goes to when nobody is picked: Roy when he has a row for it (2026-12-01), else the cheapest (the card lists
+ * them cheapest first). An option's crew or a contractor picked on the line still comes first, where each caller looks.
+ */
+export const bestContractor = (e: Extract<CardEntry, { kind: "rate" }>) => e.contractors.find((c) => sameCrew(c.name, DEFAULT_INSTALLER)) ?? e.contractors[0];
 
 /**
  * Picker search: every word must appear. A section shows only its own work (Albert, 2026-10-27:

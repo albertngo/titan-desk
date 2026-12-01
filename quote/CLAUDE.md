@@ -67,6 +67,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Show history on All quotes, and the staff note (Albert, 2026-11-20).
 - The customer deployment (2026-10-15).
 - Service level (Albert, 2026-10-16).
+- Roy is the default installer (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-roy-default-installer`): new work goes to Roy when he has the row, unnamed payout lines (stairs) to Roy's card.
 - Crew per option (Albert, 2026-10-16).
 - HST per material line (Albert, 2026-10-16).
 - Charge HST is per option (Albert, 2026-11-04: "for the HST application at the bottom; I'd like for it to ONLY apply for the option it is …
