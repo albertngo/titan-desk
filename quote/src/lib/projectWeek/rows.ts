@@ -1,4 +1,4 @@
-import type { CostLine, Job, Member, OpenWorkOrder } from "./model";
+import type { CostLine, CrewDates, Job, Member, OpenWorkOrder } from "./model";
 import type { Payee } from "@/lib/payout/team";
 
 /**
@@ -17,6 +17,11 @@ export const cardMark = (quoteRecordId: string, cardId: string) => `${CARD_MARK}
 export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Old Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Snapshot", notionUser: "Notion User" } as const;
 export const PROJECT = { customer: "Name", street: "Street Address", city: "City", phone: "Contact", type: "Project Type", start: "Confirmed Start Date", end: "Project End Date", contractors: "Contractor", shareLink: "CCAM Share Link", camUrl: "CompanyCam Link", pm: "Project Manager", quoteLink: "Quote Link" } as const;
 export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source" } as const;
+/**
+ * Crew Schedule (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`): one row per
+ * contractor per project, only when the contractors' days differ. Read only.
+ */
+export const CREW = { project: "Project", contractor: "Contractor", dates: "Dates", work: "Work" } as const;
 export const WORK_ORDER = { status: "Status", contractor: "Contractor To Fix", project: "Project" } as const;
 /** The QA dispatch's active statuses (Sending.... has four dots). */
 export const OPEN_WO_STATUSES = ["Sending....", "Notified Contractor", "Sent to Projects"];
@@ -49,6 +54,12 @@ export const multi = (p: Record<string, unknown> | undefined): string[] =>
 export const dateStart = (p: Record<string, unknown> | undefined): string | null => {
   const s = (p?.date as { start?: unknown } | null | undefined)?.start;
   return typeof s === "string" ? s.slice(0, 10) : null;
+};
+
+/** A date property's end, or its start when it is a single day. */
+export const dateEnd = (p: Record<string, unknown> | undefined): string | null => {
+  const e = (p?.date as { end?: unknown } | null | undefined)?.end;
+  return typeof e === "string" ? e.slice(0, 10) : dateStart(p);
 };
 
 const num = (p: Record<string, unknown> | undefined): number | null => (typeof p?.number === "number" ? (p.number as number) : null);
@@ -143,4 +154,14 @@ export function workOrderOf(r: Row): OpenWorkOrder | null {
   const p = r.properties ?? {};
   const project = relation(p[WORK_ORDER.project])[0];
   return project ? { projectId: project, contractorIds: relation(p[WORK_ORDER.contractor]) } : null;
+}
+
+/** A Crew Schedule row: its project and one contractor's own dates. Null without a project, a contractor or a start. */
+export function crewOf(r: Row): (CrewDates & { projectId: string }) | null {
+  const p = r.properties ?? {};
+  const projectId = relation(p[CREW.project])[0];
+  const memberId = relation(p[CREW.contractor])[0];
+  const start = dateStart(p[CREW.dates]);
+  if (!projectId || !memberId || !start) return null;
+  return { projectId, memberId, start, end: dateEnd(p[CREW.dates]), work: text(p[CREW.work]) };
 }

@@ -14,6 +14,9 @@
  *   on hold while that installer has an open work order on that project (the QA dispatch's rule, ported from
  *   titan-agents `qa-weekly-dispatch/scripts/build_reports.py` `payout_for()`, not imported).
  * - A line on a week job assigned to someone who isn't on the job is left off every page and reported.
+ * - Two contractors on different days (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`):
+ *   an installer's own Crew Schedule row gives their start and end on that job; with none, the project's dates. Ready
+ *   to be paid stays on the project's end date ("After the whole project ends").
  */
 
 import { mergeWork, parseWork, workKind, workLines, type Work } from "./work";
@@ -66,7 +69,12 @@ export type Job = {
   pmIds?: string[];
   /** Titan Projects → Quote Link as it stands (an app link, an old OneDrive folder, or empty). */
   quoteLink?: string | null;
+  /** Crew Schedule rows on this project (2026-12-02): a contractor's own dates when they differ from the project's. */
+  crew?: CrewDates[];
 };
+
+/** One Crew Schedule row, as Project Week reads it. */
+export type CrewDates = { memberId: string; start: string; end: string | null; work: string | null };
 
 export type CostLine = {
   id: string;
@@ -173,6 +181,35 @@ export function payoutFor(jobId: string, memberId: string, lines: CostLine[]): P
   return calc.length === mine.length ? { kind: "final", amount } : { kind: "partial", amount };
 }
 
+/**
+ * An installer's own dates on a job: their Crew Schedule rows (first start to last end, if they have several), else the
+ * project's. Pure.
+ */
+export function datesFor(job: Pick<Job, "start" | "end" | "crew">, memberId: string): { start: string | null; end: string | null } {
+  const rows = (job.crew ?? []).filter((c) => c.memberId === memberId);
+  if (!rows.length) return { start: job.start, end: job.end };
+  const start = rows.map((c) => c.start).sort()[0];
+  const end = rows.map((c) => c.end ?? c.start).sort().at(-1) ?? null;
+  return { start, end };
+}
+
+/** The job as this installer sees it: the same job with their own dates. */
+export const ownJob = (job: Job, memberId: string): Job => ({ ...job, ...datesFor(job, memberId) });
+
+/**
+ * Crew Schedule rows the office should look at (they are still used): the contractor isn't in the project's Contractor
+ * list (so the row shows on nobody's page), or the dates fall outside the project's start and end. Pure.
+ */
+export function crewProblems(jobs: Job[]): { job: Job; crew: CrewDates; why: "not on the job" | "outside the project dates" }[] {
+  const out: { job: Job; crew: CrewDates; why: "not on the job" | "outside the project dates" }[] = [];
+  for (const job of jobs)
+    for (const c of job.crew ?? []) {
+      if (!job.contractors.includes(c.memberId)) out.push({ job, crew: c, why: "not on the job" });
+      else if ((job.start && c.start < job.start) || (job.end && (c.end ?? c.start) > job.end)) out.push({ job, crew: c, why: "outside the project dates" });
+    }
+  return out;
+}
+
 /** Lines on a week job assigned to someone who isn't on that job: left off every page, reported to the office. */
 export function strayLines(jobs: Job[], lines: CostLine[]): { line: CostLine; job: Job }[] {
   const byId = new Map(jobs.map((j) => [j.id, j]));
@@ -204,7 +241,9 @@ export function buildBoard(input: { member: Member; week: Week; today: string; j
   const strays = new Set(strayLines(input.jobs, input.lines).map((s) => s.line.id));
   const lines = input.lines.filter((l) => !strays.has(l.id) && l.assignedTo.includes(member.id));
   const jobs: BoardJob[] = input.jobs
-    .filter((j) => jobInWindow(j, week) && j.contractors.includes(member.id))
+    .filter((j) => j.contractors.includes(member.id))
+    .map((j) => ownJob(j, member.id))
+    .filter((j) => jobInWindow(j, week))
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || (a.city ?? "").localeCompare(b.city ?? ""))
     .map((job) => ({
       job,

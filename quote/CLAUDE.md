@@ -109,6 +109,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - An overpayment can read as Paid in full (Albert, 2026-10-31: "in case it backfires on us, I would rather it be paid in full").
 - Photos (Albert, 2026-10-30: "display all those photos with their proper timestamps and descriptions, mirroring company cam itself").
 - Installer Project Week (Albert, 2026-11-24): Mark final writes the card to Notion Project Costs; each installer's own page, Send buttons in Notion.
+- Two contractors on different days (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`): Notion Crew Schedule gives an installer their own dates on Project Week; no row, the project's; pay and customer messages stay on the project dates.
 - Job photos for installers (Albert, 2026-11-25; vault `05_decisions/2026-11-25-installer-photo-gallery`): `/g/<token>` on the customer deployment, every CompanyCam photo with its description, signed by QUOTE_GALLERY_KEY.
 - Payout cards (Albert, 2026-11-04: "we have to also send the contractor a payout form… select the final sent options and summarize for the…
 - One contractor name, picked from Titan Team (Albert, 2026-11-28; vault `05_decisions/2026-11-28-one-contractor-name-titan-team-dropdown`): the payout card's contractor is a select of Notion Titan Team people, linked by row id; no typed names.
@@ -295,8 +296,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 2f'. **Installer Project Week writes Notion through one file (Albert, 2026-11-24; vault
    `05_decisions/2026-11-24-installer-project-week-boards`):** `src/lib/notion/payoutApi.ts`, `server-only`, the only reader
    of `QUOTE_NOTION_PAYOUT_TOKEN` (an internal integration shared with Project Costs, Titan Projects, Titan Team, QA Work
-   Orders and the Contractor Boards page alone; staff deployment only), one request function that refuses any call
-   outside `allowed()`: queries of those four data sources, reading pages and blocks, creating a page in Project Costs or
+   Orders, Crew Schedule (2026-12-02, queried only, by the run) and the Contractor Boards page alone; staff deployment only), one request function that refuses any call
+   outside `allowed()`: queries of those data sources, reading pages and blocks, creating a page in Project Costs or
    under the boards page, updating a page, appending blocks, deleting a block, uploading a picture. Never a database or data
    source changed, never a page moved. Reached only from `src/lib/notion/team.ts` (since 2026-11-28, the payout cards'
    list of contractors: one query of Titan Team, and since the same day one write, creating a Titan Team row for a

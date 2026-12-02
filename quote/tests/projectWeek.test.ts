@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { boardBlocks, buildBoard, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
-import { cardMark, cleanGroupId, costLineOf, jobOf, memberOf, payeeOf, snapshotKey } from "@/lib/projectWeek/rows";
+import { snapshotOf, changesSince, needsHeadsUp } from "@/lib/projectWeek/changes";
+import { boardBlocks, buildBoard, crewProblems, datesFor, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
+import { cardMark, cleanGroupId, costLineOf, crewOf, jobOf, memberOf, payeeOf, snapshotKey } from "@/lib/projectWeek/rows";
 
 /** Installer Project Week (Albert, 2026-11-24). Invented people, jobs and amounts only. */
 
@@ -459,5 +460,87 @@ describe("Titan Team's Old Card Name (Rate Card Name until 2026-11-28)", () => {
   it("reads the old name under either column name", () => {
     expect(payeeOf(row("Old Card Name")).oldName).toBe("CREW");
     expect(payeeOf(row("Rate Card Name")).oldName).toBe("CREW");
+  });
+});
+
+describe("two contractors on different days: Crew Schedule (2026-12-02)", () => {
+  // The project runs Mon Nov 30 to Fri Dec 11: A does the floors in the first week, B the stairs in the second.
+  const crew = [
+    { memberId: A, start: "2026-11-30", end: "2026-12-02", work: "Flooring" },
+    { memberId: B, start: "2026-12-09", end: "2026-12-11", work: "Stairs" },
+  ];
+  const jobs = [job(J1, "2026-11-30", [A, B], { end: "2026-12-11", crew })];
+  const board = (id: string, name: string, js = jobs, t = today) => buildBoard({ member: member(id, name), week: { mon: t, sun: "9999-12-31" }, today: t, jobs: js, projects: new Map(js.map((j) => [j.id, j])), lines: [], openWorkOrders: [] });
+
+  it("each installer sees their own first day", () => {
+    expect(board(A, "Alex One").jobs[0].job.start).toBe("2026-11-30");
+    expect(board(B, "Bo Two").jobs[0].job.start).toBe("2026-12-09");
+    const page = JSON.stringify(boardBlocks(board(B, "Bo Two"), new Map(), "now"));
+    expect(page).toContain("Wed Dec 9: Testville");
+    expect(page).toContain("Week of Mon Dec 7");
+    expect(page).not.toContain("Mon Nov 30: Testville");
+  });
+
+  it("no row means the project's dates, as before", () => {
+    const plain = [job(J1, "2026-11-30", [A, B], { end: "2026-12-11", crew: [crew[0]] })];
+    expect(datesFor(plain[0], B)).toEqual({ start: "2026-11-30", end: "2026-12-11" });
+    expect(board(B, "Bo Two", plain).jobs[0].job.start).toBe("2026-11-30");
+  });
+
+  it("several rows for one person run from the first start to the last end", () => {
+    const split = { ...jobs[0], crew: [{ memberId: A, start: "2026-12-07", end: null, work: null }, { memberId: A, start: "2026-11-30", end: "2026-12-01", work: null }] };
+    expect(datesFor(split, A)).toEqual({ start: "2026-11-30", end: "2026-12-07" });
+  });
+
+  it("drops off the first installer's list once their own part ends, without reading as removed", () => {
+    const later = "2026-12-04";
+    expect(board(A, "Alex One", jobs, later).jobs).toEqual([]);
+    expect(board(B, "Bo Two", jobs, later).jobs).toHaveLength(1);
+    const prev = snapshotOf(board(A, "Alex One"));
+    expect(changesSince(prev, snapshotOf(board(A, "Alex One", jobs, later)), later)).not.toContain("Job removed");
+  });
+
+  it("a crew date moving tells only that installer", () => {
+    const moved = [{ ...jobs[0], crew: [crew[0], { ...crew[1], start: "2026-12-10" }] }];
+    expect(changesSince(snapshotOf(board(A, "Alex One")), snapshotOf(board(A, "Alex One", moved)), today)).toEqual([]);
+    expect(changesSince(snapshotOf(board(B, "Bo Two")), snapshotOf(board(B, "Bo Two", moved)), today)).toContain("Some dates changed");
+  });
+
+  it("the 3-day heads-up follows the installer's own start", () => {
+    const fresh = [{ ...jobs[0], id: J2 }];
+    const t = "2026-11-28";
+    const empty = { v: 1 as const, j: {}, r: [] };
+    expect(needsHeadsUp(empty, snapshotOf(board(A, "Alex One", fresh, t)), t)).toBe(true);
+    expect(needsHeadsUp(empty, snapshotOf(board(B, "Bo Two", fresh, t)), t)).toBe(false);
+  });
+
+  it("ready to be paid still waits for the whole project to end", () => {
+    const lines = [line(J1, [A], 500)];
+    const mid = buildBoard({ member: member(A, "Alex One"), week: { mon: "2026-12-04", sun: "9999-12-31" }, today: "2026-12-04", jobs, projects: new Map(jobs.map((j) => [j.id, j])), lines, openWorkOrders: [] });
+    expect(mid.ready).toEqual([]);
+    const after = buildBoard({ member: member(A, "Alex One"), week: { mon: "2026-12-12", sun: "9999-12-31" }, today: "2026-12-12", jobs, projects: new Map(jobs.map((j) => [j.id, j])), lines, openWorkOrders: [] });
+    expect(after.ready).toHaveLength(1);
+  });
+
+  it("flags a row for someone not on the job, or outside the project's dates", () => {
+    const C = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    const bad = [job(J1, "2026-11-30", [A, B], { end: "2026-12-11", crew: [...crew, { memberId: C, start: "2026-12-01", end: null, work: null }, { memberId: A, start: "2026-12-10", end: "2026-12-14", work: null }] })];
+    expect(crewProblems(bad).map((p) => `${p.crew.memberId.slice(0, 1)} ${p.why}`)).toEqual(["c not on the job", "a outside the project dates"]);
+    expect(crewProblems(jobs)).toEqual([]);
+  });
+
+  it("reads a Crew Schedule row", () => {
+    const row = {
+      id: "44444444444444444444444444444444",
+      properties: {
+        Project: { relation: [{ id: J1.replace(/-/g, "") }] },
+        Contractor: { relation: [{ id: B }] },
+        Dates: { date: { start: "2026-12-09", end: "2026-12-11" } },
+        Work: { rich_text: [{ plain_text: "Stairs" }] },
+      },
+    };
+    expect(crewOf(row)).toEqual({ projectId: J1, memberId: B, start: "2026-12-09", end: "2026-12-11", work: "Stairs" });
+    expect(crewOf({ id: row.id, properties: { ...row.properties, Dates: { date: { start: "2026-12-09", end: null } } } })?.end).toBe("2026-12-09");
+    expect(crewOf({ id: row.id, properties: { ...row.properties, Contractor: { relation: [] } } })).toBeNull();
   });
 });

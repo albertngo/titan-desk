@@ -689,6 +689,14 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text)).not.toMatch(/ensurePayee/);
   });
 
+  it("Crew Schedule (2026-12-02) is only ever queried, by the Project Week run", () => {
+    const uses = all.filter((f) => /DS\.crewSchedule/.test(code(f.text)));
+    expect(uses.map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    const run = code(uses[0].text);
+    expect(run.match(/DS\.crewSchedule/g)?.length).toBe(1);
+    expect(run).toMatch(/queryAll\(DS\.crewSchedule,/);
+  });
+
   it("writes only lines it made: found by the card's mark, refused once paid", () => {
     const text = code(all.find((f) => f.rel === "lib/notion/projectCosts.ts")!.text);
     expect(text).toMatch(/rich_text: \{ contains: mark \}/);

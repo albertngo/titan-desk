@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-02",
+    kind: "new",
+    title: "Project Week: each contractor's own dates on a two-crew job",
+    details: [
+      "When two contractors work one project on different days, add a row for each in Notion's new Crew Schedule table (under Project Preparation, or from the Crew Schedule field on the project): the contractor, their dates, and what they do.",
+      "Each installer's Project Week page, the 3-day heads-up and \"Some dates changed\" then follow their own dates. With no row they get the project's dates, as before. Customer texts, reminders and payouts still follow the project's start and end dates.",
+    ],
+  },
+  {
     date: "2026-12-01",
     kind: "new",
     title: "Delete quote, project and opportunity (Albert only)",
