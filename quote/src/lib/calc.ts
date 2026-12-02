@@ -523,7 +523,7 @@ export function planProgress(stages: { label: string; when: string; pay: PayHow;
 /* ---------- +C/O, the quick change order (2026-11-27) ---------- */
 
 /** A C/O line's amount before HST, as the card previews it: quantity times rate, negative for a credit. */
-export function coLineAmount(l: { qty: number; rate: number; credit: boolean }): number {
+export function coLineAmount(l: { qty: number; rate: number; kind: "work" | "credit" | "discount" }): number {
   const v = round2((Number.isFinite(l.qty) ? l.qty : 0) * (Number.isFinite(l.rate) ? Math.abs(l.rate) : 0));
-  return l.credit ? -v : v;
+  return l.kind === "work" ? v : -v;
 }

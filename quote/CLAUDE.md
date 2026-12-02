@@ -121,6 +121,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The strip's period and history (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-strip-period-history`): Week / Month / Quarter / Year / All time with arrows; Out with customers by sent date, Accepted by yes date, six bars each; a card filters the list.
 - Won, Complete and collecting (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-complete-filter-and-final-payment`): Complete after Won from the Notion end date, Ready to Collect mirrored, second payment due, the payment plan popout. Read only.
 - +C/O, the quick change order (Albert, 2026-11-27, step 3): lines added from Won and Complete to the project's change through Make a change and the editor's save; a Draft to review and send for the record.
+- +C/O kinds, costs and the Changes log (Albert, 2026-12-02; vault `05_decisions/2026-12-02-quote-change-order-kinds`): Work (typed needs our cost), Credit (lowers a contract line, boxes back), Discount (reason, no cost); Quote Lines → Change Kind; Changes and costs under each job.
+- Materials bought outside and +Cost (Albert, 2026-12-02; vault `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`): Quote Lines → Bought, Materials (External) lines in Notion Project Costs with Quoted Cost; +Cost for Settings' list.
 - The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-details`): 8 am on the start day, what to expect and prepare, the PM and their phone, the plan's day-one payment reminder whatever was paid; replaces the automatic second-payment and "ready" reminders. `src/lib/projects/dayOne.ts`.
 - Automatic payment reminders (Albert, 2026-11-27, step 2b): hourly from the first day on site, the second payment on 3+ installments or the final-ready reminder on 2, as the office, once per project, test until Settings says customers.
 - The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`): behind on the second payment with an open work order asks only for what is behind and holds the rest; with none, Behind and Final shown apart, both due; never "fix". `finalAsk()`.
@@ -304,7 +306,11 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `src/lib/notion/projectCosts.ts` and `src/lib/quotes/newContractor.ts`; never from the payout card), `src/lib/notion/projectStatus.ts` (since 2026-11-27, the Won and Complete views on All quotes and
    payment requests: queries of Titan Projects and Titan Team and one project page read for its PM and (2026-12-01) its work orders, never a write,
    imported only by `src/lib/quotes/projects.ts` and `src/lib/quotes/paymentRequest.ts`), `src/lib/notion/projectCosts.ts` (the only Project Costs writer:
-   only lines carrying its card mark, never once paid; called only from `src/lib/quotes/payouts.ts`) and
+   only lines carrying its own marks, never once paid; payout cards, called only from `src/lib/quotes/payouts.ts`, and since
+   2026-12-02 materials bought outside (`quote-ext:`, from `src/lib/quotes/externalCosts.ts`) and +Cost (`quote-cost:`, from
+   `src/lib/quotes/projectCost.ts`), neither ever setting Assigned To or Calculated (1/3)), `src/lib/notion/projectCostsRead.ts`
+   (2026-12-02, the Changes panel: one read-only query of Project Costs by project, imported only by
+   `src/lib/quotes/changesLoad.ts`) and
    `src/lib/projectWeek/run.ts` (deletes blocks only on an installer's page under the boards page; on a Titan Team row sets
    only Project Week Link, and since 2026-11-25 `src/lib/projectWeek/log.ts`, after a Send press, sets only Project Week
    Status, Project Week Sent and (after a live text) Project Week Snapshot (named Last Sent until 2026-11-28; the send log reads the row once to see which name it has), a snapshot for the next text's What's new, and adds dated send-log lines to the Project Week (left) column of the Dispatch Log on that row's page, making the two columns once if missing; and since 2026-11-25 `src/lib/projectWeek/links.ts`, on a Titan Projects row, fills only

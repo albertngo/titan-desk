@@ -28,6 +28,8 @@ import { loadContract } from "./contract";
 import { getQuote } from "./load";
 import { refreshFromGhl } from "./refresh";
 import { fingerprint } from "./savePlan";
+import { changeOptions, externalFor, pushExternal } from "./externalCosts";
+import { after } from "next/server";
 import type { Quote, ResendResult, SendResult } from "./types";
 import { ids, str } from "./values";
 
@@ -663,6 +665,13 @@ async function recordContract(quote: Quote, copy: CustomerCopy, link: string): P
     await updateRecord(T.quotes, quote.link!.quoteRecordId, { [QUOTE.contractVersion]: [quote.id], ...(contract ? { [QUOTE.contract]: serializeContract(contract) } : {}) });
   } catch {
     notes.push("The quote couldn't be pointed at this change as its contract; set Contract Version in Airtable.");
+  }
+  // Its materials bought outside Lightspeed follow the change into Project Costs (2026-12-02), after the answer.
+  const l = quote.link;
+  if (l?.notionProjectUrl) {
+    const wanted = externalFor(changeOptions(quote));
+    const occasion = `change ${quote.changeNo ?? ""} sent`.replace("  ", " ");
+    after(() => pushExternal({ quoteRecordId: l.quoteRecordId, projectUrl: l.notionProjectUrl, ref: l.projectNumber ?? l.quoteNumber, wanted, occasion }).then((r) => { if (!r.ok) console.error("external costs on change", l.quoteRecordId, r.message); }));
   }
   const contactId = quote.link?.ghlContactId;
   const opportunityId = quote.link?.ghlOpportunityId;

@@ -13,6 +13,7 @@ import { projectStatusesAction } from "@/app/actions/projects";
 import { isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
 import { nextStep, type NextTag } from "@/lib/projects/next";
 import { DealTag, ProjectLine } from "./ProjectBits";
+import { ProjectChanges } from "./ProjectChanges";
 import { ProjectCards, ProjectList, type ProjectCard, type ProjectItem } from "./ProjectList";
 import { DraftHistory, useSendHistory, VersionHistory } from "./QuoteHistory";
 
@@ -690,6 +691,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                   <LastOpened versions={it.g.versions} now={now} />
                 </div>
                 <ProjectVersions id={`v-${it.k}`} g={it.g} now={now} />
+                {it.g.projectNumber && it.g.quoteRecordId && <ProjectChanges id={`c-${it.k}`} quoteRecordId={it.g.quoteRecordId} />}
               </>
             )}
           />

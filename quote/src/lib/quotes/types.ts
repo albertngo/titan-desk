@@ -1,3 +1,4 @@
+import type { Bought, ChangeKind } from "@/lib/costs/kinds";
 import type { LineInput, OptionTotals } from "@/lib/calc";
 import type { Placement, PlacementPipeline } from "@/lib/link/linkJob";
 import type { Message } from "@/lib/conversation/thread";
@@ -42,6 +43,10 @@ export type QuoteLine = LineInput & {
   choiceKey?: string | null;
   /** Quote Lines → Box Size (sf) (2026-12-01): the sf per box typed on this line; null = the catalogue's. */
   boxSf?: number | null;
+  /** Quote Lines → Change Kind (2026-12-02): what a +C/O line is; null = not from a +C/O. */
+  changeKind?: ChangeKind | null;
+  /** Quote Lines → Bought (2026-12-02): Stock or Outside set by hand; null = the rule (src/lib/costs/external.ts). */
+  bought?: Bought | null;
   /** Airtable's own Line Total / Line Cost, for the per-line parity check. */
   airtableTotal: number | null;
   airtableCost: number | null;

@@ -2003,6 +2003,48 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   **Units from a list (Albert, 2026-11-29: "units should be a dropdown of options to not have any confusion").** A typed C/O
   line picks its unit from `UOMS` (`src/lib/editor/model.ts`, the editor's typed-line list), each by default, in a select
   beside How many; a Rate Card pick keeps its card's unit as text.
+  **Three kinds, costs on every line, and the Changes log (Albert, 2026-12-02; vault
+  `05_decisions/2026-12-02-quote-change-order-kinds`, `-quote-credit-lowers-contract-line`,
+  `-quote-change-kind-and-bought-fields`, `-change-order-costs-no-separate-line`).** The card (now
+  `src/components/ChangeOrder.tsx`) offers **Work**, **Credit** and **Discount** (`CO_KINDS`, `coLineProblem()` in
+  `src/lib/change/quick.ts`):
+  - **Work**: a Rate Card or Stair Item pick (its cost comes with it), or typed with a required **Our cost** per unit, saved
+    as the line's Cost Override, so a typed line no longer reads as 100% margin.
+  - **Credit** (a reason is required): pick a line **from the contract** (`coCreditLines()`, the contract's included priced
+    lines, read only through `contractOptions()` in `src/lib/quotes/externalCosts.ts`) and say how much comes off: whole
+    **boxes coming back** for a boxed material (`creditTakeOff()`: boxes × box size off what was ordered, so the quantity drops
+    by that over 1 + waste), else the line's own unit. The line is found again on the change by its option, section, source
+    and words and lowered there, so its price and cost come down together and the customer reads "Changed: Oak (SKU), 550 to
+    500 sqft". A credit for anything not on the contract stays a typed "Credit: ..." line at a negative price, with an
+    optional cost back. After boxes come back, the card shows the ready Returns/Extras post (`returnPost()`: `RETURN ·
+    PP-#### Name · N boxes ...`) with Copy; the app posts nothing to WhatsApp. Parking the Lightspeed return from it is step
+    2b, not built.
+  - **Discount** (a reason is required): a Discounts line "Discount · reason" (`discountWords()`), no cost, never through the
+    editor's `addDiscount()`, so the customer's price moves.
+  Every C/O line carries Quote Lines → **Change Kind** (Work, Credit, Discount; `src/lib/costs/kinds.ts`) and its reason in
+  Client Note. **Changes and costs** under a Won or Complete job (`src/components/ProjectChanges.tsx`, read only when opened,
+  `loadChanges()` in `src/lib/quotes/changesLoad.ts`, rules `src/lib/change/log.ts`): each change's C/O lines measured
+  against the version it was made from (price and our cost moved), what the customer's copy said moved, then the project's
+  Notion Project Costs lines the app made or that carry a Why? (`src/lib/notion/projectCostsRead.ts`, one read-only query).
+  Staff only; never on a customer copy.
+- **Materials bought outside Lightspeed, and +Cost (Albert, 2026-12-02; vault
+  `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`, `-quote-plus-cost-settings-list`).** A Materials line is
+  **bought outside** when Quote Lines → **Bought** says Outside, or, left blank, when it is a Rate Card or typed material; a
+  catalogue SKU is stock (on the pack in Lightspeed) and an install's glue is never a Materials line (`boughtOutside()` in
+  `src/lib/costs/external.ts`). The editor shows a small Stock / Outside chip on each Materials line (staff only): "(auto)"
+  follows the rule, a click goes Outside, Stock, then back to automatic. Each outside material on the contract gets one Notion
+  Project Costs line (`syncExternalLines()` in `src/lib/notion/projectCosts.ts`): Category **Materials (External)**,
+  **Quoted Cost** = the line's cost on the quote, Cost Source Quote, Change Order Reason when a C/O made it, the mark
+  `quote-ext:<quote>/<id>` in Notes; never Assigned To or Calculated (1/3), so no payout counts it, and the quote never
+  writes **Cost**, which the receipt fills (`RECEIPT ·` post in Returns/Extras). Run when a won quote first gets its Notion
+  page (`refresh.ts`, after the page draws), when a change is sent (`recordContract()` in `send.ts`, after the answer), and
+  from **Update outside materials in Notion** on the Changes panel; the same plan each time (`externalPlan()`: create, update
+  Quoted Cost with a dated note, set 0 when gone, never delete, never a paid line), so a rerun does nothing. **+Cost** on Won
+  and Complete rows (`src/components/PlusCost.tsx`, `addCost()` in `src/lib/quotes/projectCost.ts`) adds one Project Costs
+  line by hand: amount, kind (Materials (External), Materials (Non-Flooring), Disposal, Delivery, Other; Labor stays with payout
+  cards), Why? (blank = planned; Extra Given, Re-order (our error), Work Order, Goodwill) and what it was, Cost Source Manual,
+  the mark `quote-cost:`. Only for Settings → Project costs → **Who can add a cost (+Cost)** (`costEmails`, Albert by default),
+  checked on the server. Tested in `tests/external.test.ts`; pinned in `tests/boundary.test.ts`.
 - **Follow up (Albert, 2026-11-07; vault `05_decisions/2026-11-07-quote-follow-up-worklist`: "a place where we can
   'followup'… a brief or a suggested next step and somewhere to take action… lost / postponed [date]").** Step 1 of
   three (the page and its buttons; the Claude brief and sending from the app come later). `/follow-up`, in the top bar,

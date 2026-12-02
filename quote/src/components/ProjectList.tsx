@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { costAllowedAction } from "@/app/actions/projectCost";
 import type { PlanProgress } from "@/lib/calc";
 import { money as cad } from "@/lib/format";
 import { NEXT_GROUPS, startWords, type NextGroup, type NextStep, type NextTag } from "@/lib/projects/next";
@@ -10,6 +11,7 @@ import { hasStarted, type ProjectStatus } from "@/lib/projects/status";
 import type { QuoteGroup } from "@/lib/quotes/group";
 import { money } from "@/lib/quotes/pipeline";
 import { ChangeOrder, DealTag, RequestPayment } from "./ProjectBits";
+import { PlusCost } from "./PlusCost";
 
 /**
  * The Won and Complete views, sorted by what to do (Albert, 2026-11-29: "Im finding it hard to look and decide on key
@@ -89,6 +91,11 @@ export function ProjectCards({ cards, tag, onTag, collected, read, busy, onRefre
 export function ProjectList({ view, items, today, open, onToggle, details }: { view: "won" | "complete"; items: ProjectItem[]; today: string; open: Set<string>; onToggle: (k: string) => void; details: (it: ProjectItem) => ReactNode }) {
   // Nothing to do starts folded; the others open.
   const [folded, setFolded] = useState<Set<NextGroup>>(() => new Set(["done"]));
+  // +Cost (2026-12-02) only for people on Settings' list; asked once per list.
+  const [canCost, setCanCost] = useState(false);
+  useEffect(() => {
+    costAllowedAction().then(setCanCost).catch(() => setCanCost(false));
+  }, []);
   const fold = (key: NextGroup) =>
     setFolded((s) => {
       const n = new Set(s);
@@ -121,14 +128,14 @@ export function ProjectList({ view, items, today, open, onToggle, details }: { v
               {due > 0 && <span className="sum">{cad(due)} to collect</span>}
             </button>
           </li>,
-          ...(isOpen ? d.rows.map((it) => <Row key={it.k} it={it} view={view} today={today} act={d.key === "act" && collectNow(it)} expanded={open.has(it.k)} onToggle={() => onToggle(it.k)} details={details} />) : []),
+          ...(isOpen ? d.rows.map((it) => <Row key={it.k} it={it} view={view} today={today} act={d.key === "act" && collectNow(it)} expanded={open.has(it.k)} onToggle={() => onToggle(it.k)} details={details} canCost={canCost} />) : []),
         ];
       })}
     </ul>
   );
 }
 
-function Row({ it, view, today, act, expanded, onToggle, details }: { it: ProjectItem; view: "won" | "complete"; today: string; act: boolean; expanded: boolean; onToggle: () => void; details: (it: ProjectItem) => ReactNode }) {
+function Row({ it, view, today, act, expanded, onToggle, details, canCost }: { it: ProjectItem; view: "won" | "complete"; today: string; act: boolean; expanded: boolean; onToggle: () => void; details: (it: ProjectItem) => ReactNode; canCost: boolean }) {
   const { g, p, plan, next } = it;
   const latest = g.versions[0];
   const name = g.customerName ?? "this project";
@@ -205,7 +212,8 @@ function Row({ it, view, today, act, expanded, onToggle, details }: { it: Projec
               Link it
             </Link>
           )}
-          {g.projectNumber && <ChangeOrder id={`co-${it.k}`} versionId={latest.id} name={name} paid={plan?.paid ?? null} />}
+          {g.projectNumber && <ChangeOrder id={`co-${it.k}`} versionId={latest.id} name={name} paid={plan?.paid ?? null} refNo={g.projectNumber} />}
+          {g.projectNumber && canCost && <PlusCost id={`cost-${it.k}`} versionId={latest.id} name={name} />}
         </div>
       </div>
       {expanded && (

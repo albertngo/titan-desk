@@ -20,6 +20,7 @@ import { payoutsRaw } from "@/lib/payout/cards";
 import { partValue, scopeValue } from "./scope";
 import { measuredOut, workingDraft } from "./savePlan";
 import { bool, ids, num, str } from "./values";
+import { boughtOf, changeKindOf } from "@/lib/costs/kinds";
 import { groupVersions, type QuoteGroup, type QuoteHead } from "./group";
 import type { OptionMoney } from "./group";
 import { parseContract } from "@/lib/contract/model";
@@ -170,6 +171,8 @@ function toLine(r: AirtableRecord): QuoteLine {
     glueByWidth: bool(f[LINE.glueByWidth]),
     choiceKey: choiceKeyOf(str(f[LINE.choiceKey])),
     boxSf: (() => { const b = num(f[LINE.boxSf]); return b !== null && b > 0 ? b : null; })(),
+    changeKind: changeKindOf(str(f[LINE.changeKind])),
+    bought: boughtOf(str(f[LINE.bought])),
     hasSource: [LINE.rateItem, LINE.stairItem, LINE.product, LINE.stairProfile].some((k) => ids(f[k]).length > 0),
     ...source(f),
     labourType: str(f[LINE.rateLaborType]),

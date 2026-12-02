@@ -288,6 +288,10 @@ export const LINE = {
   choiceKey: "fldnwypmeDUPCx4hP",
   /** 2026-12-01 (Albert): the sf per box typed on a line when the catalogue's is wrong; blank = the catalogue's. */
   boxSf: "fldDLTyuziYHesg4t",
+  /** 2026-12-02 (Albert): what a +C/O line is (Work, Credit, Discount); blank = not from a +C/O. See src/lib/costs/kinds.ts. */
+  changeKind: "fldfRx2SZLB0zfUnu",
+  /** 2026-12-02 (Albert): a Materials line's source (Stock, Outside); blank = the rule in src/lib/costs/external.ts. */
+  bought: "fldWDcU53I9EsH86a",
   /** 2026-10-16: the Install Material picked for a Rate Card line; its price and cost are in the snaps. */
   installMaterial: "fldLHVDiQWa3lOIcq",
   /** 2026-11-06: lookup of the Rate Card row's Material Group; with no Install Material, the glue isn't picked yet. */
