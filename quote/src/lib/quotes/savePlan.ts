@@ -1,5 +1,6 @@
 import { LINE, OPTION, VERSION } from "@/lib/airtable/fields";
 import { sectionOf } from "@/lib/calc";
+import { boughtOf, changeKindOf } from "@/lib/costs/kinds";
 import { cleanSchedule, sameSchedule, scheduleField, versionScheduleField } from "@/lib/pricing/schedule";
 import { bundleField, cleanBundle, sameBundle } from "@/lib/pricing/bundle";
 import { levelOf } from "@/lib/pricing/service";
@@ -92,6 +93,8 @@ function cleanLine(raw: unknown, i: number): EditorLine {
     ...(r.glueByWidth === true ? { glueByWidth: true as const } : {}),
     ...(num(r.boxSf) !== null && num(r.boxSf)! > 0 ? { boxSf: num(r.boxSf)! } : {}),
     ...(r.choiceLine === true && typeof r.choiceKey === "string" && /^ck[a-z0-9]{4,16}$/.test(r.choiceKey) ? { choiceKey: r.choiceKey } : {}),
+    ...(changeKindOf(r.changeKind) ? { changeKind: changeKindOf(r.changeKind)! } : {}),
+    ...(boughtOf(r.bought) ? { bought: boughtOf(r.bought)! } : {}),
     hasSource: Boolean(sourceId),
   };
 }
@@ -166,6 +169,9 @@ export function lineFields(l: EditorLine, sortOrder: number): Fields {
     [LINE.glueByWidth]: l.glueByWidth === true,
     [LINE.boxSf]: l.boxSf && l.boxSf > 0 ? l.boxSf : null,
     [LINE.choiceKey]: l.choiceLine === true && l.choiceKey ? l.choiceKey : null,
+    [LINE.changeKind]: changeKindOf(l.changeKind),
+    // Only a material says where it comes from; anywhere else it stays blank.
+    [LINE.bought]: sectionOf(l) === "Materials" ? boughtOf(l.bought) : null,
     [LINE.area]: orNull(l.area),
     [LINE.qty]: l.qty,
     [LINE.uom]: oneOf(LINE_UOMS, l.uom),

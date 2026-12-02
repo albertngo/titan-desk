@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { changesAction, externalNowAction } from "@/app/actions/changes";
+import type { ChangesLog } from "@/lib/quotes/changesLoad";
+import { money as cad } from "@/lib/format";
+
+const signed = (n: number) => (n === 0 ? cad(0) : `${n > 0 ? "+" : "−"}${cad(Math.abs(n))}`);
+const day = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" }) : "");
+const MADE = { outside: "Bought outside", added: "Added with +Cost", other: "From Notion" } as const;
+
+/**
+ * The Changes log under a Won or Complete job (Albert, 2026-12-02; vault 05_decisions/2026-12-02-quote-change-order-kinds:
+ * changes "kept in their own container"). Each change's +C/O lines (Work, Credit, Discount) with what they moved in price
+ * and in our cost, then the project's own costs from Notion: materials bought outside, costs added with +Cost and anything
+ * with a Why?. Staff only; never on a customer copy. Folded until asked for, read once opened.
+ */
+export function ProjectChanges({ id, quoteRecordId }: { id: string; quoteRecordId: string }) {
+  const [shown, setShown] = useState(false);
+  const [log, setLog] = useState<ChangesLog | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sync, setSync] = useState<{ busy: boolean; text: string | null }>({ busy: false, text: null });
+  const read = () => {
+    setError(null);
+    changesAction(quoteRecordId)
+      .then((r) => ("error" in r ? setError(r.error) : setLog(r)))
+      .catch(() => setError("The changes couldn't be read. Try again."));
+  };
+  const toggle = () => {
+    if (!shown && !log) read();
+    setShown((s) => !s);
+  };
+  const update = async () => {
+    setSync({ busy: true, text: null });
+    const r = await externalNowAction(quoteRecordId).catch(() => ({ ok: false as const, message: "Couldn't reach Project Costs." }));
+    setSync({ busy: false, text: r.ok ? (r.created + r.updated + r.zeroed ? `Outside materials: ${r.created} added, ${r.updated} updated, ${r.zeroed} set to 0.` : "Outside materials are up to date.") : r.message });
+    if (r.ok) read();
+  };
+  const spent = (log?.internal ?? []).reduce((a, c) => a + (c.cost ?? 0), 0);
+  return (
+    <>
+      <button type="button" className="linkbtn pr-hist" aria-expanded={shown} aria-controls={id} onClick={toggle}>
+        {shown ? "Hide changes and costs" : "Show changes and costs"}
+      </button>
+      {shown && (
+        <div id={id} className="pc-log">
+          {!log && !error && <p className="faint">Reading the changes…</p>}
+          {error && <p className="pj-bad">{error}</p>}
+          {log && (
+            <>
+              <h3>Changes</h3>
+              {log.entries.length === 0 && <p className="faint">No changes since the contract.</p>}
+              {log.entries.map((e) => (
+                <div key={e.versionId} className="pc-entry">
+                  <div className="pc-head">
+                    <Link href={`/q/${e.versionId}`}>Change {e.no || "(not numbered yet)"}</Link>
+                    <span className="faint">{e.sentOn ? `sent ${day(e.sentOn)}` : (e.status ?? "Draft")}</span>
+                    <span className="pc-money">
+                      price {signed(e.price)} · cost {signed(e.cost)}
+                      {e.difference !== null && e.difference !== e.price ? <span className="faint"> · customer saw {signed(e.difference)}</span> : null}
+                    </span>
+                  </div>
+                  {e.items.length === 0 ? (
+                    <p className="faint">Edited in the full editor; no +C/O lines.</p>
+                  ) : (
+                    <ul>
+                      {e.items.map((i, k) => (
+                        <li key={k}>
+                          <span className={`pc-kind ${i.kind}`}>{i.kind}</span>
+                          <span className="what">
+                            {i.description}
+                            {i.reason && <span className="faint"> · {i.reason}</span>}
+                          </span>
+                          <span className="pc-money">
+                            {signed(i.price)}
+                            {i.kind !== "Discount" && <span className="faint"> · cost {signed(i.cost)}</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+              <h3>
+                Project costs in Notion
+                {log.internal?.length ? <span className="faint"> · {cad(spent)} entered</span> : null}
+              </h3>
+              {log.internal === null && <p className="faint">Notion couldn&apos;t be read, or the job has no Notion project yet.</p>}
+              {log.internal && log.internal.length === 0 && <p className="faint">Nothing bought outside, added or given extra yet.</p>}
+              {log.internal && log.internal.length > 0 && (
+                <ul>
+                  {log.internal.map((c, k) => (
+                    <li key={k}>
+                      <span className={`pc-kind ${c.made}`}>{c.why ?? MADE[c.made]}</span>
+                      <span className="what">
+                        {c.name}
+                        <span className="faint"> · {c.category ?? "no kind"}{c.on ? ` · ${day(c.on)}` : ""}</span>
+                      </span>
+                      <span className="pc-money">
+                        {c.cost !== null ? cad(c.cost) : <span className="faint">no receipt yet</span>}
+                        {c.quoted !== null && <span className="faint"> · quoted {cad(c.quoted)}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="pc-sync">
+                <button type="button" className="linkbtn" onClick={update} disabled={sync.busy}>
+                  {sync.busy ? "Updating…" : "Update outside materials in Notion"}
+                </button>
+                {sync.text && <span className="faint"> {sync.text}</span>}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

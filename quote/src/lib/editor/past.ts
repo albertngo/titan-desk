@@ -67,7 +67,9 @@ export function copyPastOptions(q: EditorQuote, picked: EditorOption[], entries:
       ? { ...bare, choiceGroup: newKey.get(oldKey!) ?? (newKey.set(oldKey!, `cg_${Math.random().toString(36).slice(2, 10)}`), newKey.get(oldKey!)!) }
       : { ...bare, lines: bare.lines.map(({ choiceLine: _c, choiceKey: _k, ...l }) => (void _c, void _k, l)) };
     const level = levelOf(src);
-    const lines = src.lines.map((l) => {
+    // A copied line leaves its +C/O mark behind (2026-12-02): it is new work on the new quote, not a change.
+    const lines = src.lines.map(({ changeKind: _ck, ...l }) => {
+      void _ck;
       const now = cardPriceNow(l, entries, level);
       if (now !== undefined && now !== l.unitPriceSnap) cardMoved++;
       return { ...l, id: newId("line") };

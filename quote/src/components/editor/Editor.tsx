@@ -1,5 +1,6 @@
 "use client";
 
+import { autoBought, nextBought } from "@/lib/costs/external";
 import Link from "next/link";
 import { HoldConfirm } from "./HoldConfirm";
 import { HstAll } from "./HstAll";
@@ -1199,6 +1200,17 @@ export default function Editor({
               <span className="phs-no"> HST</span>
               <span className="phs-x">Charge HST</span>
             </label>
+          )}
+          {!customer && sectionOf(l) === "Materials" && (
+            <button
+              type="button"
+              className={`chip bought${l.bought ? "" : " auto"}`}
+              title="Where this material comes from (2026-12-02). Outside = bought outside Lightspeed: once the job is won it gets a Materials (External) line in Notion Project Costs. Stock = from the store, on the pack. Click to change; the third click goes back to automatic."
+              onClick={() => upd({ bought: nextBought(l.bought) })}
+            >
+              {l.bought ?? autoBought(l)}
+              {l.bought ? "" : " (auto)"}
+            </button>
           )}
         </td>
         {/* The sheet's last rows on a phone: "Back to card rate" and "Remove line", which asks first. */}
