@@ -10,6 +10,7 @@ import { renameBundle, type BundleDiscount } from "@/lib/pricing/bundle";
 import { levelApplies, levelOf, levelPrice, type ServiceLevel } from "@/lib/pricing/service";
 import { partKey } from "@/lib/quotes/scope";
 import { STAIR_UNITS } from "./stairGroups";
+import type { Bought, ChangeKind } from "@/lib/costs/kinds";
 import type { MaterialRow, Part, Quote, QuoteLine, RateRow, Scope, StairRow } from "@/lib/quotes/types";
 
 export type Section = (typeof SECTIONS)[number] | "Unsorted";
@@ -65,6 +66,10 @@ export type EditorLine = LineInput & {
    * box"), when the catalogue's is wrong; absent = the catalogue's. See `roundToBoxes()`.
    */
   boxSf?: number;
+  /** Change Kind (Albert, 2026-12-02): what a +C/O line is; absent = not from a +C/O. See src/lib/costs/kinds.ts. */
+  changeKind?: ChangeKind;
+  /** Bought (Albert, 2026-12-02): Stock or Outside set by hand on a material; absent = the rule. See src/lib/costs/external.ts. */
+  bought?: Bought;
 };
 
 export type EditorOption = {
@@ -1627,6 +1632,8 @@ export function fromQuote(quote: Quote): EditorQuote {
         ...(l.glueByWidth ? { glueByWidth: true as const } : {}),
         ...(l.choiceKey ? { choiceKey: l.choiceKey } : {}),
         ...(l.boxSf ? { boxSf: l.boxSf } : {}),
+        ...(l.changeKind ? { changeKind: l.changeKind } : {}),
+        ...(l.bought ? { bought: l.bought } : {}),
       })),
     })),
   };

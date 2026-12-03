@@ -30,6 +30,40 @@ export const CHANGES: Change[] = [
     ],
   },
   {
+    date: "2026-12-02",
+    kind: "new",
+    title: "+C/O: Work, Credit and Discount, with our cost on every line",
+    details: [
+      "+C/O on a won job now has three kinds. Work: pick from the Rate Card, or type it in with what it costs us, so the margin stays true.",
+      "Credit: pick the line on the contract and say how many boxes come back (or how much less work), with a reason. The line itself comes down, price and cost together, and you get a ready RETURN post to copy into Returns/Extras.",
+      "Discount: money off with a reason; the customer sees Discount · your reason.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    kind: "new",
+    title: "Changes and costs under every won job",
+    details: [
+      "Open a job on Won or Complete and press Show changes and costs: each change's lines with what they moved in price and in our cost, then the job's own costs in Notion (bought outside, added with +Cost, extras given).",
+      "Update outside materials in Notion brings an older job's outside materials across.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    kind: "new",
+    title: "Materials bought outside go to Notion Project Costs",
+    details: [
+      "A material that isn't from our stock (typed, or from the Rate Card) is marked Outside; a catalogue product is Stock. The small chip on each Materials line in the editor changes it.",
+      "When a job is won, and each time a change is sent, every outside material gets a Materials (External) line in the job's Notion Project Costs at the quote's cost. Put the receipt's amount in Cost there.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    kind: "new",
+    title: "+Cost on won jobs",
+    details: ["+Cost beside +C/O adds a cost straight to the job's Notion Project Costs: amount, kind, why and what it was. Only people on Settings, Project costs see it."],
+  },
+  {
     date: "2026-12-01",
     kind: "new",
     title: "Delete quote, project and opportunity (Albert only)",

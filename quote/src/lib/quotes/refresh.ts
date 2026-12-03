@@ -8,6 +8,7 @@ import { customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefre
 import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
 import { syncWonContact } from "./wonContact";
+import { contractOptions, externalFor, pushExternal } from "./externalCosts";
 import type { Quote } from "./types";
 
 /**
@@ -93,6 +94,18 @@ export async function refreshFromGhl(quote: Quote): Promise<Quote> {
     if (project[QUOTE.projectNumber] && quote.status === "Accepted") await updateRecord(T.versions, quote.id, { [VERSION.status]: "Won" });
   } catch {
     return quote;
+  }
+  // The project's Notion page has just arrived on an accepted quote (2026-12-02): its materials bought outside Lightspeed
+  // go to Project Costs once the page has drawn. Read now (the reads need the signed-in person), written after.
+  const pageUrl = project[QUOTE.notionProjectUrl];
+  if (pageUrl && accepted) {
+    try {
+      const wanted = externalFor(await contractOptions(link.quoteRecordId));
+      const ref = project[QUOTE.projectNumber] ?? link.projectNumber ?? link.quoteNumber;
+      if (wanted.length) after(() => pushExternal({ quoteRecordId: link.quoteRecordId, projectUrl: pageUrl, ref, wanted, occasion: "won" }).then((r) => { if (!r.ok) console.error("external costs on won", link.quoteRecordId, r.message); }));
+    } catch (e) {
+      console.error("external costs on won", link.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error");
+    }
   }
   return (await getQuote(quote.id)) ?? quote;
 }

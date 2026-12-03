@@ -16,7 +16,7 @@ export const cardMark = (quoteRecordId: string, cardId: string) => `${CARD_MARK}
 
 export const TEAM = { name: "Name", role: "Role", active: "Active", phone: "Phone", channels: "Project Week Channels", groupId: "WhatsApp Group ID", rateCardName: "Old Card Name", boardUrl: "Project Week Link", email: "Email", sendStatus: "Project Week Status", sentDate: "Project Week Sent", lastSent: "Project Week Snapshot", notionUser: "Notion User" } as const;
 export const PROJECT = { customer: "Name", street: "Street Address", city: "City", phone: "Contact", type: "Project Type", start: "Confirmed Start Date", end: "Project End Date", contractors: "Contractor", shareLink: "CCAM Share Link", camUrl: "CompanyCam Link", pm: "Project Manager", quoteLink: "Quote Link" } as const;
-export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source" } as const;
+export const COST = { name: "Name", category: "Category", project: "Project", assignedTo: "Assigned To", cost: "Cost", calculated: "Calculated (1/3)", paidOut: "Paid Out Date (2/3)", paidRef: "Paid Reference (3/3)", notes: "Notes", source: "Cost Source", quoted: "Quoted Cost", reason: "Change Order Reason", why: "Why?" } as const;
 /**
  * Crew Schedule (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`): one row per
  * contractor per project, only when the contractors' days differ. Read only.
