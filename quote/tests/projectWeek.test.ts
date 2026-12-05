@@ -237,6 +237,23 @@ describe("reading Notion rows", () => {
   });
 });
 
+describe("the payment type on each job (2026-12-05)", () => {
+  it("reads Type of Deal and shows it as one line on every job", () => {
+    const j = jobOf({ id: J1, properties: { "Confirmed Start Date": { date: { start: "2026-12-01" } }, Contractor: { relation: [{ id: A }] }, "Type of Deal": { select: { name: "Cash" } } } });
+    expect(j.deal).toBe("Cash");
+    const board = buildBoard({ member: member(A, "Alex One"), week, today, jobs: [j, job(J2, "2026-12-02", [A], { deal: "Invoice" })], projects: new Map(), lines: [], openWorkOrders: [] });
+    const text = JSON.stringify(boardBlocks(board, new Map(), "now"));
+    expect(text.match(/Payment type: /g)).toHaveLength(2);
+    expect(text).toContain('"content":"Cash"');
+    expect(text).toContain('"content":"Invoice"');
+  });
+
+  it("an empty Type of Deal reads To be confirmed", () => {
+    const board = buildBoard({ member: member(A, "Alex One"), week, today, jobs: [job(J1, "2026-12-01", [A])], projects: new Map(), lines: [], openWorkOrders: [] });
+    expect(JSON.stringify(boardBlocks(board, new Map(), "now"))).toContain('"content":"To be confirmed"');
+  });
+});
+
 describe("the work, in the standard layout (2026-11-25)", () => {
   it("sorts items into Install, Remove and Stairs, and counts the stairs", async () => {
     const { workFromItems, workLines, workKind } = await import("@/lib/projectWeek/work");
