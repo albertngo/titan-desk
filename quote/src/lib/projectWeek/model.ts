@@ -69,6 +69,8 @@ export type Job = {
   pmIds?: string[];
   /** Titan Projects → Quote Link as it stands (an app link, an old OneDrive folder, or empty). */
   quoteLink?: string | null;
+  /** Titan Projects → Type of Deal (Invoice, Cash or Warranty): the job's payment type, on the page (2026-12-05). */
+  deal?: string | null;
   /** Crew Schedule rows on this project (2026-12-02): a contractor's own dates when they differ from the project's. */
   crew?: CrewDates[];
 };
@@ -284,6 +286,13 @@ export function payoutWords(p: Payout): string {
   return "Pending, your project manager will confirm";
 }
 
+/**
+ * The job's payment type, one line on each job (Albert, 2026-12-05: "include one line in each project to say what the
+ * payment type will be? Cash or Invoice. so the contractor knows"). Notion's Type of Deal as it is; empty reads "To be
+ * confirmed".
+ */
+export const paymentTypeWords = (deal: string | null | undefined): string => deal?.trim() || "To be confirmed";
+
 /** The text that carries the link (the QA dispatch's opener). No em dashes. */
 export function messageText(b: Board, link: string): string {
   // No payout total in the text (Albert, 2026-11-25: "keep the total payout off the SMS"); payouts are on the page.
@@ -387,6 +396,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     if (job.phone) out.push(bullet("Customer phone", job.phone));
     if (job.type && !work) out.push(bullet("Type", job.type));
     if (work) out.push(bulletWith("Work", workKind(work, job.type), workLines(work).map((w) => bullet(w.label, w.text))));
+    out.push(bullet("Payment type", paymentTypeWords(job.deal)));
     out.push(job.shareLink ? bullet("Scope photos", "Open the job photos", job.shareLink) : bullet("Scope photos", "Scope link coming"));
     // The card pictures fold under the payout line (Albert, 2026-11-25: "make the card picture a dropdown from the
     // your payout line"): a toggle, closed until tapped. No picture yet: a plain line.

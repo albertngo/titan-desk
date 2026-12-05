@@ -21,6 +21,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-05",
+    kind: "new",
+    title: "Project Week: each job says Cash or Invoice",
+    details: [
+      "Every job on an installer's Project Week page now has a Payment type line, taken from the Notion project's Type of Deal (Cash, Invoice or Warranty), so the contractor knows before they go. Empty in Notion reads To be confirmed.",
+    ],
+  },
+  {
     date: "2026-12-02",
     kind: "new",
     title: "Project Week: each contractor's own dates on a two-crew job",
