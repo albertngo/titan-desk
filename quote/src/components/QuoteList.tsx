@@ -17,7 +17,13 @@ import { DealTag, ProjectLine } from "./ProjectBits";
 import { ProjectChanges } from "./ProjectChanges";
 import { ProjectCards, ProjectList, type ProjectCard, type ProjectItem } from "./ProjectList";
 import { DraftHistory, useSendHistory, VersionHistory } from "./QuoteHistory";
+import { keepSaved, loadSaved } from "@/lib/device/savedReads";
 
+/** When a read was made: the time today, else the day and time (2026-12-06, for a copy saved on this computer). */
+const readWhen = (at: Date, now: Date) => {
+  const time = at.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" });
+  return torontoDay(at) === torontoDay(now) ? time : `${at.toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric" })}, ${time}`;
+};
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" });
 const initials = (name: string | null) =>
   (name ?? "?")
@@ -440,24 +446,44 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    let live = true;
-    quoteAppointmentsAction()
-      .then((r) => live && setAppts(r))
-      .catch(() => live && setAppts({ ok: false, message: "Appointments couldn't be read. Try again in a moment." }));
-    return () => {
-      live = false;
-    };
-  }, []);
-  /** Retry (2026-12-06): asks GHL again past the five-minute keep; what is showing stays until the answer is in. */
+  /**
+   * Saved on this computer (Albert, 2026-12-06; vault 05_decisions/2026-12-06-quote-list-device-saved-reads): the last
+   * good appointments show at once, the fresh read replaces them, and a failed read leaves them showing with their time.
+   * `apptAt` is when what is showing was read.
+   */
   const [apptBusy, setApptBusy] = useState(false);
-  const retryAppts = () => {
+  const apptAt = useRef<number | null>(null);
+  const takeAppts = (r: QuoteApptsResult) => {
+    if (r.ok) {
+      apptAt.current = Date.now();
+      setAppts(r);
+      if (!r.note) keepSaved("appts", r);
+      return;
+    }
+    const at = apptAt.current;
+    setAppts((prev) => (prev?.ok && at ? { ...prev, note: `GHL didn't answer just now, so these are from ${readWhen(new Date(at), now)}.` } : r));
+  };
+  const readAppts = (fresh: boolean) => {
     setApptBusy(true);
-    quoteAppointmentsAction(true)
-      .then(setAppts)
-      .catch(() => setAppts({ ok: false, message: "Appointments couldn't be read. Try again in a moment." }))
+    return quoteAppointmentsAction(fresh)
+      .catch(() => ({ ok: false as const, message: "Appointments couldn't be read. Try again in a moment." }))
+      .then(takeAppts)
       .finally(() => setApptBusy(false));
   };
+  useEffect(() => {
+    // Storage is read after the first render, which matches the server's; then the fresh read.
+    queueMicrotask(() => {
+      const saved = loadSaved<QuoteApptsResult>("appts");
+      if (saved?.data.ok && apptAt.current === null) {
+        apptAt.current = saved.at;
+        setAppts({ ...saved.data, today: torontoDay(new Date()) });
+      }
+      void readAppts(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Retry (2026-12-06): asks GHL again past the five-minute keep; what is showing stays until the answer is in. */
+  const retryAppts = () => void readAppts(true);
   const apptOf = (g: QuoteGroup) => (appts?.ok && g.quoteRecordId ? appts.byQuote[g.quoteRecordId] : null);
 
   /**
@@ -467,13 +493,25 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const [projects, setProjects] = useState<ProjectsResult | null>(null);
   const [projBusy, setProjBusy] = useState(false);
   const [projAt, setProjAt] = useState<Date | null>(null);
+  /** A fresh read has come in this visit (2026-12-06); until then `projects` may be the copy saved on this computer. */
+  const [projFresh, setProjFresh] = useState(false);
+  /** The last read failed while an earlier one is still showing. */
+  const [projErr, setProjErr] = useState<string | null>(null);
   const fetchProjects = () =>
     projectStatusesAction()
+      .catch(() => ({ ok: false as const, message: "Notion projects couldn't be read. Try again in a moment." }))
       .then((r) => {
-        setProjects(r);
-        setProjAt(new Date());
+        if (r.ok) {
+          setProjects(r);
+          setProjAt(new Date());
+          setProjFresh(true);
+          setProjErr(null);
+          keepSaved("projects", r);
+        } else {
+          setProjects((prev) => (prev?.ok ? prev : r));
+          setProjErr(r.message);
+        }
       })
-      .catch(() => setProjects({ ok: false, message: "Notion projects couldn't be read. Try again in a moment." }))
       .finally(() => setProjBusy(false));
   const readProjects = () => {
     setProjBusy(true);
@@ -485,7 +523,15 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
    */
   const [ends, setEnds] = useState<ProjectsResult | null>(null);
   useEffect(() => {
-    void fetchProjects();
+    queueMicrotask(() => {
+      const saved = loadSaved<ProjectsResult>("projects");
+      if (saved?.data.ok) {
+        setProjects((prev) => prev ?? { ...saved.data, today: torontoDay(new Date()) });
+        setProjAt((prev) => prev ?? new Date(saved.at));
+      }
+      setProjBusy(true);
+      void fetchProjects();
+    });
     projectEndsAction()
       .then(setEnds)
       .catch(() => setEnds({ ok: false, message: "Notion projects couldn't be read." }));
@@ -500,7 +546,8 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   }, [projAt]);
   const today = projects?.ok ? projects.today : null;
   const projOf = (g: QuoteGroup): ProjectStatus | null => (projects?.ok && g.quoteRecordId ? (projects.byQuote[g.quoteRecordId] ?? null) : null);
-  const endsFrom = projects?.ok ? projects : ends?.ok ? ends : null;
+  // Fresh end dates first, then the copy saved on this computer.
+  const endsFrom = projFresh && projects?.ok ? projects : ends?.ok ? ends : projects?.ok ? projects : null;
   const finishedOf = (g: QuoteGroup) => (endsFrom && g.quoteRecordId ? isFinished(endsFrom.byQuote[g.quoteRecordId] ?? null, endsFrom.today) : false);
   /** Until Notion has answered, Won would count every project and Complete none, so both show "…" (2026-12-06). */
   const endsPending = projects === null && !ends?.ok;
@@ -578,7 +625,12 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     ];
   })();
   const projCollected = projView === "won" && projItems.length ? projItems.reduce((a, it) => (it.plan ? { paid: a.paid + it.plan.paid, total: a.total + it.plan.total } : a), { paid: 0, total: 0 }) : null;
-  const projRead = projects === null || (projBusy && !projAt) ? "Reading the Notion projects…" : !projects.ok ? projects.message : `Read ${projAt ? projAt.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}`;
+  const projRead =
+    projects === null || (projBusy && !projAt)
+      ? "Reading the Notion projects…"
+      : !projects.ok
+        ? projects.message
+        : `Read ${projAt ? readWhen(projAt, now) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}${projErr ? ". Notion didn't answer just now" : !projFresh ? ". Updating…" : ""}`;
   const keyOf = (g: QuoteGroup) => g.quoteRecordId ?? g.versions[0].id;
   const toggle = (k: string) =>
     setOpen((s) => {
@@ -658,6 +710,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                   <span className="n">{apptCounts[f.key]}</span>
                 </button>
               ))}
+              {apptBusy && !appts.note && <span className="faint">Updating…</span>}
               {/* A read missing part of the year, or an older one GHL didn't refresh (2026-12-06): said behind an (i). */}
               {appts.note && (
                 <>

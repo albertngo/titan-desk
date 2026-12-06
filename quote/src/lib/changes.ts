@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "changed",
+    title: "All quotes opens with the last appointments and projects",
+    details: [
+      "Your computer keeps the last appointments from GHL and the last Notion projects, so the Won and Complete counts and the Appointment filter show straight away while fresh ones load.",
+      "If GHL or Notion doesn't answer, the last ones stay on screen with the time they're from and a Retry. Copies older than 7 days are not used, and signing out clears them. The quotes themselves always load fresh.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "fixed",
     title: "Won and Complete counts, and appointments from GHL",
     details: [
