@@ -451,3 +451,10 @@ describe("one name: the Titan Team person, picked from a list (2026-11-28)", () 
     expect(unmatchedRateNames(["Crew A", "All", "CREWA", "Ghost"], team)).toEqual(["CREWA", "Ghost"]);
   });
 });
+
+describe("labourRate on a typed line with a material (2026-12-06)", () => {
+  it("pays the unit cost less the material typed beside it", () => {
+    expect(labourRate(line({ sourceKind: "manual", sourceId: null, costOverride: 1.5, materialCost: 0.5 }), card)).toBe(1);
+    expect(labourRate(line({ sourceKind: "manual", sourceId: null, costOverride: 1.5 }), card)).toBe(1.5);
+  });
+});

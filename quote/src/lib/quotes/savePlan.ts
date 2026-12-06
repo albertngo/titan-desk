@@ -71,8 +71,9 @@ function cleanLine(raw: unknown, i: number): EditorLine {
     // A new contractor picked on the line (2026-11-28); made on save by src/lib/quotes/newContractor.ts.
     ...(kind === "rate" && sourceId && nullableText(r.newContractor, 80) ? { newContractor: nullableText(r.newContractor, 80)!.replace(/\s+/g, " ") } : {}),
     materialId: kind === "rate" && isRecordId(r.materialId) ? r.materialId : null,
-    ...(kind === "rate" && num(r.materialPrice) !== null ? { materialPrice: num(r.materialPrice)! } : {}),
-    ...(kind === "rate" && num(r.materialCost) !== null ? { materialCost: num(r.materialCost)! } : {}),
+    // A typed line keeps its material too (2026-12-06): labour + material, as a Rate Card line's method + glue.
+    ...((kind === "rate" || !sourceId) && num(r.materialPrice) !== null ? { materialPrice: num(r.materialPrice)! } : {}),
+    ...((kind === "rate" || !sourceId) && num(r.materialCost) !== null ? { materialCost: num(r.materialCost)! } : {}),
     area: text(r.area, 200),
     uom: oneOf(LINE_UOMS, nullableText(r.uom, 40)),
     clientNote: text(r.clientNote),
@@ -192,8 +193,10 @@ export function lineFields(l: EditorLine, sortOrder: number): Fields {
     [LINE.product]: l.sourceKind === "product" && l.sourceId ? [l.sourceId] : [],
     [LINE.stairProfile]: l.sourceKind === "profile" && l.sourceId ? [l.sourceId] : [],
     [LINE.installMaterial]: l.sourceKind === "rate" && l.materialId ? [l.materialId] : [],
-    [LINE.materialPrice]: l.sourceKind === "rate" && l.materialPrice !== undefined ? l.materialPrice : null,
-    [LINE.materialCost]: l.sourceKind === "rate" && l.materialCost !== undefined ? l.materialCost : null,
+    [LINE.materialPrice]: (l.sourceKind === "rate" || l.sourceKind === "manual") && l.materialPrice !== undefined ? l.materialPrice : null,
+    [LINE.materialCost]: (l.sourceKind === "rate" || l.sourceKind === "manual") && l.materialCost !== undefined ? l.materialCost : null,
+    // A typed line's own contractor (2026-12-06); a card line's comes from its row (a lookup), so this stays blank there.
+    [LINE.typedContractor]: l.sourceKind === "manual" ? orNull(l.contractor ?? "") : null,
   };
 }
 

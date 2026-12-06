@@ -115,6 +115,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - One contractor name, picked from Titan Team (Albert, 2026-11-28; vault `05_decisions/2026-11-28-one-contractor-name-titan-team-dropdown`): the payout card's contractor is a select of Notion Titan Team people, linked by row id; no typed names.
 - A new contractor is picked on the quote (Albert, 2026-11-28; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`): the save makes their Titan Team row and Needs Review Rate Card copies that follow their source.
 - Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends up being SENT… make it so t…
+- Typed lines: a popup with labor and material (Albert, 2026-12-06; vault `05_decisions/2026-12-06-quote-typed-line-popup-labor-material`): Labor/Material cost and price and the contractor in a popup; the line shows Labor and Material boxes; Quote Lines → Typed Contractor.
 - All quotes (2026-10-15).
 - Building Type (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-building-type-field`): required on New quote for either basis, saved to Quotes → Building Type, changeable in the quote header; the first-day text reads it.
 - Quote Description (Albert, 2026-11-03: "When we are quoting lets say; AMICA Stephen. It is ALWAYS at 200 Kenneth… But a different unit; o…

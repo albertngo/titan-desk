@@ -181,7 +181,8 @@ function toLine(r: AirtableRecord): QuoteLine {
     area: str(f[LINE.area]),
     // A stair line saved with the old default "piece" reads its Stair Item's Unit (2026-11-04).
     uom: stairLineUom(str(f[LINE.uom]), ids(f[LINE.stairItem]).length > 0, lookupText(f[LINE.stairUnit])),
-    contractor: str(f[LINE.contractor]),
+    // A typed line's contractor is its own (2026-12-06); a card line's is the row's lookup.
+    contractor: str(f[LINE.contractor]) ?? str(f[LINE.typedContractor]),
     materialId: ids(f[LINE.installMaterial])[0] ?? null,
     materialGroup: lookupText(f[LINE.rateMaterialGroup]),
     materialPrice: num(f[LINE.materialPrice]),

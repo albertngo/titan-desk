@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-06",
+    kind: "changed",
+    title: "Typed lines open a popup with labor and material",
+    details: [
+      "In the editor, \"Type it in yourself\" now opens a popup: the description, quantity and unit, Labor Cost and Material Cost, Labor Price and Material Price, and the contractor.",
+      "On the line, a typed item shows a Labor box and a Material box under Unit cost and Unit price, so you can change either later. Lines typed before read as all labor.",
+      "The contractor is picked from active Titan Team people and goes on the payout card, which pays the labor cost only. A material line has no contractor.",
+    ],
+  },
+  {
     date: "2026-12-05",
     kind: "new",
     title: "+C/O credits can park the Lightspeed return",

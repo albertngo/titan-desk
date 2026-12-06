@@ -24,6 +24,11 @@ export type TypedLine = {
   cost: number | null;
   /** Materials put the cost in Material Cost, everything else in Labor Cost. */
   material: boolean;
+  /**
+   * The material part of `cost`, typed in the popup (2026-12-06); null = none typed. A non-material line then puts the
+   * rest in Labor Cost and this in Material Cost, so the row's two costs match the line's.
+   */
+  materialCost?: number | null;
 };
 
 export type CardRow = { id: string; laborType: string | null; name: string | null };
@@ -87,6 +92,7 @@ export function typedLines(options: Pick<QuoteOption, "lines">[]): TypedLine[] {
         price,
         cost: cost > 0 ? cost : null,
         material: section === "Materials",
+        materialCost: l.materialCost != null && l.materialCost > 0 && l.costOverride != null ? l.materialCost : null,
       });
     }
   return out;

@@ -3484,3 +3484,19 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .pc-sync { margin: 4px 0 0; }
 .chip.bought { display: inline-block; margin-top: 4px; border: 1px solid var(--line-strong); background: var(--card); font: inherit; font-size: 11.5px; cursor: pointer; }
 .chip.bought.auto { color: var(--fg-faint); }
+
+/* Type a line popup (Albert, 2026-12-06): labor and material, cost and price, and the contractor. */
+.typed-m { width: min(480px, 100%); }
+.typed-m .card-b { display: grid; gap: 12px; overflow: auto; }
+.tm-f { display: grid; gap: 4px; font-size: 12px; color: var(--fg-dim); }
+.tm-f .in { font-size: 14px; }
+.tm-row { display: grid; grid-template-columns: 90px 120px 1fr; gap: 10px; }
+.tm-grid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tm-grid th { text-align: left; font-weight: 500; color: var(--fg-dim); padding: 6px 8px; }
+.tm-grid thead th { font-size: 12px; border-bottom: 1px solid var(--line-strong); }
+.tm-grid td { padding: 4px 8px; }
+.tm-grid .r { text-align: right; font-variant-numeric: tabular-nums; }
+.tm-grid .in.num { width: 110px; text-align: right; }
+.tm-grid .tm-sum th, .tm-grid .tm-sum td { border-top: 1px solid var(--line); font-weight: 600; color: var(--fg); padding-top: 6px; }
+.tm-margin { margin: 0; }
+@media (max-width: 640px) { .tm-row { grid-template-columns: 1fr 1fr; } .tm-crew { grid-column: 1 / -1; } }
