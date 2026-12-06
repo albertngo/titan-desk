@@ -94,3 +94,18 @@ describe("planTyped", () => {
     expect(reviewNote("Q-9001 v2", "staff@example.com", "2026-11-01")).toMatch(/Q-9001 v2.*staff@example\.com.*2026-11-01.*tick Active/);
   });
 });
+
+describe("the new row's note carries the cost source (2026-12-06)", () => {
+  it("adds each typed line's note / source once, after the usual note", () => {
+    const n = reviewNote("Q-9001 v2", "staff@example.com", "2026-12-06", ["Supplier quote 12", " supplier quote 12 ", null, "Invoice 7"]);
+    expect(n).toMatch(/tick Active/);
+    expect(n).toMatch(/\nCost source: Supplier quote 12 \| Invoice 7$/);
+  });
+  it("says nothing more with no source", () => {
+    expect(reviewNote("Q-9001 v2", "staff@example.com", "2026-12-06", [null, " "])).not.toMatch(/Cost source/);
+  });
+  it("typedLines hands the line's source on", () => {
+    const [t] = typedLines([{ lines: [{ id: "recLINE0000000001", sourceKind: "manual", sourceId: null, lineType: "Item", section: "Install", include: true, qty: 2, unitPrice: 10, costOverride: 4, description: "Level it", costSource: "  Supplier quote 12 " } as never] }]);
+    expect(t.costSource).toBe("Supplier quote 12");
+  });
+});

@@ -299,6 +299,13 @@ export const LINE = {
   /** 2026-11-06: the glue's typed price and cost per unit; Unit Price / Cost Override hold method + glue. */
   materialPrice: "fldb42mmb4FyjX8s6",
   materialCost: "fld69rEXAxRZyzuO0",
+  /**
+   * 2026-12-06 (Albert): the contractor picked on a typed line (text, a Titan Team name). `contractor` above is a lookup of
+   * the Rate Card row, so a typed line keeps its own here. Its Material Unit Price / Cost hold the material, as above.
+   */
+  typedContractor: "fldPRVsC1WKDMt0s7",
+  /** 2026-12-06 (Albert): a typed line's note / source for its cost (long text). Staff only, never in a customer copy. */
+  typedCostSource: "fldkeeUMuPFRQ61j9",
   /** 2026-10-20: the Stair Profiles row a preliminary's staircase line was priced from. */
   stairProfile: "fldx3bE8kRnoGRRwu",
   /** 2026-11-01: a typed line on a sent quote, matched to or saved as a Rate Card / Stair Items row for review. App-written. */

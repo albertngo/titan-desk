@@ -139,6 +139,8 @@ export function labourRate(l: QuoteLine, card: RateCard): number | null {
   const qty = l.qty ?? 0;
   // A typed 0 is a cost of nothing, as in calc.ts (2026-11-21); only a blank box falls back.
   if (isTyped(l.manualCost)) return qty > 0 ? round2(l.manualCost / qty) : l.manualCost;
+  // A typed line's labour (2026-12-06): its unit cost less the material typed beside it.
+  if (l.sourceKind === "manual" && isTyped(l.costOverride) && isTyped(l.materialCost)) return Math.max(0, round2(l.costOverride - l.materialCost));
   const used = isTyped(l.costOverride) ? l.costOverride : l.unitCostSnap;
   if (l.sourceKind === "stair") {
     const row = card.stairs.find((s) => s.id === l.sourceId);

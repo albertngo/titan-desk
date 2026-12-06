@@ -1842,6 +1842,29 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   On (detail)** (Quote Lines → Typed Usage: quote, words, unit price, total) are the usage log. Albert approves a row
   by ticking Active and setting OK, and it is then pickable like any other. Pure rules in `src/lib/catalog/typed.ts`,
   tested in `tests/customItems.test.ts`; writer `src/lib/quotes/customItems.ts`.
+- **Typed lines: a popup with labor and material (Albert, 2026-12-06; vault
+  `05_decisions/2026-12-06-quote-typed-line-popup-labor-material`: "a more 'modal' method. popup. With 'Labor Cost,
+  Material Cost' 'Labor Price, Material Price' and its Contractor… so that we can properly give the item its proper
+  cost. Then on the editor, it will also show them, like the glue and install way does already"; then "The typed lines
+  can be simpler actually. Just the labor and material lines filled").** The picker's Type it in yourself, and a stairs
+  option's "+ Add a typed line", open `TypedLineModal.tsx`: description, quantity, unit, the four per-unit figures and,
+  for staff, the contractor (active Titan Team people whose role fits the section, `fitsWork()`; none on Materials;
+  defaults to the option's crew, else Roy). It refuses no words, no price, or for staff no cost. On the line, a priced
+  typed line shows a **Labor** and a **Material** box under Unit cost and Unit price (`TypedPair`), nothing more.
+  Stored as a Rate Card line's method + glue is, so no new number field: Unit Price / Cost Override hold labour +
+  material, Quote Lines → Material Unit Price / Cost the material (now saved for typed lines too). A line typed before
+  reads as all labour; a whole-line Manual Cost stays until a cost is typed in the boxes. The contractor goes to Quote
+  Lines → **Typed Contractor** (text, made that day; Contractor is the Rate Card row's lookup) and so to the payout
+  card, whose rate for a typed line is its unit cost less the material (`labourRate()`). A typed line saved for review
+  (above) puts its labour in Labor Cost and its material in Material Cost. Rate Card lines' method + glue
+  (`materialSplit()`) is unchanged. Pure rules in `src/lib/editor/typedLine.ts`, tested in `tests/typedLine.test.ts`.
+  **Note / source of the cost (Albert, same day: "a 'note / source' line for staff that will be source or the cost of
+  the item they are quoting. Internal only"; vault `05_decisions/2026-12-06-quote-typed-line-cost-source-note`):** a box in
+  the popup, and a "Cost source · internal" cell on the line after, both staff only. Quote Lines → **Typed Cost Source**
+  (long text, made that day), typed lines only. The customer copy maps line fields one by one and never this one;
+  `tests/bundle.test.ts` checks it stays out.
+  A typed line saved for review (above) adds it to the new row's Product Note (Stair Items: Note) as a last line,
+  "Cost source: …", each source once (`reviewNote()`; Albert, same day: "yes add it to the product note too").
 - **All quotes (2026-10-15).** One row per quote, its versions folded under it (newest first),
   and a search over name, quote and project number, city, email and phone digits. Grouping and
   search are pure, in `src/lib/quotes/group.ts`, tested in `tests/group.test.ts`. Since 2026-10-28
