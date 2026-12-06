@@ -94,6 +94,8 @@ export type CreditLine = {
   price: number;
   /** Square feet per box when it is a boxed material; null otherwise. */
   boxSf: number | null;
+  /** The catalogue SKU, shown and searched in the credit picker (2026-12-06); null for a line not from the catalogue. */
+  sku: string | null;
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;

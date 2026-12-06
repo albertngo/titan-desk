@@ -3,13 +3,14 @@ import { optionHst, optionTotals, priceUsed, round2, sectionOf } from "@/lib/cal
 import { requireQuoterPerson } from "@/lib/auth";
 import { buildCatalogue, discountLine, fromQuote, lineFromEntry, manualLine, type EditorLine, type EditorQuote } from "@/lib/editor/model";
 import { coLineProblem, creditTakeOff, discountWords, type CoLine, type CreditLine } from "@/lib/change/quick";
+import type { PackCheck } from "@/lib/change/coReturn";
 import { keyId } from "@/lib/costs/external";
 import { fingerprint } from "./savePlan";
 import { optionScope } from "./scope";
 import { loadContract } from "./contract";
 import { contractOptions } from "./externalCosts";
-import { parkReturns, type CoReturnIn, type CoReturnOut } from "./coReturn";
-import { getQuote, getRateCard, productFacts } from "./load";
+import { packCheck, parkReturns, type CoReturnIn, type CoReturnOut } from "./coReturn";
+import { getQuote, getRateCard, productCodes, productFacts } from "./load";
 import { makeChange, saveVersion } from "./save";
 
 /**
@@ -129,26 +130,49 @@ async function boxSizes(q: EditorQuote): Promise<Record<string, number>> {
   return Object.fromEntries(Object.entries(facts).flatMap(([id, f]) => (f.boxSf ? [[id, f.boxSf]] : [])));
 }
 
-/** For the +C/O card's Credit: the contract's lines a credit can lower, with their box size. */
-export async function coCreditLines(versionId: string): Promise<CreditLine[]> {
-  await requireQuoterPerson();
+/** The contract's lines a credit can lower, with the catalogue facts the picker and the pack check need. */
+async function creditRows(versionId: string) {
   const any = await getQuote(versionId);
-  if (!any?.link?.contractVersionId) return [];
+  if (!any?.link?.contractVersionId) return null;
   const options = await contractOptions(any.link.quoteRecordId);
   const lines = fromQuote({ ...any, options }).options.flatMap((o) => o.lines.map((l) => ({ o: o.name, l })));
   const ids = lines.filter(({ l }) => l.sourceKind === "product" && l.sourceId).map(({ l }) => l.sourceId!);
-  const facts = ids.length ? await productFacts(ids) : {};
-  return lines.filter(({ l }) => creditable(l)).slice(0, 80).map(({ o, l }) => ({
-    key: creditKey(o, l),
-    option: o,
-    section: sectionOf(l),
-    description: l.description,
-    uom: l.uom,
-    qty: l.qty ?? 0,
-    waste: l.waste ?? 0,
-    price: priceUsed(l),
-    boxSf: sectionOf(l) === "Materials" ? (l.boxSf ?? (l.sourceId ? facts[l.sourceId]?.boxSf ?? null : null)) : null,
-  }));
+  const [facts, codes] = ids.length ? await Promise.all([productFacts(ids), productCodes(ids)]) : [{}, {}] as const;
+  const rows = lines.filter(({ l }) => creditable(l)).slice(0, 80).map(({ o, l }) => {
+    const code = l.sourceKind === "product" && l.sourceId ? (codes as Partial<Awaited<ReturnType<typeof productCodes>>>)[l.sourceId] : undefined;
+    const fact = l.sourceId ? (facts as Partial<Awaited<ReturnType<typeof productFacts>>>)[l.sourceId] : undefined;
+    const line: CreditLine = {
+      key: creditKey(o, l),
+      option: o,
+      section: sectionOf(l),
+      description: l.description,
+      uom: l.uom,
+      qty: l.qty ?? 0,
+      waste: l.waste ?? 0,
+      price: priceUsed(l),
+      boxSf: sectionOf(l) === "Materials" ? (l.boxSf ?? fact?.boxSf ?? null) : null,
+      sku: code?.sku ?? null,
+    };
+    return { line, lightspeedId: code?.lightspeedId ?? null };
+  });
+  return { projectNumber: any.link.projectNumber ?? null, rows };
+}
+
+/** For the +C/O card's Credit: the contract's lines a credit can lower, with their box size and SKU. */
+export async function coCreditLines(versionId: string): Promise<CreditLine[]> {
+  await requireQuoterPerson();
+  return (await creditRows(versionId))?.rows.map((r) => r.line) ?? [];
+}
+
+/**
+ * For the +C/O card's Credit (2026-12-06; vault 05_decisions/2026-12-06-co-credit-sku-and-pack-check): each boxed line on or
+ * off the job's Lightspeed pack sale, read through Make in check mode. Null when it can't be told.
+ */
+export async function coPackCheck(versionId: string): Promise<PackCheck | null> {
+  await requireQuoterPerson();
+  const got = await creditRows(versionId);
+  if (!got) return null;
+  return packCheck(got.projectNumber, got.rows.map((r) => ({ key: r.line.key, boxed: !!r.line.boxSf, lightspeedId: r.lightspeedId })));
 }
 
 /** For the +C/O card: the Rate Card rows and Stair Items to pick from, by name, with their unit and price. */

@@ -672,6 +672,20 @@ export async function productLightspeedIds(recordIds: string[]): Promise<Record<
   return out;
 }
 
+/**
+ * SKU and Lightspeed id of catalogue products by record id (2026-12-06; vault 05_decisions/2026-12-06-co-credit-sku-and-pack-check),
+ * for the +C/O credit picker: the SKU shown and searched, the id checked against the job's pack. Read-only.
+ */
+export type ProductCode = { sku: string | null; lightspeedId: string | null };
+export async function productCodes(recordIds: string[]): Promise<Record<string, ProductCode>> {
+  await requireQuoter();
+  const wanted = [...new Set(recordIds.filter((id) => /^rec[A-Za-z0-9]{14}$/.test(id)))].slice(0, 100);
+  if (wanted.length === 0) return {};
+  const recs = await listByIds(CATALOGUE_TABLE, wanted, [CAT.sku, CAT.lightspeedId]);
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  return Object.fromEntries(recs.map((r) => [r.id, { sku: text(r.fields[CAT.sku]), lightspeedId: text(r.fields[CAT.lightspeedId])?.toLowerCase() ?? null }]));
+}
+
 /** Box Size (sf) of catalogue products by record id (2026-11-17). Superseded in the editor by `productFacts()` (2026-11-30). */
 export async function productBoxes(recordIds: string[]): Promise<Record<string, number>> {
   await requireQuoter();

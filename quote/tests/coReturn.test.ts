@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coReturnRequest, ppDigits, returnWhat, whyWords } from "../src/lib/change/coReturn";
+import { coReturnRequest, packMarks, parsePackAnswer, ppDigits, returnWhat, whyWords } from "../src/lib/change/coReturn";
 
 // Invented numbers only (quote/CLAUDE.md rule 4).
 const ID = "11111111-2222-4333-8444-555555555555";
@@ -39,5 +39,35 @@ describe("A +C/O credit's Lightspeed return", () => {
     expect(whyWords("no pack")).toMatch(/pack sale/);
     expect(whyWords("not on the pack")).toMatch(/wasn't on the pack/);
     expect(whyWords("something else")).toBe("something else");
+  });
+});
+
+describe("The pack check on a +C/O credit (2026-12-06)", () => {
+  const OTHER = "99999999-8888-4777-8666-555555555555";
+  it("reads Make's check-mode answer", () => {
+    expect(parsePackAnswer({ ok: true, check: true, pack: "R-1", products: `${ID.toUpperCase()},${OTHER},${ID},junk` })).toEqual({ ok: true, pack: "R-1", products: [ID, OTHER] });
+    expect(parsePackAnswer({ ok: false, why: "no pack" })).toEqual({ ok: false, why: "no pack" });
+    // A park answer is not a check answer.
+    expect(parsePackAnswer({ ok: true, sale: "R-2" })).toBeNull();
+    expect(parsePackAnswer("Accepted")).toBeNull();
+    expect(parsePackAnswer(null)).toBeNull();
+  });
+
+  it("marks only boxed lines, on, off or without an id", () => {
+    const answer = { ok: true as const, pack: "R-1", products: [ID] };
+    const check = packMarks(
+      [
+        { key: "a", boxed: true, lightspeedId: ID.toUpperCase() },
+        { key: "b", boxed: true, lightspeedId: OTHER },
+        { key: "c", boxed: true, lightspeedId: null },
+        { key: "d", boxed: false, lightspeedId: ID },
+      ],
+      answer,
+    );
+    expect(check).toEqual({ pack: "R-1", why: null, marks: { a: "on", b: "off", c: "no-id" } });
+  });
+
+  it("says why there is no check, in staff words", () => {
+    expect(packMarks([{ key: "a", boxed: true, lightspeedId: ID }], { ok: false, why: "no pack" })).toEqual({ pack: null, why: whyWords("no pack"), marks: {} });
   });
 });
