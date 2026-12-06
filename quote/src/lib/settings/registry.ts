@@ -33,6 +33,7 @@ export const DEFS = [
   { key: "stairsMarginFloor", group: "Pricing: stairs", label: "Stairs margin floor", help: "A stairs option priced under this margin shows a warning on its price card. It never stops a send.", kind: "number", min: 0, max: 90, unit: "%" },
   { key: "paymentRequestsLive", group: "Payment requests", label: "Payment requests go to customers", help: "Off: Request payment on All quotes sends the email and the text to your own GHL contact (found by your sign-in email), marked Test, so the wording can be read first. On: they go to the customer.", kind: "switch" },
   { key: "autoPaymentReminders", group: "Payment requests", label: "Automatic payment reminders", help: "The first-day text at 8 am on the start day: what to expect and prepare, the project manager, and the payment due by the end of the day (3 or more installments) or when we finish (2). The deposit reminder before the start, 9 am to 7 pm, Monday to Saturday. Once per project, as the office. Follows the switch above: in test they go to the office's own GHL contact.", kind: "switch" },
+  { key: "lsCoReturns", group: "Lightspeed", label: "C/O credits park a Lightspeed return", help: "Boxes coming back on a +C/O credit park a return sale in Lightspeed: the job's pack customer and price, PP number in the note. Staff complete it on account when the boxes are in. Off, or when it can't (no pack sale yet, product not on it): the RETURN post to copy, as before.", kind: "switch" },
   { key: "costEmails", group: "Project costs", label: "Who can add a cost (+Cost)", help: "Comma-separated sign-in emails. They get +Cost on Won and Complete projects: a line straight into the project's Notion Project Costs (amount, kind, why). Costs move margin and commission. Empty: nobody.", kind: "emails", empty: true },
   { key: "adminEmails", group: "Access", label: "Who sees Performance and Settings", help: "Comma-separated sign-in emails. They must also be allowed into the app.", kind: "emails" },
 ] as const satisfies readonly Def[];
@@ -63,6 +64,7 @@ export type Settings = {
   stairsMarginFloor: number;
   paymentRequestsLive: boolean;
   autoPaymentReminders: boolean;
+  lsCoReturns: boolean;
 };
 
 /** The settings that are lists of sign-in emails. */
@@ -101,6 +103,8 @@ export function defaults(env: Record<string, string | undefined>): Settings {
     paymentRequestsLive: false,
     // Albert, 2026-11-27: "start step 2b auto reminder". On from the start; it reaches customers only once the switch above is on.
     autoPaymentReminders: true,
+    // 2026-12-06: off until Albert turns it on; nothing goes until QUOTE_MAKE_LSRETURN_HOOK and _KEY are set either.
+    lsCoReturns: false,
   };
 }
 

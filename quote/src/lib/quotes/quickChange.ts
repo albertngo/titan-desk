@@ -8,6 +8,7 @@ import { fingerprint } from "./savePlan";
 import { optionScope } from "./scope";
 import { loadContract } from "./contract";
 import { contractOptions } from "./externalCosts";
+import { parkReturns, type CoReturnIn, type CoReturnOut } from "./coReturn";
 import { getQuote, getRateCard, productFacts } from "./load";
 import { makeChange, saveVersion } from "./save";
 
@@ -31,7 +32,7 @@ import { makeChange, saveVersion } from "./save";
 
 export type QuickChangeInput = { lines: CoLine[] };
 export type QuickChangeResult =
-  | { ok: true; versionId: string; before: number | null; after: number; added: number; returns: { boxes: number; what: string }[] }
+  | { ok: true; versionId: string; before: number | null; after: number; added: number; returns: CoReturnOut[] }
   | { ok: false; message: string };
 
 const words = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -72,7 +73,7 @@ export async function quickChange(versionId: string, input: QuickChangeInput): P
 
   let edited: EditorQuote = original;
   const added: { option: string; line: EditorLine }[] = [];
-  const returns: { boxes: number; what: string }[] = [];
+  const returns: CoReturnIn[] = [];
   for (const l of lines) {
     const reason = l.reason?.trim() ?? "";
     if (l.kind === "discount") {
@@ -87,7 +88,7 @@ export async function quickChange(versionId: string, input: QuickChangeInput): P
       const off = creditTakeOff({ qty: x.qty ?? 0, waste: x.waste ?? 0, boxSf: x.boxSf ?? boxes[x.sourceId ?? ""] ?? null }, t);
       if (!off) return { ok: false, message: `That takes more off "${l.description}" than the change has (${x.qty} ${x.uom ?? ""}).`.replace(" )", ")") };
       edited = { ...edited, options: edited.options.map((p) => (p.id !== o.id ? p : { ...p, lines: p.lines.map((y) => (y.id !== x.id ? y : { ...y, qty: round2((y.qty ?? 0) - off.qty), changeKind: "Credit", clientNote: reason.slice(0, 200) })) })) };
-      if (t.boxes) returns.push({ boxes: t.boxes, what: x.description });
+      if (t.boxes) returns.push({ boxes: t.boxes, what: x.description, boxSf: x.boxSf ?? boxes[x.sourceId ?? ""] ?? null, sourceId: x.sourceKind === "product" ? x.sourceId ?? null : null });
       continue;
     }
     const entry = l.kind === "work" && l.entryKey ? entries.find((e) => e.key === l.entryKey) : undefined;
@@ -116,7 +117,9 @@ export async function quickChange(versionId: string, input: QuickChangeInput): P
 
   const after = round2(edited.options.filter((o) => !o.notOffered).reduce((a, o) => a + optionTotals(o.lines, edited.discountRate, optionHst(edited, o)).total, 0));
   const contract = await loadContract(any.link.quoteRecordId).catch(() => null);
-  return { ok: true, versionId: change.id, before: contract?.contract.totals.total ?? null, after, added: lines.length, returns };
+  // Boxes back (2026-12-06): a parked Lightspeed return sale each when Settings has it on, else the RETURN post as before.
+  const parked = await parkReturns(any.link.projectNumber ?? null, returns);
+  return { ok: true, versionId: change.id, before: contract?.contract.totals.total ?? null, after, added: lines.length, returns: parked };
 }
 
 /** Square feet per box for the catalogue products on a quote, by record id. */

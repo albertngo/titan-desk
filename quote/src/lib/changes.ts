@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-05",
+    kind: "new",
+    title: "+C/O credits can park the Lightspeed return",
+    details: [
+      "When a +C/O Credit sends boxes back, the app can park the return sale in Lightspeed for you: the job's pack customer and price, with the PP number in the note. Complete it on account when the boxes are in.",
+      "It shows the sale's number on the C/O card. If it can't (no pack sale yet, or the product wasn't on it), you get the RETURN post to copy, as before, with the reason.",
+      "Off until an admin turns on Settings, Lightspeed, \"C/O credits park a Lightspeed return\".",
+    ],
+  },
+  {
     date: "2026-12-02",
     kind: "new",
     title: "+C/O: Work, Credit and Discount, with our cost on every line",

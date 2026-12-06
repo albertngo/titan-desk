@@ -653,6 +653,23 @@ export async function productFacts(recordIds: string[]): Promise<Record<string, 
   return out;
 }
 
+/**
+ * Lightspeed ids of catalogue products by record id (2026-12-06), for a +C/O credit's return sale
+ * (src/lib/quotes/coReturn.ts). Read-only. Absent = not found or no Lightspeed id.
+ */
+export async function productLightspeedIds(recordIds: string[]): Promise<Record<string, string>> {
+  await requireQuoter();
+  const wanted = [...new Set(recordIds.filter((id) => /^rec[A-Za-z0-9]{14}$/.test(id)))].slice(0, 100);
+  if (wanted.length === 0) return {};
+  const recs = await listByIds(CATALOGUE_TABLE, wanted, [CAT.lightspeedId]);
+  const out: Record<string, string> = {};
+  for (const r of recs) {
+    const v = r.fields[CAT.lightspeedId];
+    if (typeof v === "string" && v.trim()) out[r.id] = v.trim().toLowerCase();
+  }
+  return out;
+}
+
 /** Box Size (sf) of catalogue products by record id (2026-11-17). Superseded in the editor by `productFacts()` (2026-11-30). */
 export async function productBoxes(recordIds: string[]): Promise<Record<string, number>> {
   await requireQuoter();

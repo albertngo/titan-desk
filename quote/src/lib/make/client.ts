@@ -212,6 +212,38 @@ export async function sendDispatchMessage(m: DispatchMessage): Promise<void> {
 }
 
 /**
+ * A +C/O credit's return sale (Albert, 2026-12-06; vault 05_decisions/2026-12-06-pack-extras-returns-staff-rules): its own
+ * scenario, "Quote app -> Lightspeed C/O return (park)" (Make 5088269), on its own hook and key (QUOTE_MAKE_LSRETURN_HOOK /
+ * QUOTE_MAKE_LSRETURN_KEY, read only here). Make finds the job by PP and its pack sale, and parks (SAVED) one negative sale
+ * copying the pack's customer, price and tax; it never completes, edits or deletes a sale. Called only from
+ * src/lib/quotes/coReturn.ts. Returns the parked sale's number, or Make's reason; throws MakeError when Make didn't answer.
+ */
+export const coReturnConfigured = () => Boolean(process.env.QUOTE_MAKE_LSRETURN_HOOK && process.env.QUOTE_MAKE_LSRETURN_KEY);
+
+export async function parkCoReturn(req: { pp: string; product_id: string; sf: number; what: string }): Promise<{ ok: true; sale: string; pack: string } | { ok: false; why: string }> {
+  const url = process.env.QUOTE_MAKE_LSRETURN_HOOK;
+  const key = process.env.QUOTE_MAKE_LSRETURN_KEY;
+  if (!url || !key) throw new MakeError("The Lightspeed return isn't switched on for this deployment.");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, pp: req.pp, product_id: req.product_id, sf: String(req.sf), what: req.what }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(40_000),
+  });
+  const text = await res.text().catch(() => "");
+  let d: Record<string, unknown> = {};
+  try {
+    d = (JSON.parse(text) ?? {}) as Record<string, unknown>;
+  } catch {
+    // "Accepted": Make's filter refused the request.
+  }
+  if (res.ok && d.ok === true && typeof d.sale === "string" && d.sale) return { ok: true, sale: d.sale, pack: typeof d.pack === "string" ? d.pack : "" };
+  if (res.ok && d.ok === false && typeof d.why === "string") return { ok: false, why: d.why };
+  throw new MakeError(`Make didn't park the return (${res.status}/${d.status ?? "?"}: ${text.slice(0, 120)})`);
+}
+
+/**
  * Delete quote, project and opportunity (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-delete-quote-project-opportunity).
  * Its own scenario, "Quote app → Delete (Albert only)" (Make 5078521), on its own hook and key (QUOTE_MAKE_DELETE_HOOK /
  * QUOTE_MAKE_DELETE_KEY, read only here), so no other scenario can delete anything. Three routes, each checked by Make's

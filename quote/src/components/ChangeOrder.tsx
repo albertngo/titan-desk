@@ -39,7 +39,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   const [reason, setReason] = useState("");
   const [ownPrice, setOwnPrice] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string; versionId?: string; posts?: string[] } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; versionId?: string; posts?: { text: string; what: string; sale: string | null; why: string | null }[] } | null>(null);
   const load = () => {
     if (!picks) coPicksAction().then(setPicks).catch(() => setPicks([]));
     if (!credits) coCreditLinesAction(versionId).then(setCredits).catch(() => setCredits([]));
@@ -126,7 +126,8 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
     setCredits(null);
     const was = r.before !== null ? `${cad(r.before)} to ` : "";
     const left = paid !== null ? `; final payment now ${cad(Math.max(0, r.after - paid))}` : "";
-    const posts = r.returns.map((x) => returnPost(refNo ?? null, name, x.boxes, x.what));
+    // A parked Lightspeed return sale when Settings has it on (2026-12-06), else the post to copy.
+    const posts = r.returns.map((x) => ({ text: returnPost(refNo ?? null, name, x.boxes, x.what), what: x.what, sale: x.sale, why: x.why }));
     setMsg({ ok: true, versionId: r.versionId, posts, text: `Saved on the change as a draft: contract ${was}${cad(r.after)}, HST in${left}. Review it and send it for the record.` });
   };
   const copy = (t: string) => navigator.clipboard?.writeText(t).catch(() => undefined);
@@ -359,12 +360,22 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               <p>
                 {msg.text} {msg.versionId && <a href={`/q/${msg.versionId}`}>Review and send</a>}
               </p>
-              {msg.posts?.map((t) => (
-                <p key={t} className="pj-co-post">
-                  <span>Post this in Returns/Extras with a photo: <code>{t}</code></span>{" "}
-                  <button type="button" className="linkbtn" onClick={() => copy(t)}>Copy</button>
-                </p>
-              ))}
+              {msg.posts?.map((t) =>
+                t.sale ? (
+                  <p key={t.text} className="pj-co-post">
+                    <span>
+                      Return sale <code>{t.sale}</code> is parked in Lightspeed for {t.what}. Complete it on account when the boxes are in.
+                    </span>
+                  </p>
+                ) : (
+                  <p key={t.text} className="pj-co-post">
+                    <span>
+                      {t.why ? `No Lightspeed return (${t.why}). ` : ""}Post this in Returns/Extras with a photo: <code>{t.text}</code>
+                    </span>{" "}
+                    <button type="button" className="linkbtn" onClick={() => copy(t.text)}>Copy</button>
+                  </p>
+                ),
+              )}
             </div>
           )}
         </div>
