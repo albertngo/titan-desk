@@ -1,8 +1,24 @@
 import "server-only";
-import { coReturnRequest, whyWords } from "@/lib/change/coReturn";
-import { coReturnConfigured, parkCoReturn } from "@/lib/make/client";
+import { coReturnRequest, packMarks, parsePackAnswer, ppDigits, whyWords, type PackCheck } from "@/lib/change/coReturn";
+import { checkCoPack, coReturnConfigured, parkCoReturn } from "@/lib/make/client";
 import { settings } from "@/lib/settings/settings";
 import { productLightspeedIds } from "./load";
+
+/**
+ * The pack check for the +C/O credit picker (Albert, 2026-12-06; vault 05_decisions/2026-12-06-co-credit-sku-and-pack-check):
+ * which boxed lines are on the job's pack sale. Reads only, so it needs the Make hook and key but not the Settings switch.
+ * Null when it can't be asked (not set up, no PP number, no boxed lines); never throws.
+ */
+export async function packCheck(projectNumber: string | null, lines: { key: string; boxed: boolean; lightspeedId: string | null }[]): Promise<PackCheck | null> {
+  const pp = ppDigits(projectNumber);
+  if (!pp || !coReturnConfigured() || !lines.some((l) => l.boxed)) return null;
+  try {
+    const answer = parsePackAnswer(await checkCoPack(pp));
+    return answer ? packMarks(lines, answer) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * A +C/O credit's boxes back as a parked Lightspeed return sale (Albert, 2026-12-06; rules in src/lib/change/coReturn.ts).

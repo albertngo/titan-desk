@@ -244,6 +244,30 @@ export async function parkCoReturn(req: { pp: string; product_id: string; sf: nu
 }
 
 /**
+ * The pack check (2026-12-06; vault 05_decisions/2026-12-06-co-credit-sku-and-pack-check): the same scenario in check mode
+ * answers with the Lightspeed products on the job's pack sale. Every park route in Make requires check != "1", so this
+ * reads only. Sends the job's PP digits and nothing else.
+ */
+export async function checkCoPack(pp: string): Promise<unknown> {
+  const url = process.env.QUOTE_MAKE_LSRETURN_HOOK;
+  const key = process.env.QUOTE_MAKE_LSRETURN_KEY;
+  if (!url || !key) throw new MakeError("The Lightspeed return isn't switched on for this deployment.");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, pp, check: "1" }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text().catch(() => "");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new MakeError(`Make didn't check the pack (${res.status}: ${text.slice(0, 120)})`);
+  }
+}
+
+/**
  * Delete quote, project and opportunity (Albert, 2026-12-01; vault 05_decisions/2026-12-01-quote-delete-quote-project-opportunity).
  * Its own scenario, "Quote app → Delete (Albert only)" (Make 5078521), on its own hook and key (QUOTE_MAKE_DELETE_HOOK /
  * QUOTE_MAKE_DELETE_KEY, read only here), so no other scenario can delete anything. Three routes, each checked by Make's
