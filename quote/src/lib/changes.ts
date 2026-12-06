@@ -21,6 +21,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-06",
+    kind: "fixed",
+    title: "A parked C/O return is completed as a refund or store credit",
+    details: [
+      "The +C/O card said to complete a parked Lightspeed return on account. Lightspeed won't put a return on account: when the boxes are in, complete it as a refund or store credit.",
+    ],
+  },
+  {
     date: "2026-12-05",
     kind: "new",
     title: "+C/O credits can park the Lightspeed return",

@@ -1,7 +1,8 @@
 /**
  * A +C/O credit's return sale in Lightspeed (Albert, 2026-12-06; vault 05_decisions/2026-12-06-pack-extras-returns-staff-rules):
  * boxes coming back on a credit ask Make ("Quote app -> Lightspeed C/O return (park)") to park a negative sale that copies the
- * job's pack sale: same customer, price and tax, `PP-####` in the note. Staff complete it on account when the boxes are in, and
+ * job's pack sale: same customer, price and tax, `PP-####` in the note. Staff complete it when the boxes are in, as a refund or store
+ * credit (Lightspeed won't put a return on account; Albert, 2026-12-06), and
  * the Lightspeed sync reads it as a RETURN. Pure rules; the request goes from src/lib/quotes/coReturn.ts.
  */
 

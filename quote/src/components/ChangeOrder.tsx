@@ -364,7 +364,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                 t.sale ? (
                   <p key={t.text} className="pj-co-post">
                     <span>
-                      Return sale <code>{t.sale}</code> is parked in Lightspeed for {t.what}. Complete it on account when the boxes are in.
+                      Return sale <code>{t.sale}</code> is parked in Lightspeed for {t.what}. When the boxes are in, complete it as a refund or store credit (a return can&apos;t go on account).
                     </span>
                   </p>
                 ) : (

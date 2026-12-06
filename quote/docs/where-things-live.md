@@ -2369,7 +2369,8 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   digits, the product's Lightspeed id (catalogue `Lightspeed ID`, `productLightspeedIds()`), square feet (boxes x Box Size) and
   the line's words. Make finds the job by PP, its pack line in Notion Project Costs, then the pack sale in Lightspeed, and parks
   (SAVED) a sale on the pack's customer at the pack's price and tax, `PP-#### C/O credit: <words> (quote app, <date>)` in the
-  note. It never completes, edits or deletes a sale; staff complete it on account when the boxes are in, and the Lightspeed
+  note. It never completes, edits or deletes a sale; staff complete it when the boxes are in, as a refund or store credit
+  (Lightspeed won't put a return on account; Albert, 2026-12-06, vault `05_decisions/2026-12-06-returns-refund-or-store-credit`), and the Lightspeed
   sync reads it as a RETURN. The C/O card shows the parked sale's number. When it can't (switch off, no PP, no Lightspeed id or
   box size, no pack sale yet, product not on the pack, Make didn't answer) the card shows the RETURN post to copy as before,
   with the reason. Off until Settings, Lightspeed, "C/O credits park a Lightspeed return" is on and `QUOTE_MAKE_LSRETURN_HOOK` /
