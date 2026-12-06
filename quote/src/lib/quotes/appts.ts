@@ -83,3 +83,49 @@ export function apptWords(a: QuoteAppts | null | undefined, today: string): { wh
   }
   return out;
 }
+
+/**
+ * Asking GHL for the calendar windows (2026-12-06; vault 05_decisions/2026-12-06-quote-list-won-count-and-ghl-appointments):
+ * a few at a time rather than all at once, each retried once after a short wait when `retryable` says the failure may
+ * pass (GHL's rate limit, a server error, a timeout). Never rejects: what came back, and how many windows didn't.
+ */
+export async function settleAsks<T>(
+  asks: (() => Promise<T>)[],
+  { concurrency, retryable, wait }: { concurrency: number; retryable: (e: unknown) => boolean; wait: () => Promise<void> },
+): Promise<{ results: T[]; failed: number; lastError: unknown }> {
+  const queue = [...asks];
+  const results: T[] = [];
+  let failed = 0;
+  let lastError: unknown = null;
+  const worker = async () => {
+    for (let ask = queue.shift(); ask; ask = queue.shift()) {
+      try {
+        results.push(await ask());
+      } catch (e) {
+        if (!retryable(e)) {
+          failed += 1;
+          lastError = e;
+          continue;
+        }
+        await wait();
+        try {
+          results.push(await ask());
+        } catch (e2) {
+          failed += 1;
+          lastError = e2;
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, queue.length)) }, worker));
+  return { results, failed, lastError };
+}
+
+/** A GHL failure worth one more try: rate limited, a server error, a timeout or a dropped connection. */
+export function retryableGhl(e: unknown): boolean {
+  if (!e || typeof e !== "object") return false;
+  const status = (e as { status?: unknown }).status;
+  if (typeof status === "number") return status === 429 || status >= 500;
+  const name = (e as { name?: unknown }).name;
+  return name === "TimeoutError" || name === "AbortError" || name === "TypeError";
+}

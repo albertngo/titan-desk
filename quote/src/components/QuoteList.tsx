@@ -9,9 +9,10 @@ import { history, money, outIn, PERIOD_UNITS, periodOf, periodWords, pulse, valu
 import { quoteAppointmentsAction } from "@/app/actions/appointments";
 import { APPT_FILTERS, apptWords, inApptFilter, type ApptFilter } from "@/lib/quotes/appts";
 import type { QuoteApptsResult } from "@/lib/quotes/appointments";
-import { projectStatusesAction } from "@/app/actions/projects";
+import { projectEndsAction, projectStatusesAction } from "@/app/actions/projects";
 import { isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
 import { nextStep, type NextTag } from "@/lib/projects/next";
+import { Info } from "./Info";
 import { DealTag, ProjectLine } from "./ProjectBits";
 import { ProjectChanges } from "./ProjectChanges";
 import { ProjectCards, ProjectList, type ProjectCard, type ProjectItem } from "./ProjectList";
@@ -448,6 +449,15 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
       live = false;
     };
   }, []);
+  /** Retry (2026-12-06): asks GHL again past the five-minute keep; what is showing stays until the answer is in. */
+  const [apptBusy, setApptBusy] = useState(false);
+  const retryAppts = () => {
+    setApptBusy(true);
+    quoteAppointmentsAction(true)
+      .then(setAppts)
+      .catch(() => setAppts({ ok: false, message: "Appointments couldn't be read. Try again in a moment." }))
+      .finally(() => setApptBusy(false));
+  };
   const apptOf = (g: QuoteGroup) => (appts?.ok && g.quoteRecordId ? appts.byQuote[g.quoteRecordId] : null);
 
   /**
@@ -469,8 +479,17 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     setProjBusy(true);
     void fetchProjects();
   };
+  /**
+   * The end dates alone (2026-12-06; vault 05_decisions/2026-12-06-quote-list-won-count-and-ghl-appointments), asked
+   * beside the full read: they split Won from Complete in the counts without waiting for every project's payments.
+   */
+  const [ends, setEnds] = useState<ProjectsResult | null>(null);
   useEffect(() => {
     void fetchProjects();
+    projectEndsAction()
+      .then(setEnds)
+      .catch(() => setEnds({ ok: false, message: "Notion projects couldn't be read." }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const onShow = () => {
@@ -482,7 +501,10 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   }, [projAt]);
   const today = projects?.ok ? projects.today : null;
   const projOf = (g: QuoteGroup): ProjectStatus | null => (projects?.ok && g.quoteRecordId ? (projects.byQuote[g.quoteRecordId] ?? null) : null);
-  const finishedOf = (g: QuoteGroup) => (today ? isFinished(projOf(g), today) : false);
+  const endsFrom = projects?.ok ? projects : ends?.ok ? ends : null;
+  const finishedOf = (g: QuoteGroup) => (endsFrom && g.quoteRecordId ? isFinished(endsFrom.byQuote[g.quoteRecordId] ?? null, endsFrom.today) : false);
+  /** Until Notion has answered, Won would count every project and Complete none, so both show "…" (2026-12-06). */
+  const endsPending = projects === null && !ends?.ok;
   const planOf = (g: QuoteGroup) => {
     const p = projOf(g);
     return p ? projectPlan({ total: g.contractTotal ?? null, stages: g.contractStages ?? [] }, p) : null;
@@ -493,13 +515,13 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
 
   const searched = useMemo(() => groups.filter((g) => matchesSearch(g, query)), [groups, query]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const counts = useMemo(() => Object.fromEntries(QUOTE_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, f.key, now, finishedOf(g)) && inAppt(g, apptFilter)).length])), [searched, now, appts, apptFilter, projects]);
+  const counts = useMemo(() => Object.fromEntries(QUOTE_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, f.key, now, finishedOf(g)) && inAppt(g, apptFilter)).length])), [searched, now, appts, apptFilter, projects, ends]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects]);
+  const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects, ends]);
   const scopePeriod = useMemo(() => periodOf(unit, torontoDay(now), back), [unit, now, back]);
   const inScope = (g: QuoteGroup) => (scope === "out" ? outIn(g, scopePeriod) : scope === "yes" ? yesIn(g, scopePeriod) : true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter) && inScope(g)), sort), [searched, filter, sort, now, appts, apptFilter, projects, scope, scopePeriod]);
+  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter) && inScope(g)), sort), [searched, filter, sort, now, appts, apptFilter, projects, ends, scope, scopePeriod]);
   const scopeWords = scope ? (scope === "out" ? (unit === "all" ? "out with customers" : `sent ${periodWords(scopePeriod, torontoDay(now)).phrase} and still out`) : unit === "all" ? "accepted at any time" : `accepted ${periodWords(scopePeriod, torontoDay(now)).phrase}`) : null;
   /** The Won and Complete views (2026-11-27), sorted by what to do since 2026-11-29 (ProjectList); every other view is one list. */
   const projView = filter === "won" || filter === "complete" ? filter : null;
@@ -609,7 +631,11 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           {QUOTE_FILTERS.map((f) => (
             <button key={f.key} type="button" className="ql-f" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
               {f.label}
-              <span className="n">{counts[f.key]}</span>
+              {endsPending && (f.key === "won" || f.key === "complete") ? (
+                <span className="n" title="Reading the Notion projects">…</span>
+              ) : (
+                <span className="n">{counts[f.key]}</span>
+              )}
             </button>
           ))}
         </div>
@@ -619,14 +645,30 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           {appts === null ? (
             <span className="faint">Reading GHL…</span>
           ) : !appts.ok ? (
-            <span className="faint" title={appts.message}>Couldn&apos;t read GHL</span>
-          ) : (
-            APPT_FILTERS.map((f) => (
-              <button key={f.key} type="button" className="ql-f" aria-pressed={apptFilter === f.key} onClick={() => setApptFilter(f.key)}>
-                {f.label}
-                <span className="n">{apptCounts[f.key]}</span>
+            <>
+              <span className="faint" title={appts.message}>Couldn&apos;t read GHL</span>
+              <button type="button" className="linkbtn ql-appt-retry" onClick={retryAppts} disabled={apptBusy}>
+                {apptBusy ? "Retrying…" : "Retry"}
               </button>
-            ))
+            </>
+          ) : (
+            <>
+              {APPT_FILTERS.map((f) => (
+                <button key={f.key} type="button" className="ql-f" aria-pressed={apptFilter === f.key} onClick={() => setApptFilter(f.key)}>
+                  {f.label}
+                  <span className="n">{apptCounts[f.key]}</span>
+                </button>
+              ))}
+              {/* A read missing part of the year, or an older one GHL didn't refresh (2026-12-06): said behind an (i). */}
+              {appts.note && (
+                <>
+                  <Info label="About these appointments">{appts.note}</Info>
+                  <button type="button" className="linkbtn ql-appt-retry" onClick={retryAppts} disabled={apptBusy}>
+                    {apptBusy ? "Retrying…" : "Retry"}
+                  </button>
+                </>
+              )}
+            </>
           )}
         </div>
         {/* On a phone the column headings are hidden, so the sort is a menu there (2026-11-05). */}

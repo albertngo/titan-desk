@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "fixed",
+    title: "Won and Complete counts, and appointments from GHL",
+    details: [
+      "On All quotes, Won and Complete show … until the Notion projects are read, instead of counting every project as Won for a few seconds. They now settle sooner too.",
+      "The Appointment filter asks GHL in smaller batches and tries again when GHL is busy. If part of the year is missing, or GHL doesn't answer and older appointments are shown, an (i) says so with a Retry. Couldn't read GHL now has a Retry button.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "changed",
     title: "Stock / Outside chip on every line, Stock by default",
     details: [
