@@ -296,7 +296,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
   });
 
   it("Address arrived fills only the contact in GHL and only the Quotes table in Airtable", () => {
@@ -901,5 +901,25 @@ describe("Delete quote, project and opportunity (Albert, 2026-12-01: Albert only
     const text = code(all.find((f) => f.rel === CLIENT)!.text);
     expect(text).toMatch(/const formula = withoutDeleted\(table, opts\.filterByFormula\)/);
     expect(text).toMatch(/if \(h && r\.fields\?\.\[h\] === true\) throw new AirtableError/);
+  });
+});
+
+
+describe("A +C/O credit's Lightspeed return (2026-12-06): its own hook and key, one caller, parking only", () => {
+  it("one file reads the return hook and key, one file asks Make, and only quickChange reaches it", () => {
+    expect(all.filter((f) => /QUOTE_MAKE_LSRETURN_(HOOK|KEY)/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/make/client.ts"]);
+    expect(all.filter((f) => f.rel !== "lib/make/client.ts" && /\bparkCoReturn\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/quotes/coReturn.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/coReturn["']|from ["']\.\/coReturn["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/quickChange.ts"]);
+    expect(all.find((f) => f.rel === "lib/quotes/coReturn.ts")!.text).toMatch(/^import "server-only";/m);
+  });
+  it("sends only the PP digits, the product, the square feet and the words: never a price, customer or status", () => {
+    const text = code(all.find((f) => f.rel === "lib/make/client.ts")!.text);
+    const body = text.slice(text.indexOf("export async function parkCoReturn"), text.indexOf("export const deleteConfigured"));
+    expect(body).toMatch(/JSON\.stringify\(\{ key, pp: req\.pp, product_id: req\.product_id, sf: String\(req\.sf\), what: req\.what \}\)/);
+    expect(body).not.toMatch(/price|customer_id|status:/);
+  });
+  it("is off until the Settings switch says so", () => {
+    const text = code(all.find((f) => f.rel === "lib/quotes/coReturn.ts")!.text);
+    expect(text).toMatch(/!coReturnConfigured\(\) \|\| !\(await settings\(\)\)\.lsCoReturns/);
   });
 });

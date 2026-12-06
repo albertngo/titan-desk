@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-05",
     kind: "new",
+    title: "+C/O credits can park the Lightspeed return",
+    details: [
+      "When a +C/O Credit sends boxes back, the app can park the return sale in Lightspeed for you: the job's pack customer and price, with the PP number in the note. Complete it on account when the boxes are in.",
+      "It shows the sale's number on the C/O card. If it can't (no pack sale yet, or the product wasn't on it), you get the RETURN post to copy, as before, with the reason.",
+      "Off until an admin turns on Settings, Lightspeed, \"C/O credits park a Lightspeed return\".",
+    ],
+  },
+  {
+    date: "2026-12-05",
+    kind: "new",
     title: "Project Week: each job says Cash or Invoice",
     details: [
       "Every job on an installer's Project Week page now has a Payment type line, taken from the Notion project's Type of Deal (Cash, Invoice or Warranty), so the contractor knows before they go. Empty in Notion reads To be confirmed.",

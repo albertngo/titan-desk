@@ -123,6 +123,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Won, Complete and collecting (Albert, 2026-11-27; vault `05_decisions/2026-11-27-quote-complete-filter-and-final-payment`): Complete after Won from the Notion end date, Ready to Collect mirrored, second payment due, the payment plan popout. Read only.
 - +C/O, the quick change order (Albert, 2026-11-27, step 3): lines added from Won and Complete to the project's change through Make a change and the editor's save; a Draft to review and send for the record.
 - +C/O kinds, costs and the Changes log (Albert, 2026-12-02; vault `05_decisions/2026-12-02-quote-change-order-kinds`): Work (typed needs our cost), Credit (lowers a contract line, boxes back), Discount (reason, no cost); Quote Lines → Change Kind; Changes and costs under each job.
+- A +C/O credit parks a Lightspeed return sale (Albert, 2026-12-06; vault `05_decisions/2026-12-06-pack-extras-returns-staff-rules`): boxes back on a Credit park a negative sale copying the job's pack (Make 5088269), staff complete it on account; else the RETURN post. Settings switch, off.
 - Materials bought outside and +Cost (Albert, 2026-12-02; vault `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`): Quote Lines → Bought, Materials (External) lines in Notion Project Costs with Quoted Cost; +Cost for Settings' list.
 - The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-details`): 8 am on the start day, what to expect and prepare, the PM and their phone, the plan's day-one payment reminder whatever was paid; replaces the automatic second-payment and "ready" reminders. `src/lib/projects/dayOne.ts`.
 - Automatic payment reminders (Albert, 2026-11-27, step 2b): hourly from the first day on site, the second payment on 3+ installments or the final-ready reminder on 2, as the office, once per project, test until Settings says customers.
@@ -214,7 +215,11 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `05_decisions/2026-11-23-hike-customer-scan`). A hit is linked; only a miss is created; never an update, merge or
    delete. Ids land in Quotes → POS Customers. Switches: Settings, POS customers.
    Set those two variables only after the scenario is switched on: a request to a scenario
-   that is off waits in Make's queue and would run later. **Create CompanyCam + folder (Albert, 2026-11-16):**
+   that is off waits in Make's queue and would run later. **A +C/O credit's Lightspeed return (Albert, 2026-12-06):** the same
+   file alone reads `QUOTE_MAKE_LSRETURN_HOOK` / `QUOTE_MAKE_LSRETURN_KEY` and posts to its own scenario, "Quote app ->
+   Lightspeed C/O return (park)" (Make 5088269), called only from `src/lib/quotes/coReturn.ts` (reached only from
+   `src/lib/quotes/quickChange.ts`). Make parks (SAVED) one negative sale copying the job's pack sale and never completes,
+   edits or deletes a sale. Switch: Settings, Lightspeed. **Create CompanyCam + folder (Albert, 2026-11-16):**
    `startBookedRun()` posts to Make 3453735's own webhook (`QUOTE_MAKE_BOOKING_HOOK`, read only here), called only from
    `src/lib/quotes/jobFiles.ts` (quoter-guarded; writes only Quotes → Notes), with the quote and an HMAC of it and its
    contact keyed by `QUOTE_BOOKING_KEY` (`src/lib/quotes/jobToken.ts`).

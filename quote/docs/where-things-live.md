@@ -2360,3 +2360,17 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   working. Untick Deleted on the quote and its versions to bring it back (the GHL opportunity doesn't come back). Hard rule 2h.
   Not on a phone yet (the phone bar's ⋯ doesn't hold it). Tests: `tests/deleteQuote.test.ts`, `tests/airtableDeleted.test.ts`,
   `tests/boundary.test.ts`.
+- **A +C/O credit parks a Lightspeed return sale (Albert, 2026-12-06; vault `05_decisions/2026-12-06-pack-extras-returns-staff-rules`:
+  "i want the simpler version instructionally to staff", then "ok go").** The first pack of a job is completed on account in
+  Lightspeed (`@pack PP-####`), and everything after it is a new sale with the PP number: positive going out, negative coming
+  back. So when a +C/O Credit sends whole boxes back, the app asks Make ("Quote app -> Lightspeed C/O return (park)", Make
+  5088269) to park one negative sale per credit line, after the change is saved (`parkReturns()` in `src/lib/quotes/coReturn.ts`,
+  rules in `src/lib/change/coReturn.ts`, the request in `parkCoReturn()` in `src/lib/make/client.ts`). The request carries the PP
+  digits, the product's Lightspeed id (catalogue `Lightspeed ID`, `productLightspeedIds()`), square feet (boxes x Box Size) and
+  the line's words. Make finds the job by PP, its pack line in Notion Project Costs, then the pack sale in Lightspeed, and parks
+  (SAVED) a sale on the pack's customer at the pack's price and tax, `PP-#### C/O credit: <words> (quote app, <date>)` in the
+  note. It never completes, edits or deletes a sale; staff complete it on account when the boxes are in, and the Lightspeed
+  sync reads it as a RETURN. The C/O card shows the parked sale's number. When it can't (switch off, no PP, no Lightspeed id or
+  box size, no pack sale yet, product not on the pack, Make didn't answer) the card shows the RETURN post to copy as before,
+  with the reason. Off until Settings, Lightspeed, "C/O credits park a Lightspeed return" is on and `QUOTE_MAKE_LSRETURN_HOOK` /
+  `QUOTE_MAKE_LSRETURN_KEY` are set (hard rule 2b). Tests: `tests/coReturn.test.ts`, `tests/boundary.test.ts`.

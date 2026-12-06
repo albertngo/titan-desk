@@ -516,6 +516,8 @@ export const CAT = {
   category: "fldPPKZFhN91SDDbI",
   widthIn: "fldb9VH0GrYL2y8OK",
   profile: "fldAxs1u4wam2TuNe",
+  /** 2026-12-06: the product's Lightspeed id, so a +C/O credit can park the return sale (src/lib/quotes/coReturn.ts). */
+  lightspeedId: "fldQhbI35Ng2ZxNKL",
 } as const;
 
 /**
