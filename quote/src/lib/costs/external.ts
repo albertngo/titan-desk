@@ -1,14 +1,14 @@
-import { lineCost, lineTotal, round2, sectionOf, type LineInput } from "@/lib/calc";
+import { lineCost, lineTotal, round2, type LineInput } from "@/lib/calc";
 import type { Bought, ChangeKind } from "./kinds";
 
 /**
- * Materials bought outside Lightspeed (Albert, 2026-12-02; vault 05_decisions/2026-12-02-quote-change-kind-and-bought-fields:
- * "That rule + toggle"). Pure, no I/O; the Notion writes are `syncExternalLines()` in src/lib/notion/projectCosts.ts.
+ * Lines bought outside Lightspeed (Albert, 2026-12-02; vault 05_decisions/2026-12-02-quote-change-kind-and-bought-fields,
+ * amended 2026-12-06 by 05_decisions/2026-12-06-quote-bought-chip-every-line-stock-auto). Pure, no I/O; the Notion
+ * writes are `syncExternalLines()` in src/lib/notion/projectCosts.ts.
  *
- * A Materials line is bought outside when its Bought says Outside, or, with Bought blank, when it is a Rate Card material
- * or a typed one (OSB, a special mortar, an underpad we don't stock). A catalogue SKU is from stock: it goes on the pack
- * or the flooring sale in Lightspeed, and its cost reaches Notion from there. An install line's glue is never a
- * Materials line, so it is stock too. Bought Stock keeps a line out whatever it is.
+ * Every staff line, in any section, carries Bought. Blank means Stock: it goes on the job's Lightspeed sale and its
+ * cost reaches Notion from there. Only a line set to Outside is bought outside (2026-12-06: "the chip should exist for
+ * all options with stock being auto"). Which item comes from the store is checked later, on the Project pack screen.
  *
  * Each such line on the contract gets one Project Costs line, Category Materials (External), with Quoted Cost = the
  * line's cost on the quote; the receipt fills Cost. A line is matched again by a key made of its option, its source and
@@ -25,19 +25,16 @@ export type ExternalSource = LineInput & {
 };
 
 export function boughtOutside(l: ExternalSource): boolean {
-  if (sectionOf(l) !== "Materials" || !l.include || !(l.qty && l.qty > 0)) return false;
+  if (l.bought !== "Outside" || !l.include || !(l.qty && l.qty > 0)) return false;
   // A credit or a negative line takes money off; the line it lowers carries the cost.
-  if ((lineTotal(l) ?? 0) < 0) return false;
-  if (l.bought === "Outside") return true;
-  if (l.bought === "Stock") return false;
-  return l.sourceKind === "rate" || l.sourceKind === "manual";
+  return (lineTotal(l) ?? 0) >= 0;
 }
 
-/** What the rule says before anyone sets Bought, for the editor's chip. */
-export const autoBought = (l: Pick<ExternalSource, "sourceKind">): Bought => (l.sourceKind === "rate" || l.sourceKind === "manual" ? "Outside" : "Stock");
+/** What a line is before anyone sets Bought, for the editor's chip: always Stock (2026-12-06). */
+export const autoBought = (): Bought => "Stock";
 
-/** The editor's chip cycles: automatic, then Outside, then Stock, then back to automatic. */
-export const nextBought = (b: Bought | null | undefined): Bought | undefined => (!b ? "Outside" : b === "Outside" ? "Stock" : undefined);
+/** The editor's chip toggles: Stock (automatic) to Outside and back. A saved Stock counts as Stock, so it goes Outside. */
+export const nextBought = (b: Bought | null | undefined): Bought | undefined => (b === "Outside" ? undefined : "Outside");
 
 const words = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 

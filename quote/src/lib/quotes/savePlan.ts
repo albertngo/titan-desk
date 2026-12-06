@@ -173,8 +173,8 @@ export function lineFields(l: EditorLine, sortOrder: number): Fields {
     [LINE.boxSf]: l.boxSf && l.boxSf > 0 ? l.boxSf : null,
     [LINE.choiceKey]: l.choiceLine === true && l.choiceKey ? l.choiceKey : null,
     [LINE.changeKind]: changeKindOf(l.changeKind),
-    // Only a material says where it comes from; anywhere else it stays blank.
-    [LINE.bought]: sectionOf(l) === "Materials" ? boughtOf(l.bought) : null,
+    // Any line says where it comes from (2026-12-06); blank = Stock.
+    [LINE.bought]: boughtOf(l.bought),
     [LINE.area]: orNull(l.area),
     [LINE.qty]: l.qty,
     [LINE.uom]: oneOf(LINE_UOMS, l.uom),
