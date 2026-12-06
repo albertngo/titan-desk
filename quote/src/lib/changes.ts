@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
     kind: "changed",
+    title: "+Cost is now the Cost tab in +C/O",
+    details: [
+      "Won and Complete rows have one +C/O button. People on Settings' +Cost list see a fourth tab, Cost: the same amount, kind, why and what it was, still no labor.",
+      "A cost goes straight to the project's Notion Project Costs when you save. It never goes on the change and the customer never sees it. A C/O with only costs saves no draft and needs no send.",
+      "The Cost tab lists the costs already on the project, and warns when a new one has the same amount as one already there, so the same cost isn't added twice.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "changed",
     title: "Stock / Outside chip on every line, Stock by default",
     details: [
       "The small chip now sits on every line in the editor, not only Materials: an existing line, a new material, a labour line. Every line starts as Stock (auto).",

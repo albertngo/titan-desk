@@ -7,6 +7,7 @@ import { projectCostLines } from "@/lib/notion/projectCostsRead";
 import { parseCopy } from "@/lib/send/copy";
 import { getQuote } from "./load";
 import { contractOptions } from "./externalCosts";
+import { costAllowed } from "./projectCost";
 import type { Quote } from "./types";
 import { ids, num, str } from "./values";
 
@@ -41,6 +42,19 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
   }
   const internal = await projectCostLines(str(quote.fields[QUOTE.notionProjectUrl])).catch(() => null);
   return { entries, internal };
+}
+
+/**
+ * The costs already on a project (2026-12-06), for +C/O's Cost tab so nobody adds one twice: the same Project Costs lines
+ * as the log, newest first. Only for Settings' +Cost list. Null when they can't be read or the person isn't on it.
+ */
+export async function costsOnFile(versionId: string): Promise<InternalCost[] | null> {
+  await requireQuoter();
+  if (!(await costAllowed())) return null;
+  const link = (await getQuote(versionId))?.link;
+  if (!link?.notionProjectUrl) return null;
+  const rows = await projectCostLines(link.notionProjectUrl);
+  return rows ? [...rows].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? "")) : null;
 }
 
 /** The accepted options, before any change: the version accepted, its offered options (a close enough base for change 1). */
