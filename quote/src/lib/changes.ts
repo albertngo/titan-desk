@@ -32,6 +32,33 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-12-06",
+    kind: "changed",
+    title: "The cost source goes with a typed item saved for review",
+    details: [
+      "When a sent quote's typed line is saved to the Rate Card or Stair Items for review, its note / source of the cost is added to that row's note, so it can be checked before switching it on.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "new",
+    title: "A note on where a typed line's cost came from",
+    details: [
+      "The Type a line popup has a \"Note / source of the cost\" box: the supplier quote, invoice or link the cost came from.",
+      "It stays with the line under \"Cost source\", for staff only. The customer never sees it, on the link or the PDF.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "changed",
+    title: "Typed lines open a popup with labor and material",
+    details: [
+      "In the editor, \"Type it in yourself\" now opens a popup: the description, quantity and unit, Labor Cost and Material Cost, Labor Price and Material Price, and the contractor.",
+      "On the line, a typed item shows a Labor box and a Material box under Unit cost and Unit price, so you can change either later. Lines typed before read as all labor.",
+      "The contractor is picked from active Titan Team people and goes on the payout card, which pays the labor cost only. A material line has no contractor.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "new",
     title: "+C/O credits show the SKU and whether it's on the pack",
     details: [

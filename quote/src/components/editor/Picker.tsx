@@ -50,6 +50,7 @@ export function Picker({
   profiles,
   profileLines,
   onPickMany,
+  onType,
   optionLines = [],
 }: {
   section: string;
@@ -76,6 +77,8 @@ export function Picker({
   optionLines?: EditorLine[];
   /** Quick Quote Choices (2026-11-06): their waterfall families (Solid Hardwood T&G…) lead the search. */
   families?: QuickChoice[];
+  /** Type it in yourself opens the typed-line popup (Albert, 2026-12-06) with what was searched; absent = a bare line. */
+  onType?: (description: string) => void;
 }) {
   const [q, setQ] = useState("");
   const [building, setBuilding] = useState<StairProfileRow | null>(null);
@@ -332,9 +335,9 @@ export function Picker({
           })}
           {results.length === 0 && rows.length === 0 && codeProfiles.length === 0 && families.length === 0 && shownProducts.length === 0 && !productsLoading && <li className="empty">{narrowed ? `No stair item${category !== null ? ` in ${stairGroupLabel(category)}` : ""} matches “${q}”.` : filterable && !all ? `Nothing in ${section} matches “${q}”.` : `Nothing on the rate card matches “${q}”.`}</li>}
           <li>
-            <button className="pick manual" onClick={() => onPick(manualLine(section, q.trim()))}>
+            <button className="pick manual" onClick={() => (onType ? onType(q.trim()) : onPick(manualLine(section, q.trim())))}>
               <span className="nm">Type it in yourself{q.trim() ? `: “${q.trim()}”` : ""}</span>
-              <span className="mt">{customer ? "A line with your own price" : "A line with your own price and cost, flagged NOSRC"}</span>
+              <span className="mt">{customer ? "Labor and material prices of your own" : "Labor and material cost and price, and its contractor, flagged NOSRC"}</span>
             </button>
           </li>
         </ul>

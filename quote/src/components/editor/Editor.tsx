@@ -12,6 +12,8 @@ import type { AutosaveResult } from "@/lib/quotes/save";
 import { PastQuotes } from "@/components/PastQuotes";
 import { copyPastOptions, pastNote } from "@/lib/editor/past";
 import { NewContractorForm } from "./NewContractor";
+import { TypedLineModal } from "./TypedLineModal";
+import { fillTypedLine, isTypedPriced, setTypedFigures, typedSplit } from "@/lib/editor/typedLine";
 import { fitsWork } from "@/lib/payout/team";
 import { autosaveVersionAction, quickFormAction, productFactsAction, quickOptionAction, saveAsNewVersionAction, saveVersionAction, setDraftBasisAction } from "@/app/q/[id]/edit/actions";
 import { estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "@/components/QuickWork";
@@ -343,6 +345,8 @@ export default function Editor({
   const [savedAt, setSavedAt] = useState<string | null>(boot?.savedAt ?? null);
   const [activeId, setActiveId] = useState<string | null>(() => (openOption && quote.options.some((o) => o.id === openOption) ? openOption : (firstOpenOption(quote.options)?.id ?? null)));
   const [picking, setPicking] = useState<AddChoice | null>(null);
+  /** The typed-line popup (Albert, 2026-12-06): the section it adds to and the words searched. */
+  const [typing, setTyping] = useState<{ section: string; description: string } | null>(null);
   // A job page opened from its tab (2026-11-29): shown until an option tab is picked; a new job tab shows it again.
   const [jobSeen, setJobSeen] = useState<string | null>(job?.key ?? null);
   const [jobShown, setJobShown] = useState<boolean>(Boolean(job));
@@ -841,6 +845,8 @@ export default function Editor({
    */
   const othersFor = (names: (string | null | undefined)[], labourType: string | null = null) =>
     people.filter((p) => fitsWork(p, labourType) && !names.some((n) => sameCrew(n, p.name)));
+  /** Who a typed line can go to (2026-12-06): active Titan Team people for the work; none on a material, which comes from us. */
+  const typedCrew = (section: string) => (section === "Materials" ? [] : people.filter((p) => fitsWork(p, section)).map((p) => p.name));
 
   const row = (l: EditorLine) => {
     if (!option) return null;
@@ -851,6 +857,9 @@ export default function Editor({
     const contractors = entry && entry.kind === "rate" ? entry.contractors : [];
     const mat = materialChoices(l, pricing);
     const split = mat.current ? materialSplit(l, pricing, levelOf(option)) : null;
+    // A typed line's Labor and Material (Albert, 2026-12-06: "simpler… just the labor and material lines filled").
+    const typed = isTypedPriced(l) ? typedSplit(l) : null;
+    const setTyped = (patch: Parameters<typeof setTypedFigures>[1]) => upd(setTypedFigures(l, patch));
     const setMat = (patch: { price?: number | null; cost?: number | null; methodPrice?: number | null; methodCost?: number | null }) => apply(setMaterialFigures(quote, option.id, l.id, patch, pricing));
     const overridden = l.unitPrice !== null || l.costOverride !== null;
     const margin = total && total > 0 && cost !== null ? ((total - cost) / total) * 100 : null;
@@ -869,7 +878,8 @@ export default function Editor({
     // Materials come from us (Albert, 2026-12-01: "materials should just show… Titan Flooring. There's no other… not show
     // the material supplier"): no supplier on a material line, so its contractor cell stays empty.
     const supplied = sectionOf(l) === "Materials";
-    const hasCrew = !supplied && (contractors.length > 0 || canCopy(l) || Boolean(l.contractor));
+    const typedPeople = l.sourceKind === "manual" && !supplied && isTypedPriced(l) ? typedCrew(l.section ?? "") : [];
+    const hasCrew = !supplied && (contractors.length > 0 || canCopy(l) || Boolean(l.contractor) || typedPeople.length > 0);
     const hasWork = methods.length > 1 || mat.choices.length > 0 || (!customer && hasCrew);
     return (
       <tr key={l.id} className={[l.include ? "" : "off", lineOpen === l.id ? "ph-open" : ""].filter(Boolean).join(" ") || undefined}>
@@ -999,6 +1009,13 @@ export default function Editor({
               <button className="iconbtn danger" title="Remove line" aria-label="Remove line" onClick={() => apply(removeLine(quote, option.id, l.id))}>✕</button>
             </span>
           </div>
+          {/* A typed line's note / source for its cost (2026-12-06): staff only, never in the customer's copy. */}
+          {!customer && l.sourceKind === "manual" && isTypedPriced(l) && (
+            <div className="cost-src">
+              <span className="faint">Cost source · internal</span>
+              <TextCell value={l.costSource ?? ""} label="Note or source of the cost (internal)" placeholder="Where the cost came from" className="cell-in mini" onCommit={(v) => upd(v.trim() ? { costSource: v.trim().slice(0, 1000) } : { costSource: undefined })} />
+            </div>
+          )}
           {!customer && flags.length > 0 && (
             <div className="flags">
               {flags.map((f) => (
@@ -1021,7 +1038,15 @@ export default function Editor({
           <td data-label="Contractor" className={hasCrew ? undefined : "phs-none"}>
             {!supplied && (
               <>
-            {contractors.length > 1 || canCopy(l) ? (
+            {typedPeople.length > 0 ? (
+              <select className="cell-in" aria-label="Contractor" value={l.contractor ?? ""} onChange={(e) => upd({ contractor: e.target.value || null })}>
+                <option value="">None (Titan)</option>
+                {typedPeople.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+                {l.contractor && !typedPeople.includes(l.contractor) && <option value={l.contractor}>{l.contractor}</option>}
+              </select>
+            ) : contractors.length > 1 || canCopy(l) ? (
               <select
                 className="cell-in"
                 aria-label="Contractor"
@@ -1154,6 +1179,11 @@ export default function Editor({
                 method={<NumCell value={split.methodCost} label="Method unit cost" placeholder={rate(split.labourCost)} onCommit={(v) => setMat({ methodCost: v })} />}
                 glue={<NumCell value={split.cost} label="Glue unit cost" placeholder={rate(split.cardCost)} onCommit={(v) => setMat({ cost: v })} />}
               />
+            ) : typed ? (
+              <TypedPair
+                labour={<NumCell value={typed.labourCost} label="Labor unit cost" placeholder="labor" onCommit={(v) => setTyped({ labourCost: v })} />}
+                material={<NumCell value={typed.materialCost} label="Material unit cost" placeholder="material" onCommit={(v) => setTyped({ materialCost: v })} />}
+              />
             ) : (
               <>
                 <NumCell value={l.costOverride} label="Unit cost" placeholder={l.unitCostSnap !== null ? rate(l.unitCostSnap) : "cost"} onCommit={(v) => upd({ costOverride: v })} />
@@ -1167,6 +1197,11 @@ export default function Editor({
             <MatSum word={glueWord(mat.current?.group)} unit={split.unitPrice} uom={l.uom}
               method={<NumCell value={split.methodPrice} label="Method unit price" placeholder={rate(split.labourPrice)} onCommit={(v) => setMat({ methodPrice: v })} />}
               glue={<NumCell value={split.price} label="Glue unit price" placeholder={rate(split.cardPrice)} onCommit={(v) => setMat({ price: v })} />}
+            />
+          ) : typed ? (
+            <TypedPair
+              labour={<NumCell value={typed.labourPrice} label="Labor unit price" placeholder="labor" onCommit={(v) => setTyped({ labourPrice: v })} />}
+              material={<NumCell value={typed.materialPrice} label="Material unit price" placeholder="material" onCommit={(v) => setTyped({ materialPrice: v })} />}
             />
           ) : (
             <>
@@ -1982,7 +2017,7 @@ export default function Editor({
                                           className="addrow"
                                           onClick={() =>
                                             g.group === null
-                                              ? apply(addLine(quote, option.id, manualLine("Stairs")))
+                                              ? setTyping({ section: "Stairs", description: "" })
                                               : setPicking({ label: stairGroupLabel(g.group), section: "Stairs", category: g.group })
                                           }
                                         >
@@ -2337,6 +2372,10 @@ export default function Editor({
           crew={option.crew ?? null}
           onClose={() => setPicking(null)}
           customer={customer}
+          onType={(description) => {
+            setTyping({ section: picking.section, description });
+            setPicking(null);
+          }}
           onPick={(line, product) => {
             // The product's catalogue facts come with it (2026-11-30), so its fit and width are known straight away.
             const known = product ? { ...facts, [product.recordId]: { boxSf: product.boxSf ?? null, category: product.category ?? null, widthIn: product.widthIn ?? null, profile: product.profile ?? null } } : facts;
@@ -2366,6 +2405,28 @@ export default function Editor({
           onPickMany={(lines, replacing) => {
             apply(addLines(quote, option.id, lines, replacing));
             setPicking(null);
+          }}
+        />
+      )}
+      {typing && option && (
+        <TypedLineModal
+          section={typing.section}
+          description={typing.description}
+          uom={typing.section === "Delivery" ? "flat" : null}
+          contractors={typedCrew(typing.section)}
+          contractor={option.crew ?? typedCrew(typing.section).find((n) => /^roy\b/i.test(n)) ?? null}
+          costsShown={!customer}
+          onCancel={() => setTyping(null)}
+          onAdd={(form) => {
+            const line = fillTypedLine(manualLine(typing.section), form);
+            setTyping(null);
+            // A typed square-foot material goes with the option's only install when it fits, as a picked one does (2026-11-30).
+            const added = addLine(quote, option.id, line);
+            const auto = autoLink(option, line, facts);
+            if (auto.install) {
+              const r = linkMaterial(added, option.id, line.id, auto.install.id, facts);
+              apply(r.refused ? added : r.quote);
+            } else apply(added);
           }}
         />
       )}
@@ -2455,6 +2516,18 @@ function lineMeta(l: EditorLine, total: number | null, customer: boolean): strin
 /** What a Rate Card row's material is called on the line: Glue for a glue group, else Material (2026-11-06). */
 function glueWord(group: string | null | undefined): string {
   return group && /glue/i.test(group) ? "Glue" : "Material";
+}
+
+/** A typed line's two boxes (Albert, 2026-12-06): Labor and Material per unit; the line total says the rest. */
+function TypedPair({ labour, material }: { labour: ReactNode; material: ReactNode }) {
+  return (
+    <div className="matsum typed-pair" title="Per unit. The line charges labor plus material.">
+      <span className="k">Labor</span>
+      <span className="v">{labour}</span>
+      <span className="k">Material</span>
+      <span className="v">{material}</span>
+    </div>
+  );
 }
 
 /**

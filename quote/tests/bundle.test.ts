@@ -260,3 +260,13 @@ describe("accepted together", () => {
     expect(Number(rows[0].value) - 500).toBeCloseTo(o.totals.subtotal, 2);
   });
 });
+
+describe("a typed line's cost source stays internal (2026-12-06)", () => {
+  it("never reaches the customer copy", () => {
+    const o = option("recOPT00000000091", "Main floor", "Main floor", 5000);
+    const typed = line({ sourceKind: "manual", sourceId: null, description: "Level the hallway", unitPrice: 3, qty: 100, costSource: "SECRET-SUPPLIER-QUOTE-123" });
+    const q = quote({ options: [{ ...o, lines: [...o.lines, typed] }] });
+    expect(serializeCopy(copyOf(q))).not.toContain("SECRET-SUPPLIER-QUOTE-123");
+    expect(serializeCopy(copyOf(q))).toContain("Level the hallway");
+  });
+});

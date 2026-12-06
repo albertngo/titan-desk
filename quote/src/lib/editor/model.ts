@@ -70,6 +70,11 @@ export type EditorLine = LineInput & {
   changeKind?: ChangeKind;
   /** Bought (Albert, 2026-12-02): Stock or Outside set by hand on a material; absent = the rule. See src/lib/costs/external.ts. */
   bought?: Bought;
+  /**
+   * Note / source for a typed line's cost (Albert, 2026-12-06: "a 'note / source' line for staff that will be source or
+   * the cost of the item they are quoting. Internal only"). Staff only; never in a customer copy. Absent = none.
+   */
+  costSource?: string;
 };
 
 export type EditorOption = {
@@ -1634,6 +1639,7 @@ export function fromQuote(quote: Quote): EditorQuote {
         ...(l.boxSf ? { boxSf: l.boxSf } : {}),
         ...(l.changeKind ? { changeKind: l.changeKind } : {}),
         ...(l.bought ? { bought: l.bought } : {}),
+        ...(l.costSource ? { costSource: l.costSource } : {}),
       })),
     })),
   };

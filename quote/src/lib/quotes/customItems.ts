@@ -26,10 +26,11 @@ export async function saveTypedItems(options: Pick<QuoteOption, "lines">[], ctx:
   const stairs: CardRow[] = stairRecs.map((r) => ({ id: r.id, laborType: null, name: text(r.fields[STAIR.name]) }));
   const plan = planTyped(lines, rates, stairs);
 
-  const note = reviewNote(ctx.quoteLabel, ctx.by, ctx.on);
   const links = [...plan.link];
   for (const c of plan.create) {
     const i = c.item;
+    // Every typed line behind this row brings its note / source for the cost (2026-12-06).
+    const note = reviewNote(ctx.quoteLabel, ctx.by, ctx.on, c.lineIds.map((id) => lines.find((l) => l.lineId === id)?.costSource));
     const fields: Record<string, unknown> =
       i.table === "rate"
         ? {
@@ -38,7 +39,7 @@ export async function saveTypedItems(options: Pick<QuoteOption, "lines">[], ctx:
             [RATE.spec]: i.description,
             ...(i.uom ? { [RATE.uom]: i.uom } : {}),
             [RATE.rate]: i.price,
-            ...(i.cost !== null ? { [i.material ? RATE.materialCost : RATE.laborCost]: i.cost } : {}),
+            ...(i.cost !== null ? costFields(i) : {}),
             [RATE.active]: false,
             [RATE.importStatus]: "Needs Review",
             [RATE.productNote]: note,
@@ -61,4 +62,16 @@ export async function saveTypedItems(options: Pick<QuoteOption, "lines">[], ctx:
     links.map((l) => ({ id: l.lineId, fields: { [l.table === "rate" ? LINE.customRateItem : LINE.customStairItem]: [l.rowId] } })),
   );
   return { created: plan.create.length, linked: links.length };
+}
+
+/**
+ * A new row's costs: a material's all in Material Cost; any other line's labour in Labor Cost and, when the popup gave it
+ * a material (2026-12-06), that part in Material Cost.
+ */
+function costFields(i: { cost: number | null; material: boolean; materialCost?: number | null }): Record<string, number> {
+  if (i.cost === null) return {};
+  if (i.material) return { [RATE.materialCost]: i.cost };
+  const mat = i.materialCost ?? 0;
+  if (mat > 0 && mat <= i.cost) return { [RATE.laborCost]: Math.round((i.cost - mat) * 100) / 100, [RATE.materialCost]: mat };
+  return { [RATE.laborCost]: i.cost };
 }
