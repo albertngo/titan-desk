@@ -8,8 +8,8 @@ import { changeDetails, changesSince, needsHeadsUp, parseSnapshot, torontoClock,
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
 import { quoteScopes } from "./quoteScope";
-import { boardBlocks, buildBoard, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member } from "./model";
-import { costLineOf, COST, jobOf, memberOf, OPEN_WO_STATUSES, PROJECT, TEAM, WORK_ORDER, workOrderOf, type Row } from "./rows";
+import { boardBlocks, buildBoard, crewProblems, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member } from "./model";
+import { costLineOf, COST, CREW, crewOf, jobOf, memberOf, OPEN_WO_STATUSES, PROJECT, TEAM, WORK_ORDER, workOrderOf, type Row } from "./rows";
 
 /**
  * Installer Project Week runs (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).
@@ -142,6 +142,22 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const ended = (await queryAll(DS.titanProjects, { and: [{ property: PROJECT.end, date: { on_or_before: today } }, { property: PROJECT.end, date: { on_or_after: yearAgo } }] }, 1000)).map((r) => jobOf(r as Row));
   const lines = (await queryAll(DS.projectCosts, { property: COST.paidRef, rich_text: { is_empty: true } }, 3000)).map((r) => costLineOf(r as Row));
   const workOrders = (await queryAll(DS.workOrders, { or: OPEN_WO_STATUSES.map((s) => ({ property: WORK_ORDER.status, status: { equals: s } })) }, 1000)).flatMap((r) => workOrderOf(r as Row) ?? []);
+
+  // Crew Schedule (2026-12-02): each contractor's own dates on a two-crew job. A failed read leaves the project dates.
+  try {
+    const crew = (await queryAll(DS.crewSchedule, { property: CREW.dates, date: { is_not_empty: true } }, 1000)).flatMap((r) => crewOf(r as Row) ?? []);
+    for (const j of weekJobs) j.crew = crew.filter((c) => c.projectId === j.id).map((c) => ({ memberId: c.memberId, start: c.start, end: c.end, work: c.work }));
+    const names = new Map(team.map((m) => [m.id, m.name]));
+    for (const p of crewProblems(weekJobs))
+      result.notes.push(
+        p.why === "not on the job"
+          ? `Crew Schedule: ${names.get(p.crew.memberId) ?? "someone"} has dates on the ${p.job.customer ?? "?"} job in ${p.job.city ?? "?"} but isn't in its Contractor list, so it is on nobody's page.`
+          : `Crew Schedule: ${names.get(p.crew.memberId) ?? "someone"}'s dates on the ${p.job.customer ?? "?"} job in ${p.job.city ?? "?"} fall outside the project's start and end dates.`,
+      );
+  } catch (e) {
+    console.error("crew schedule", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    result.notes.push("Crew Schedule couldn't be read, so every installer was shown the project dates.");
+  }
 
   const facts = await quoteScopes(weekJobs.map((j) => j.id));
   for (const j of weekJobs) {

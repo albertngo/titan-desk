@@ -1786,6 +1786,18 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Min Charge, Default Waste and UoM on the source's; set it to OK to give the person their own rates. An autosave that
   made rows reloads the card. Stair Items have no contractor, so this is Rate Card lines only. The payout card still only
   picks. Tested in `tests/editor.test.ts` and `tests/boundary.test.ts`.
+- **Two contractors on different days: Crew Schedule (Albert, 2026-12-02; vault
+  `05_decisions/2026-12-02-crew-schedule-two-contractors`).** Notion **Crew Schedule** (under Project Preparation; data
+  source `DS.crewSchedule`): Project (two-way, shows as Crew Schedule on Titan Projects), Contractor (Titan Team), Dates
+  (range), Work. A row is added only when the contractors' days differ. Titan Projects' Confirmed Start Date and Project
+  End Date stay the whole project's span. `runProjectWeek()` queries it (read only; `tests/boundary.test.ts`), and
+  `datesFor()` / `ownJob()` in `src/lib/projectWeek/model.ts` give an installer their own start and end (first start to
+  last end over their rows), else the project's: the page's day and week grouping, the snapshot (so What's new, the
+  "moved" line and the 3-day heads-up are per installer) and when a job leaves their list. Unchanged, by decision: Ready
+  to be paid waits for the project's end ("After the whole project ends"); customer texts, deposit and payment
+  reminders and Won/Complete use the project dates ("No, project dates only"). `crewProblems()` puts a row for someone
+  not in Contractor, or outside the project's dates, in the run's notes. A failed read falls back to project dates.
+  Tested in `tests/projectWeek.test.ts`.
 - **Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).** The
   payout card's **Mark final** (it was Push to CompanyCam) keeps the picture on Quotes → Payout Cards, then
   `syncCardToProjectCosts()` (`src/lib/notion/projectCosts.ts`) writes the card to Notion **Project Costs**: one Labor line

@@ -4,10 +4,10 @@ import { isCustomerDeployment } from "@/lib/mode";
 /**
  * Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`). The ONLY
  * file that reads QUOTE_NOTION_PAYOUT_TOKEN: a Notion internal integration shared with Project Costs, Titan Projects,
- * Titan Team, QA Work Orders and the Contractor Boards page alone, set on the staff deployment only. One request
+ * Titan Team, QA Work Orders, Crew Schedule and the Contractor Boards page alone, set on the staff deployment only. One request
  * function, `notionPayout()`, and it refuses anything outside `allowed()`:
  *
- * - queries of those four data sources (read);
+ * - queries of those four data sources, and Crew Schedule since 2026-12-02 (read; the app never writes it);
  * - reading a page, or a block's children (read);
  * - creating a page in Project Costs, or under the boards page;
  * - updating a page's properties, appending children, deleting a block (callers check whose page it is first:
@@ -27,6 +27,8 @@ export const DS = {
   titanProjects: "1b4596a4-505f-81ca-b1d5-000bb73ecbe1",
   titanTeam: "79af84d3-a5e8-436f-818a-f143b1e8f5ef",
   workOrders: "2eb596a4-505f-800a-af8f-000b24ce4c57",
+  /** Crew Schedule (2026-12-02): queried only, never written. */
+  crewSchedule: "42a596a4-505f-8151-b629-000bac62233e",
 } as const;
 
 const token = () => process.env.QUOTE_NOTION_PAYOUT_TOKEN?.trim() || null;
