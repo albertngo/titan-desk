@@ -489,7 +489,6 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     projectEndsAction()
       .then(setEnds)
       .catch(() => setEnds({ ok: false, message: "Notion projects couldn't be read." }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const onShow = () => {
