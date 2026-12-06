@@ -24,40 +24,39 @@ const mat = (over: Partial<ExternalSource> = {}): ExternalSource => ({
   ...over,
 });
 
-describe("Which materials are bought outside", () => {
-  it("typed and Rate Card materials are outside; a catalogue SKU is stock", () => {
-    expect(boughtOutside(mat())).toBe(true);
-    expect(boughtOutside(mat({ sourceKind: "rate", sourceId: "recAAAAAAAAAAAAAA" }))).toBe(true);
-    expect(boughtOutside(mat({ sourceKind: "product", sourceId: "recBBBBBBBBBBBBBB" }))).toBe(false);
-    expect(autoBought({ sourceKind: "product" })).toBe("Stock");
-    expect(autoBought({ sourceKind: "manual" })).toBe("Outside");
-  });
-  it("Bought overrides the rule either way", () => {
+describe("Which lines are bought outside (2026-12-06: Stock is automatic, on every line)", () => {
+  it("blank or Stock is stock, whatever the line came from", () => {
+    expect(boughtOutside(mat())).toBe(false);
+    expect(boughtOutside(mat({ sourceKind: "rate", sourceId: "recAAAAAAAAAAAAAA" }))).toBe(false);
     expect(boughtOutside(mat({ bought: "Stock" }))).toBe(false);
+    expect(autoBought()).toBe("Stock");
+  });
+  it("Outside on any line, in any section", () => {
+    expect(boughtOutside(mat({ bought: "Outside" }))).toBe(true);
     expect(boughtOutside(mat({ sourceKind: "product", sourceId: "recBBBBBBBBBBBBBB", bought: "Outside" }))).toBe(true);
+    expect(boughtOutside(mat({ section: "Install", lineType: "Install", bought: "Outside" }))).toBe(true);
   });
-  it("only included Materials lines with a quantity, never a credit", () => {
-    expect(boughtOutside(mat({ section: "Install", lineType: "Install" }))).toBe(false);
-    expect(boughtOutside(mat({ include: false }))).toBe(false);
-    expect(boughtOutside(mat({ qty: 0 }))).toBe(false);
-    expect(boughtOutside(mat({ unitPriceSnap: -5 }))).toBe(false);
+  it("only included lines with a quantity, never a credit", () => {
+    expect(boughtOutside(mat({ bought: "Outside", include: false }))).toBe(false);
+    expect(boughtOutside(mat({ bought: "Outside", qty: 0 }))).toBe(false);
+    expect(boughtOutside(mat({ bought: "Outside", unitPriceSnap: -5 }))).toBe(false);
   });
-  it("the editor's chip goes automatic, Outside, Stock, automatic", () => {
+  it("the editor's chip toggles Stock (auto) and Outside", () => {
     expect(nextBought(undefined)).toBe("Outside");
-    expect(nextBought("Outside")).toBe("Stock");
-    expect(nextBought("Stock")).toBeUndefined();
+    expect(nextBought("Stock")).toBe("Outside");
+    expect(nextBought("Outside")).toBeUndefined();
   });
 });
 
 describe("The External lines a contract wants", () => {
   it("one per material, at the quote's cost, the same key added up", () => {
-    const w = wantedExternal([{ name: "Main floor", lines: [mat(), mat({ qty: 5 }), mat({ sourceKind: "product", sourceId: "recBBBBBBBBBBBBBB" })] }]);
+    const w = wantedExternal([{ name: "Main floor", lines: [mat({ bought: "Outside" }), mat({ bought: "Outside", qty: 5 }), mat()] }]);
     expect(w).toHaveLength(1);
     expect(w[0]).toMatchObject({ name: "OSB 5/8", quoted: 45, reason: null });
-    expect(w[0].id).toBe(keyId(externalKey("Main floor", mat())));
+    expect(w[0].id).toBe(keyId(externalKey("Main floor", mat({ bought: "Outside" }))));
   });
   it("a C/O line carries its reason", () => {
-    const w = wantedExternal([{ name: "Main floor", lines: [mat({ changeKind: "Work", clientNote: "Subfloor soft by the door" })] }]);
+    const w = wantedExternal([{ name: "Main floor", lines: [mat({ bought: "Outside", changeKind: "Work", clientNote: "Subfloor soft by the door" })] }]);
     expect(w[0].reason).toBe("C/O work: Subfloor soft by the door");
   });
   it("the key ignores case and spacing, and the id is 8 hex", () => {

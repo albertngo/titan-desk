@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "changed",
+    title: "Stock / Outside chip on every line, Stock by default",
+    details: [
+      "The small chip now sits on every line in the editor, not only Materials: an existing line, a new material, a labour line. Every line starts as Stock (auto).",
+      "Click it to make a line Outside: once the job is won it gets a Materials (External) line in Notion Project Costs. Stock stays on the job's Lightspeed sale.",
+      "Rate Card and typed materials are no longer Outside on their own: set the chip when something is bought outside. A Project pack screen to check items against the store comes later.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "new",
     title: "+C/O credits show the SKU and whether it's on the pack",
     details: [

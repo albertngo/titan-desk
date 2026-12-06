@@ -2039,12 +2039,15 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   against the version it was made from (price and our cost moved), what the customer's copy said moved, then the project's
   Notion Project Costs lines the app made or that carry a Why? (`src/lib/notion/projectCostsRead.ts`, one read-only query).
   Staff only; never on a customer copy.
-- **Materials bought outside Lightspeed, and +Cost (Albert, 2026-12-02; vault
-  `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`, `-quote-plus-cost-settings-list`).** A Materials line is
-  **bought outside** when Quote Lines → **Bought** says Outside, or, left blank, when it is a Rate Card or typed material; a
-  catalogue SKU is stock (on the pack in Lightspeed) and an install's glue is never a Materials line (`boughtOutside()` in
-  `src/lib/costs/external.ts`). The editor shows a small Stock / Outside chip on each Materials line (staff only): "(auto)"
-  follows the rule, a click goes Outside, Stock, then back to automatic. Each outside material on the contract gets one Notion
+- **Lines bought outside Lightspeed, and +Cost (Albert, 2026-12-02; vault
+  `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`, `-quote-plus-cost-settings-list`; amended 2026-12-06 by
+  `05_decisions/2026-12-06-quote-bought-chip-every-line-stock-auto`).** Any line, in any section, is **bought outside** only
+  when Quote Lines → **Bought** says Outside; blank (or Stock) is stock, on the job's Lightspeed sale (`boughtOutside()` in
+  `src/lib/costs/external.ts`). The old rule that made Rate Card and typed materials Outside on their own is gone. The
+  editor shows a small chip on every line (staff only): "Stock (auto)", a click makes it Outside, a second click back. The
+  Airtable field is unchanged; `lineFields()` in `savePlan.ts` now writes it for every section. Which items really come from
+  the store is for the planned **Project pack** screen (after acceptance: the PM checks the materials against the store), and
+  a planned **Design selection** screen will update the Lightspeed pack; neither is built. Each outside line on the contract gets one Notion
   Project Costs line (`syncExternalLines()` in `src/lib/notion/projectCosts.ts`): Category **Materials (External)**,
   **Quoted Cost** = the line's cost on the quote, Cost Source Quote, Change Order Reason when a C/O made it, the mark
   `quote-ext:<quote>/<id>` in Notes; never Assigned To or Calculated (1/3), so no payout counts it, and the quote never

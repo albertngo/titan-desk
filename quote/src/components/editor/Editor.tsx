@@ -1201,15 +1201,14 @@ export default function Editor({
               <span className="phs-x">Charge HST</span>
             </label>
           )}
-          {!customer && sectionOf(l) === "Materials" && (
+          {!customer && (
             <button
               type="button"
-              className={`chip bought${l.bought ? "" : " auto"}`}
-              title="Where this material comes from (2026-12-02). Outside = bought outside Lightspeed: once the job is won it gets a Materials (External) line in Notion Project Costs. Stock = from the store, on the pack. Click to change; the third click goes back to automatic."
+              className={`chip bought${l.bought === "Outside" ? "" : " auto"}`}
+              title="Where this line comes from (2026-12-06). Stock (automatic) = on the job's Lightspeed sale. Outside = bought outside Lightspeed: once the job is won it gets a Materials (External) line in Notion Project Costs. Click to switch."
               onClick={() => upd({ bought: nextBought(l.bought) })}
             >
-              {l.bought ?? autoBought(l)}
-              {l.bought ? "" : " (auto)"}
+              {l.bought === "Outside" ? "Outside" : `${autoBought()} (auto)`}
             </button>
           )}
         </td>

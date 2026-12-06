@@ -4,8 +4,8 @@
  *
  * - Change Kind: what a +C/O line is. Work = added or reduced work; Credit = money back that lowers a contract line, or
  *   a typed credit; Discount = money off with no cost. Absent = not from a +C/O.
- * - Bought: where a Materials line's material comes from. Absent = the rule in src/lib/costs/external.ts (a catalogue
- *   SKU is stock; a Rate Card or typed material is bought outside); Stock or Outside overrides it.
+ * - Bought: where a line comes from, on any line (2026-12-06). Absent = Stock; Outside sends it to Notion Project Costs
+ *   (src/lib/costs/external.ts).
  */
 
 export const CHANGE_KINDS = ["Work", "Credit", "Discount"] as const;
