@@ -1858,6 +1858,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   card, whose rate for a typed line is its unit cost less the material (`labourRate()`). A typed line saved for review
   (above) puts its labour in Labor Cost and its material in Material Cost. Rate Card lines' method + glue
   (`materialSplit()`) is unchanged. Pure rules in `src/lib/editor/typedLine.ts`, tested in `tests/typedLine.test.ts`.
+  **Note / source of the cost (Albert, same day: "a 'note / source' line for staff that will be source or the cost of
+  the item they are quoting. Internal only"; vault `05_decisions/2026-12-06-quote-typed-line-cost-source-note`):** a box in
+  the popup, and a "Cost source · internal" cell on the line after, both staff only. Quote Lines → **Typed Cost Source**
+  (long text, made that day), typed lines only. The customer copy maps line fields one by one and never this one;
+  `tests/bundle.test.ts` checks it stays out.
 - **All quotes (2026-10-15).** One row per quote, its versions folded under it (newest first),
   and a search over name, quote and project number, city, email and phone digits. Grouping and
   search are pure, in `src/lib/quotes/group.ts`, tested in `tests/group.test.ts`. Since 2026-10-28

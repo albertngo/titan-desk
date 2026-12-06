@@ -1009,6 +1009,13 @@ export default function Editor({
               <button className="iconbtn danger" title="Remove line" aria-label="Remove line" onClick={() => apply(removeLine(quote, option.id, l.id))}>✕</button>
             </span>
           </div>
+          {/* A typed line's note / source for its cost (2026-12-06): staff only, never in the customer's copy. */}
+          {!customer && l.sourceKind === "manual" && isTypedPriced(l) && (
+            <div className="cost-src">
+              <span className="faint">Cost source · internal</span>
+              <TextCell value={l.costSource ?? ""} label="Note or source of the cost (internal)" placeholder="Where the cost came from" className="cell-in mini" onCommit={(v) => upd(v.trim() ? { costSource: v.trim().slice(0, 1000) } : { costSource: undefined })} />
+            </div>
+          )}
           {!customer && flags.length > 0 && (
             <div className="flags">
               {flags.map((f) => (

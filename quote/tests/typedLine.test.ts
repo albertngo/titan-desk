@@ -108,3 +108,18 @@ describe("typed lines: labor + material (2026-12-06)", () => {
     expect(t.materialCost).toBe(0.5);
   });
 });
+
+describe("the note / source of a typed line's cost (2026-12-06)", () => {
+  it("is kept on the line, saved and cleaned back, and blank stays absent", () => {
+    const l = fillTypedLine(manualLine("Install"), form({ costSource: "  Supplier quote #12  " }));
+    expect(l.costSource).toBe("Supplier quote #12");
+    expect(lineFields(l, 1)[LINE.typedCostSource]).toBe("Supplier quote #12");
+    const back = cleanEditorQuote({ options: [{ id: "opt_1", name: "A", lines: [l] }] }).options[0].lines[0];
+    expect(back.costSource).toBe("Supplier quote #12");
+    expect(fillTypedLine(manualLine("Install"), form({ costSource: " " })).costSource).toBeUndefined();
+  });
+  it("is never written for a card line", () => {
+    const l = { ...manualLine("Install"), sourceKind: "rate" as const, sourceId: "recRATE0000000001", costSource: "x" };
+    expect(lineFields(l, 1)[LINE.typedCostSource]).toBeNull();
+  });
+});

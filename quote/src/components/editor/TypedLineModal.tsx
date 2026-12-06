@@ -41,6 +41,7 @@ export function TypedLineModal({
     materialCost: null,
     labourPrice: null,
     materialPrice: null,
+    costSource: "",
   });
   const [tried, setTried] = useState(false);
   const problem = typedFormProblem(f, costsShown);
@@ -138,6 +139,20 @@ export function TypedLineModal({
               </tr>
             </tbody>
           </table>
+          {/* Note / source (Albert, 2026-12-06): where the cost came from. Internal only, never on the customer's copy. */}
+          {costsShown && (
+            <label className="tm-f">
+              <span>Note / source of the cost · internal only</span>
+              <textarea
+                className="in tm-src"
+                rows={2}
+                maxLength={1000}
+                placeholder="Supplier quote, invoice, link, who priced it…"
+                value={f.costSource ?? ""}
+                onChange={(e) => set({ costSource: e.target.value })}
+              />
+            </label>
+          )}
           {costsShown && margin !== null && (
             <p className="tm-margin">
               <span className={`chip ${margin < MIN_MARGIN_PCT ? "warn" : "good"}`}>{pct(margin, 1)} margin</span>

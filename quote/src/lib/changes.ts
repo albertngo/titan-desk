@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "new",
+    title: "A note on where a typed line's cost came from",
+    details: [
+      "The Type a line popup has a \"Note / source of the cost\" box: the supplier quote, invoice or link the cost came from.",
+      "It stays with the line under \"Cost source\", for staff only. The customer never sees it, on the link or the PDF.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "changed",
     title: "Typed lines open a popup with labor and material",
     details: [

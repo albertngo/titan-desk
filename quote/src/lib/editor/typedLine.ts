@@ -94,6 +94,8 @@ export type TypedForm = TypedFigures & {
   uom: string | null;
   qty: number | null;
   contractor: string | null;
+  /** Note / source for the cost (2026-12-06), internal only; "" = none. */
+  costSource?: string;
 };
 
 /** What the popup refuses, in words; null = it can be added. A cost is asked for unless the screen hides costs. */
@@ -109,7 +111,7 @@ export function typedFormProblem(f: TypedForm, costsShown: boolean): string | nu
 /** The popup's figures put on a new typed line (`manualLine()` gives the rest). */
 export function fillTypedLine(line: EditorLine, f: TypedForm): EditorLine {
   const withFigures = setTypedFigures(
-    { ...line, description: f.description.trim(), uom: f.uom, qty: f.qty, contractor: f.contractor?.trim() || null },
+    { ...line, description: f.description.trim(), uom: f.uom, qty: f.qty, contractor: f.contractor?.trim() || null, ...(f.costSource?.trim() ? { costSource: f.costSource.trim().slice(0, 1000) } : {}) },
     { labourPrice: f.labourPrice, materialPrice: f.materialPrice, labourCost: f.labourCost, materialCost: f.materialCost },
   );
   return withFigures;
