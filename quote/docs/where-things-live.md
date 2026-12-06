@@ -1863,6 +1863,8 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the popup, and a "Cost source · internal" cell on the line after, both staff only. Quote Lines → **Typed Cost Source**
   (long text, made that day), typed lines only. The customer copy maps line fields one by one and never this one;
   `tests/bundle.test.ts` checks it stays out.
+  A typed line saved for review (above) adds it to the new row's Product Note (Stair Items: Note) as a last line,
+  "Cost source: …", each source once (`reviewNote()`; Albert, same day: "yes add it to the product note too").
 - **All quotes (2026-10-15).** One row per quote, its versions folded under it (newest first),
   and a search over name, quote and project number, city, email and phone digits. Grouping and
   search are pure, in `src/lib/quotes/group.ts`, tested in `tests/group.test.ts`. Since 2026-10-28

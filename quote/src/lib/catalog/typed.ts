@@ -29,6 +29,8 @@ export type TypedLine = {
    * rest in Labor Cost and this in Material Cost, so the row's two costs match the line's.
    */
   materialCost?: number | null;
+  /** The line's note / source for its cost (2026-12-06), staff only; null = none. Goes in the new row's note. */
+  costSource?: string | null;
 };
 
 export type CardRow = { id: string; laborType: string | null; name: string | null };
@@ -93,6 +95,7 @@ export function typedLines(options: Pick<QuoteOption, "lines">[]): TypedLine[] {
         cost: cost > 0 ? cost : null,
         material: section === "Materials",
         materialCost: l.materialCost != null && l.materialCost > 0 && l.costOverride != null ? l.materialCost : null,
+        costSource: l.costSource?.trim() || null,
       });
     }
   return out;
@@ -128,7 +131,20 @@ export function planTyped(lines: TypedLine[], rates: CardRow[], stairs: CardRow[
   return plan;
 }
 
-/** The note on a new row: where it came from and what to check before switching it on. */
-export function reviewNote(quoteLabel: string, by: string, on: string): string {
-  return `Added by the quote app from a typed line on ${quoteLabel}, sent by ${by} on ${on}. Check the price, cost, unit and contractor, then tick Active and set it to OK. Every quote that used it is under Typed On.`;
+/**
+ * The note on a new row: where it came from and what to check before switching it on. Since 2026-12-06 (Albert: "yes
+ * add it to the product note too") it ends with the typed lines' own note / source for the cost, each said once.
+ */
+export function reviewNote(quoteLabel: string, by: string, on: string, sources: (string | null | undefined)[] = []): string {
+  const base = `Added by the quote app from a typed line on ${quoteLabel}, sent by ${by} on ${on}. Check the price, cost, unit and contractor, then tick Active and set it to OK. Every quote that used it is under Typed On.`;
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const s of sources) {
+    const t = (s ?? "").trim().replace(/\s+/g, " ").slice(0, 1000);
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      list.push(t);
+    }
+  }
+  return list.length ? `${base}\nCost source: ${list.join(" | ")}` : base;
 }

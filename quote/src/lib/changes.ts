@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "changed",
+    title: "The cost source goes with a typed item saved for review",
+    details: [
+      "When a sent quote's typed line is saved to the Rate Card or Stair Items for review, its note / source of the cost is added to that row's note, so it can be checked before switching it on.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "new",
     title: "A note on where a typed line's cost came from",
     details: [
