@@ -914,9 +914,16 @@ describe("A +C/O credit's Lightspeed return (2026-12-06): its own hook and key, 
   });
   it("sends only the PP digits, the product, the square feet and the words: never a price, customer or status", () => {
     const text = code(all.find((f) => f.rel === "lib/make/client.ts")!.text);
-    const body = text.slice(text.indexOf("export async function parkCoReturn"), text.indexOf("export const deleteConfigured"));
+    const body = text.slice(text.indexOf("export async function parkCoReturn"), text.indexOf("export async function checkCoPack"));
     expect(body).toMatch(/JSON\.stringify\(\{ key, pp: req\.pp, product_id: req\.product_id, sf: String\(req\.sf\), what: req\.what \}\)/);
     expect(body).not.toMatch(/price|customer_id|status:/);
+  });
+  it("the pack check (2026-12-06) sends only the PP digits in check mode, from coReturn.ts alone", () => {
+    const text = code(all.find((f) => f.rel === "lib/make/client.ts")!.text);
+    const body = text.slice(text.indexOf("export async function checkCoPack"), text.indexOf("export const deleteConfigured"));
+    expect(body).toMatch(/JSON\.stringify\(\{ key, pp, check: "1" \}\)/);
+    expect(body).not.toMatch(/product_id|sf:|what:|dry/);
+    expect(all.filter((f) => f.rel !== "lib/make/client.ts" && /\bcheckCoPack\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/quotes/coReturn.ts"]);
   });
   it("is off until the Settings switch says so", () => {
     const text = code(all.find((f) => f.rel === "lib/quotes/coReturn.ts")!.text);

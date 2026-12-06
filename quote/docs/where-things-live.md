@@ -2375,3 +2375,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   box size, no pack sale yet, product not on the pack, Make didn't answer) the card shows the RETURN post to copy as before,
   with the reason. Off until Settings, Lightspeed, "C/O credits park a Lightspeed return" is on and `QUOTE_MAKE_LSRETURN_HOOK` /
   `QUOTE_MAKE_LSRETURN_KEY` are set (hard rule 2b). Tests: `tests/coReturn.test.ts`, `tests/boundary.test.ts`.
+- **The +C/O credit picker shows the SKU and whether it's on the pack (Albert, 2026-12-06; vault
+  `05_decisions/2026-12-06-co-credit-sku-and-pack-check`: "a. yes, b. ok").** The first live test credited a cedar the pack
+  didn't have, and nothing said so before the save. Now each contract line in the Credit picker shows its catalogue SKU and
+  sf/box, and the search matches the SKU (`productCodes()` in `src/lib/quotes/load.ts`, `CreditLine.sku`). When Credit is
+  chosen, the card asks once for the pack check (`coPackCheck()` in `src/lib/quotes/quickChange.ts`, `packCheck()` in
+  `src/lib/quotes/coReturn.ts`, rules `parsePackAnswer()` / `packMarks()` in `src/lib/change/coReturn.ts`): the same Make
+  scenario 5088269 in check mode (`checkCoPack()` in `src/lib/make/client.ts`, sends `{key, pp, check: "1"}` only) answers
+  with the products on the job's pack sale, and every boxed line reads "On the pack R-…", "Not on the pack R-…: no return
+  will be parked", or "No Lightspeed id". In Make every park route requires `check != "1"`, so the check reads only. It needs
+  the hook and key but not the Settings switch, and it informs: a credit off the pack can still be saved (the RETURN post
+  is used). No PP number, no pack yet or no answer: no marks, with the reason when Make gave one.

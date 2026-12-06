@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { coCreditLinesAction, coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
+import { coCreditLinesAction, coPackCheckAction, coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
+import type { PackCheck } from "@/lib/change/coReturn";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, creditTakeOff, returnPost, type CoKind, type CoLine, type CreditLine } from "@/lib/change/quick";
 import { UOMS } from "@/lib/editor/model";
@@ -24,6 +25,8 @@ const KIND_WORDS: Record<CoKind, string> = { work: "Work", credit: "Credit", dis
 export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; versionId: string; name: string; paid: number | null; refNo?: string | null }) {
   const [picks, setPicks] = useState<CoPick[] | null>(null);
   const [credits, setCredits] = useState<CreditLine[] | null>(null);
+  // The pack check (2026-12-06): undefined until asked, null when it can't be told.
+  const [pack, setPack] = useState<PackCheck | null | undefined>(undefined);
   const [lines, setLines] = useState<CoLine[]>([]);
   const [kind, setKind] = useState<CoKind>("work");
   const [section, setSection] = useState<string>("Install");
@@ -58,6 +61,10 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   };
   const choose = (k: CoKind) => {
     setKind(k);
+    if (k === "credit" && pack === undefined) {
+      setPack(null);
+      coPackCheckAction(versionId).then(setPack).catch(() => setPack(null));
+    }
     reset();
     setReason("");
   };
@@ -86,7 +93,17 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (s: string) => words.every((w) => s.toLowerCase().includes(w));
   const foundWork = words.length === 0 ? [] : (picks ?? []).filter((p) => matches(p.label)).slice(0, 30);
-  const foundLines = (credits ?? []).filter((c) => matches(`${c.description} ${c.option} ${c.section}`)).slice(0, 30);
+  const foundLines = (credits ?? []).filter((c) => matches(`${c.sku ?? ""} ${c.description} ${c.option} ${c.section}`)).slice(0, 30);
+  /** A boxed line on or off the job's Lightspeed pack (vault 05_decisions/2026-12-06-co-credit-sku-and-pack-check). */
+  const packNote = (c: CreditLine) => {
+    const m = pack?.marks[c.key];
+    if (!m) return null;
+    const sale = pack?.pack ? ` ${pack.pack}` : "";
+    if (m === "on") return <span className="mt pack on">On the pack{sale}</span>;
+    if (m === "off") return <span className="mt pack off">Not on the pack{sale}: no return will be parked. Check it&apos;s the right product.</span>;
+    return <span className="mt pack">No Lightspeed id in the catalogue, so no return will be parked</span>;
+  };
+  const skuFor = (l: CoLine) => (l.target ? credits?.find((c) => c.key === l.target!.key)?.sku ?? null : null);
   const n = (s: string) => Number(s.replace(/[$,\s]/g, ""));
   const boxed = !!lower?.boxSf;
   const off = lower ? creditTakeOff(lower, boxed ? { boxes: n(qty), qty: null } : { boxes: null, qty: n(qty) }) : null;
@@ -137,7 +154,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
     l.kind === "discount"
       ? "no cost"
       : l.target
-        ? `${l.target.boxes ? `${l.target.boxes} ${l.target.boxes === 1 ? "box" : "boxes"} back` : `${l.target.qty} ${l.uom ?? ""} less`} · ${l.reason}`
+        ? `${skuFor(l) ? `${skuFor(l)} · ` : ""}${l.target.boxes ? `${l.target.boxes} ${l.target.boxes === 1 ? "box" : "boxes"} back` : `${l.target.qty} ${l.uom ?? ""} less`} · ${l.reason}`
         : `${l.section} · ${l.qty} ${l.uom ?? ""} × ${cad(l.rate)}${l.ourCost !== null ? ` · our cost ${cad(l.ourCost)}` : ""}${l.reason ? ` · ${l.reason}` : ""}`;
 
   return (
@@ -200,11 +217,13 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                 <input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find the line on the contract" aria-label="Find the line on the contract" />
                 <ul className="pick-list">
                   {credits === null && <li className="empty">Loading the contract…</li>}
+                  {pack?.why && <li className="empty">No pack check: {pack.why}.</li>}
                   {foundLines.map((c) => (
                     <li key={c.key}>
                       <button type="button" className="pick" onClick={() => pickLine(c)}>
                         <span className="nm">{c.description}</span>
-                        <span className="mt">{c.option} · {c.qty} {c.uom ?? ""} at {cad(c.price)}{c.boxSf ? ` · ${c.boxSf} sf/box` : ""}</span>
+                        <span className="mt">{c.sku ? `${c.sku} · ` : ""}{c.option} · {c.qty} {c.uom ?? ""} at {cad(c.price)}{c.boxSf ? ` · ${c.boxSf} sf/box` : ""}</span>
+                        {packNote(c)}
                       </button>
                     </li>
                   ))}
@@ -224,8 +243,9 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                 <div className="pj-co-what">
                   <span className="nm">{pick ? pick.label : lower!.description}</span>
                   <span className="mt">
-                    {pick ? `Rate Card${pick.rate !== null ? ` · ${cad(pick.rate)} / ${pick.uom ?? "unit"}` : ""}` : `On the contract · ${lower!.qty} ${lower!.uom ?? ""} at ${cad(lower!.price)}`}
+                    {pick ? `Rate Card${pick.rate !== null ? ` · ${cad(pick.rate)} / ${pick.uom ?? "unit"}` : ""}` : `${lower!.sku ? `${lower!.sku} · ` : ""}On the contract · ${lower!.qty} ${lower!.uom ?? ""} at ${cad(lower!.price)}${lower!.boxSf ? ` · ${lower!.boxSf} sf/box` : ""}`}
                   </span>
+                  {lower && packNote(lower)}
                 </div>
                 <button type="button" className="linkbtn" onClick={reset}>Change</button>
               </div>

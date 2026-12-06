@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "new",
+    title: "+C/O credits show the SKU and whether it's on the pack",
+    details: [
+      "In a +C/O Credit, each line on the contract shows its SKU and box size, and you can search by SKU.",
+      "A flooring line also says whether that product is on the job's Lightspeed pack sale. If it isn't, no return will be parked: check it's the right product before you save.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "fixed",
     title: "A parked C/O return is completed as a refund or store credit",
     details: [
