@@ -46,7 +46,7 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
 
 /**
  * The costs already on a project (2026-12-06), for +C/O's Cost tab so nobody adds one twice: the same Project Costs lines
- * as the log, newest first. Only for Settings' +Cost list. Null when they can't be read or the person isn't on it.
+ * as the log, newest first. Every quoter (2026-12-06). Null when they can't be read.
  */
 export async function costsOnFile(versionId: string): Promise<InternalCost[] | null> {
   await requireQuoter();

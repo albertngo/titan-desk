@@ -8,7 +8,7 @@ import { money as cad } from "@/lib/format";
 
 const signed = (n: number) => (n === 0 ? cad(0) : `${n > 0 ? "+" : "−"}${cad(Math.abs(n))}`);
 const day = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" }) : "");
-const MADE = { outside: "Bought outside", added: "Added with +Cost", other: "From Notion" } as const;
+const MADE = { outside: "Bought outside", added: "Added cost", other: "From Notion" } as const;
 
 /**
  * The Changes log under a Won or Complete job (Albert, 2026-12-02; vault 05_decisions/2026-12-02-quote-change-order-kinds:
@@ -95,7 +95,7 @@ export function ProjectChanges({ id, quoteRecordId }: { id: string; quoteRecordI
                       <span className={`pc-kind ${c.made}`}>{c.why ?? MADE[c.made]}</span>
                       <span className="what">
                         {c.name}
-                        <span className="faint"> · {c.category ?? "no kind"}{c.on ? ` · ${day(c.on)}` : ""}</span>
+                        <span className="faint"> · {c.category ?? "no kind"}{c.on ? ` · ${day(c.on)}` : ""}{c.by ? ` · by ${c.by}` : ""}</span>
                       </span>
                       <span className="pc-money">
                         {c.cost !== null ? cad(c.cost) : <span className="faint">no receipt yet</span>}

@@ -12,6 +12,9 @@ export type CostCategory = (typeof COST_CATEGORIES)[number];
 export const COST_WHYS = ["Extra Given", "Re-order (our error)", "Work Order", "Goodwill"] as const;
 export type CostWhy = (typeof COST_WHYS)[number];
 
+/** Who added a cost (2026-12-06), from the Notes `addProjectCost()` writes ("…in the quote app by Name. …"); null if none. */
+export const addedBy = (notes: string): string | null => /in the quote app by (.+?)\.(?:\s|$)/.exec(notes)?.[1]?.trim() || null;
+
 /** The mark a +Cost line carries in Notes. */
 export const COST_MARK = "quote-cost:";
 

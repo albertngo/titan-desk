@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { autoBought, boughtOutside, externalIdOf, externalKey, externalMark, externalPlan, keyId, nextBought, wantedExternal, type ExternalSource } from "@/lib/costs/external";
 import { changeItems, entryTotals, type LogOption } from "@/lib/change/log";
-import { COST_CATEGORIES, COST_WHYS, plusCostProblem } from "@/lib/costs/plusCost";
+import { addedBy, COST_CATEGORIES, COST_WHYS, plusCostProblem } from "@/lib/costs/plusCost";
 
 /** Materials bought outside Lightspeed, the Changes log and +Cost (Albert, 2026-12-02). Invented numbers only. */
 
@@ -118,5 +118,17 @@ describe("+Cost", () => {
     expect(plusCostProblem({ ...ok, why: "Because" })).toMatch(/why/);
     expect(plusCostProblem({ ...ok, note: " " })).toMatch(/what it was for/);
     expect(plusCostProblem(null)).toBe("Nothing to add.");
+  });
+});
+
+describe("who added a cost (2026-12-06)", () => {
+  it("reads the name from the Notes the app writes, old wording and new", () => {
+    expect(addedBy("quote-cost:recABC/1a2b3c4d Added with Cost on +C/O in the quote app by Sam Lee. OSB 5/8 x4, Home Depot")).toBe("Sam Lee");
+    expect(addedBy("quote-cost:recABC/1a2b3c4d Added with +Cost in the quote app by a@b.ca. Dump fee")).toBe("a@b.ca");
+    expect(addedBy("quote-cost:recABC/1a2b3c4d Added with +Cost in the quote app by Sam Lee.")).toBe("Sam Lee");
+  });
+  it("is null when the line wasn't added in the app", () => {
+    expect(addedBy("Typed in Notion")).toBeNull();
+    expect(addedBy("")).toBeNull();
   });
 });

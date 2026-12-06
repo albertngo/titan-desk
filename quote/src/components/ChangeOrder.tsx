@@ -28,7 +28,8 @@ const KIND_WORDS: Record<Tab, string> = { work: "Work", credit: "Credit", discou
  * Saved as a draft on the change (the open one, else the next), to review and send for the record on the quote page.
  * - Cost (2026-12-06, vault 05_decisions/2026-12-06-quote-plus-cost-folded-into-co; was the +Cost button): a cost the quote
  *   and Lightspeed never see, straight into the project's Notion Project Costs on save. Never on the change and never seen
- *   by the customer; a C/O of costs alone saves no draft. No labor (payout cards carry it). Only for Settings' +Cost list.
+ *   by the customer; a C/O of costs alone saves no draft. No labor (payout cards carry it). Every quoter
+ *   since 2026-12-06 (vault 05_decisions/2026-12-06-quote-cost-open-to-all-quoters), and each shows who added it.
  */
 export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; versionId: string; name: string; paid: number | null; refNo?: string | null }) {
   const [picks, setPicks] = useState<CoPick[] | null>(null);
@@ -305,7 +306,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                         <li key={i}>
                           <span className="what">
                             <span>{c.name}</span>
-                            <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost")].filter(Boolean).join(" · ")}</span>
+                            <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
                           </span>
                           <span className="amt">{c.cost !== null ? cad(c.cost) : c.quoted !== null ? `${cad(c.quoted)} quoted` : ""}</span>
                         </li>

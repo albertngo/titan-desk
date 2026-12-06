@@ -718,9 +718,10 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(read).not.toMatch(/notionPayout|appendBlocks|"PATCH"|"POST"|"DELETE"/);
     expect([...read.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1])).toEqual(["DS.projectCosts"]);
     expect(all.filter((f) => /from ["']@\/lib\/notion\/projectCostsRead["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/changesLoad.ts"]);
-    // +Cost only for Settings' list, checked on the server.
     const add = code(all.find((f) => f.rel === "lib/quotes/projectCost.ts")!.text);
-    expect(add).toMatch(/if \(!canMarkSent\(person\.email, \(await settings\(\)\)\.costEmails\)\) return \{ ok: false/);
+    // Every quoter since 2026-12-06 (vault 05_decisions/2026-12-06-quote-cost-open-to-all-quoters): the quoter check stays, and the name goes with it.
+    expect(add).toMatch(/export async function addCost\([^)]*\)[^{]*\{\s*const person = await requireQuoterPerson\(\);/);
+    expect(add).toMatch(/by: person\.name \?\? person\.email/);
   });
 
   it("writes only lines it made: found by the card's mark, refused once paid", () => {

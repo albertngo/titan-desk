@@ -239,7 +239,7 @@ export async function addProjectCost(c: ProjectCostInput): Promise<{ ok: true; p
         [COST.cost]: { number: c.amount },
         [COST.source]: { select: { name: "Manual" } },
         ...(c.why ? { [COST.why]: { select: { name: c.why } } } : {}),
-        [COST.notes]: { rich_text: rt(`${mark} Added with +Cost in the quote app by ${c.by}. ${c.note.trim()}`.trim()) },
+        [COST.notes]: { rich_text: rt(`${mark} Added with Cost on +C/O in the quote app by ${c.by}. ${c.note.trim()}`.trim()) },
       },
       children: [{ object: "block", type: "paragraph", paragraph: { rich_text: rt(`${when(new Date())}: added by ${c.by}, ${money(c.amount)}.`) } }],
     });

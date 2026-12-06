@@ -23,9 +23,10 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
     kind: "changed",
-    title: "+Cost is now the Cost tab in +C/O",
+    title: "+Cost is now the Cost tab in +C/O, for everyone",
     details: [
-      "Won and Complete rows have one +C/O button. People on Settings' +Cost list see a fourth tab, Cost: the same amount, kind, why and what it was, still no labor.",
+      "Won and Complete rows have one +C/O button with a fourth tab, Cost: the same amount, kind, why and what it was, still no labor. Everyone who quotes can use it; the Settings +Cost list is gone.",
+      "Each cost shows who added it, in the Cost tab's list and under Show changes and costs.",
       "A cost goes straight to the project's Notion Project Costs when you save. It never goes on the change and the customer never sees it. A C/O with only costs saves no draft and needs no send.",
       "The Cost tab lists the costs already on the project, and warns when a new one has the same amount as one already there, so the same cost isn't added twice.",
     ],
