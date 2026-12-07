@@ -27,15 +27,17 @@ export const changeOptions = (q: Quote): ContractOption[] => q.options.filter((o
 
 /**
  * The contract's options as they stand, read only: the same gathering Make a change does (`makeChange()` in save.ts),
- * included lines and the add-ons the customer took. Callers check who is asking (getQuote does).
+ * included lines and the add-ons the customer took. Callers check who is asking (getQuote does). `known` must come from
+ * getQuote too.
  */
-export async function contractOptions(quoteRecordId: string): Promise<QuoteOption[]> {
+export async function contractOptions(quoteRecordId: string, known: Quote[] = []): Promise<QuoteOption[]> {
   await requireQuoter();
   const loaded = await loadContract(quoteRecordId);
   if (!loaded) return [];
   const { contract } = loaded;
+  // A version the caller has already loaded (the quote being opened) isn't read again.
   const sources = new Map<string, Quote | null>();
-  for (const id of contractVersions(contract)) sources.set(id, await getQuote(id));
+  for (const id of contractVersions(contract)) sources.set(id, known.find((q) => q.id === id) ?? (await getQuote(id)));
   const took = new Set(contract.items.flatMap((i) => i.addOns).map((a) => words(a.description)));
   const kept = (o: QuoteOption): QuoteOption => ({ ...o, lines: o.lines.filter((l) => l.include || took.has(words(l.description))).map((l) => ({ ...l, include: true })) });
   return contract.items.flatMap((it) => {

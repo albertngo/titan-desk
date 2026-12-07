@@ -9,14 +9,21 @@ import { history, money, outIn, PERIOD_UNITS, periodOf, periodWords, pulse, valu
 import { quoteAppointmentsAction } from "@/app/actions/appointments";
 import { APPT_FILTERS, apptWords, inApptFilter, type ApptFilter } from "@/lib/quotes/appts";
 import type { QuoteApptsResult } from "@/lib/quotes/appointments";
-import { projectStatusesAction } from "@/app/actions/projects";
+import { projectEndsAction, projectStatusesAction } from "@/app/actions/projects";
 import { isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
 import { nextStep, type NextTag } from "@/lib/projects/next";
+import { Info } from "./Info";
 import { DealTag, ProjectLine } from "./ProjectBits";
 import { ProjectChanges } from "./ProjectChanges";
 import { ProjectCards, ProjectList, type ProjectCard, type ProjectItem } from "./ProjectList";
 import { DraftHistory, useSendHistory, VersionHistory } from "./QuoteHistory";
+import { keepSaved, loadSaved } from "@/lib/device/savedReads";
 
+/** When a read was made: the time today, else the day and time (2026-12-06, for a copy saved on this computer). */
+const readWhen = (at: Date, now: Date) => {
+  const time = at.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" });
+  return torontoDay(at) === torontoDay(now) ? time : `${at.toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric" })}, ${time}`;
+};
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" });
 const initials = (name: string | null) =>
   (name ?? "?")
@@ -439,15 +446,44 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /**
+   * Saved on this computer (Albert, 2026-12-06; vault 05_decisions/2026-12-06-quote-list-device-saved-reads): the last
+   * good appointments show at once, the fresh read replaces them, and a failed read leaves them showing with their time.
+   * `apptAt` is when what is showing was read.
+   */
+  const [apptBusy, setApptBusy] = useState(false);
+  const apptAt = useRef<number | null>(null);
+  const takeAppts = (r: QuoteApptsResult) => {
+    if (r.ok) {
+      apptAt.current = Date.now();
+      setAppts(r);
+      if (!r.note) keepSaved("appts", r);
+      return;
+    }
+    const at = apptAt.current;
+    setAppts((prev) => (prev?.ok && at ? { ...prev, note: `GHL didn't answer just now, so these are from ${readWhen(new Date(at), now)}.` } : r));
+  };
+  const readAppts = (fresh: boolean) => {
+    setApptBusy(true);
+    return quoteAppointmentsAction(fresh)
+      .catch(() => ({ ok: false as const, message: "Appointments couldn't be read. Try again in a moment." }))
+      .then(takeAppts)
+      .finally(() => setApptBusy(false));
+  };
   useEffect(() => {
-    let live = true;
-    quoteAppointmentsAction()
-      .then((r) => live && setAppts(r))
-      .catch(() => live && setAppts({ ok: false, message: "Appointments couldn't be read. Try again in a moment." }));
-    return () => {
-      live = false;
-    };
+    // Storage is read after the first render, which matches the server's; then the fresh read.
+    queueMicrotask(() => {
+      const saved = loadSaved<QuoteApptsResult>("appts");
+      if (saved?.data.ok && apptAt.current === null) {
+        apptAt.current = saved.at;
+        setAppts({ ...saved.data, today: torontoDay(new Date()) });
+      }
+      void readAppts(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /** Retry (2026-12-06): asks GHL again past the five-minute keep; what is showing stays until the answer is in. */
+  const retryAppts = () => void readAppts(true);
   const apptOf = (g: QuoteGroup) => (appts?.ok && g.quoteRecordId ? appts.byQuote[g.quoteRecordId] : null);
 
   /**
@@ -457,20 +493,48 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const [projects, setProjects] = useState<ProjectsResult | null>(null);
   const [projBusy, setProjBusy] = useState(false);
   const [projAt, setProjAt] = useState<Date | null>(null);
+  /** A fresh read has come in this visit (2026-12-06); until then `projects` may be the copy saved on this computer. */
+  const [projFresh, setProjFresh] = useState(false);
+  /** The last read failed while an earlier one is still showing. */
+  const [projErr, setProjErr] = useState<string | null>(null);
   const fetchProjects = () =>
     projectStatusesAction()
+      .catch(() => ({ ok: false as const, message: "Notion projects couldn't be read. Try again in a moment." }))
       .then((r) => {
-        setProjects(r);
-        setProjAt(new Date());
+        if (r.ok) {
+          setProjects(r);
+          setProjAt(new Date());
+          setProjFresh(true);
+          setProjErr(null);
+          keepSaved("projects", r);
+        } else {
+          setProjects((prev) => (prev?.ok ? prev : r));
+          setProjErr(r.message);
+        }
       })
-      .catch(() => setProjects({ ok: false, message: "Notion projects couldn't be read. Try again in a moment." }))
       .finally(() => setProjBusy(false));
   const readProjects = () => {
     setProjBusy(true);
     void fetchProjects();
   };
+  /**
+   * The end dates alone (2026-12-06; vault 05_decisions/2026-12-06-quote-list-won-count-and-ghl-appointments), asked
+   * beside the full read: they split Won from Complete in the counts without waiting for every project's payments.
+   */
+  const [ends, setEnds] = useState<ProjectsResult | null>(null);
   useEffect(() => {
-    void fetchProjects();
+    queueMicrotask(() => {
+      const saved = loadSaved<ProjectsResult>("projects");
+      if (saved?.data.ok) {
+        setProjects((prev) => prev ?? { ...saved.data, today: torontoDay(new Date()) });
+        setProjAt((prev) => prev ?? new Date(saved.at));
+      }
+      setProjBusy(true);
+      void fetchProjects();
+    });
+    projectEndsAction()
+      .then(setEnds)
+      .catch(() => setEnds({ ok: false, message: "Notion projects couldn't be read." }));
   }, []);
   useEffect(() => {
     const onShow = () => {
@@ -482,7 +546,11 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   }, [projAt]);
   const today = projects?.ok ? projects.today : null;
   const projOf = (g: QuoteGroup): ProjectStatus | null => (projects?.ok && g.quoteRecordId ? (projects.byQuote[g.quoteRecordId] ?? null) : null);
-  const finishedOf = (g: QuoteGroup) => (today ? isFinished(projOf(g), today) : false);
+  // Fresh end dates first, then the copy saved on this computer.
+  const endsFrom = projFresh && projects?.ok ? projects : ends?.ok ? ends : projects?.ok ? projects : null;
+  const finishedOf = (g: QuoteGroup) => (endsFrom && g.quoteRecordId ? isFinished(endsFrom.byQuote[g.quoteRecordId] ?? null, endsFrom.today) : false);
+  /** Until Notion has answered, Won would count every project and Complete none, so both show "…" (2026-12-06). */
+  const endsPending = projects === null && !ends?.ok;
   const planOf = (g: QuoteGroup) => {
     const p = projOf(g);
     return p ? projectPlan({ total: g.contractTotal ?? null, stages: g.contractStages ?? [] }, p) : null;
@@ -493,13 +561,13 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
 
   const searched = useMemo(() => groups.filter((g) => matchesSearch(g, query)), [groups, query]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const counts = useMemo(() => Object.fromEntries(QUOTE_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, f.key, now, finishedOf(g)) && inAppt(g, apptFilter)).length])), [searched, now, appts, apptFilter, projects]);
+  const counts = useMemo(() => Object.fromEntries(QUOTE_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, f.key, now, finishedOf(g)) && inAppt(g, apptFilter)).length])), [searched, now, appts, apptFilter, projects, ends]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects]);
+  const apptCounts = useMemo(() => Object.fromEntries(APPT_FILTERS.map((f) => [f.key, searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, f.key)).length])), [searched, now, appts, filter, projects, ends]);
   const scopePeriod = useMemo(() => periodOf(unit, torontoDay(now), back), [unit, now, back]);
   const inScope = (g: QuoteGroup) => (scope === "out" ? outIn(g, scopePeriod) : scope === "yes" ? yesIn(g, scopePeriod) : true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter) && inScope(g)), sort), [searched, filter, sort, now, appts, apptFilter, projects, scope, scopePeriod]);
+  const shown = useMemo(() => sortGroups(searched.filter((g) => inFilter(g, filter, now, finishedOf(g)) && inAppt(g, apptFilter) && inScope(g)), sort), [searched, filter, sort, now, appts, apptFilter, projects, ends, scope, scopePeriod]);
   const scopeWords = scope ? (scope === "out" ? (unit === "all" ? "out with customers" : `sent ${periodWords(scopePeriod, torontoDay(now)).phrase} and still out`) : unit === "all" ? "accepted at any time" : `accepted ${periodWords(scopePeriod, torontoDay(now)).phrase}`) : null;
   /** The Won and Complete views (2026-11-27), sorted by what to do since 2026-11-29 (ProjectList); every other view is one list. */
   const projView = filter === "won" || filter === "complete" ? filter : null;
@@ -557,7 +625,12 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
     ];
   })();
   const projCollected = projView === "won" && projItems.length ? projItems.reduce((a, it) => (it.plan ? { paid: a.paid + it.plan.paid, total: a.total + it.plan.total } : a), { paid: 0, total: 0 }) : null;
-  const projRead = projects === null || (projBusy && !projAt) ? "Reading the Notion projects…" : !projects.ok ? projects.message : `Read ${projAt ? projAt.toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}`;
+  const projRead =
+    projects === null || (projBusy && !projAt)
+      ? "Reading the Notion projects…"
+      : !projects.ok
+        ? projects.message
+        : `Read ${projAt ? readWhen(projAt, now) : ""}${projects.paymentsRead ? "" : ". Payments couldn't be read"}${projErr ? ". Notion didn't answer just now" : !projFresh ? ". Updating…" : ""}`;
   const keyOf = (g: QuoteGroup) => g.quoteRecordId ?? g.versions[0].id;
   const toggle = (k: string) =>
     setOpen((s) => {
@@ -609,7 +682,11 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           {QUOTE_FILTERS.map((f) => (
             <button key={f.key} type="button" className="ql-f" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
               {f.label}
-              <span className="n">{counts[f.key]}</span>
+              {endsPending && (f.key === "won" || f.key === "complete") ? (
+                <span className="n" title="Reading the Notion projects">…</span>
+              ) : (
+                <span className="n">{counts[f.key]}</span>
+              )}
             </button>
           ))}
         </div>
@@ -619,14 +696,31 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
           {appts === null ? (
             <span className="faint">Reading GHL…</span>
           ) : !appts.ok ? (
-            <span className="faint" title={appts.message}>Couldn&apos;t read GHL</span>
-          ) : (
-            APPT_FILTERS.map((f) => (
-              <button key={f.key} type="button" className="ql-f" aria-pressed={apptFilter === f.key} onClick={() => setApptFilter(f.key)}>
-                {f.label}
-                <span className="n">{apptCounts[f.key]}</span>
+            <>
+              <span className="faint" title={appts.message}>Couldn&apos;t read GHL</span>
+              <button type="button" className="linkbtn ql-appt-retry" onClick={retryAppts} disabled={apptBusy}>
+                {apptBusy ? "Retrying…" : "Retry"}
               </button>
-            ))
+            </>
+          ) : (
+            <>
+              {APPT_FILTERS.map((f) => (
+                <button key={f.key} type="button" className="ql-f" aria-pressed={apptFilter === f.key} onClick={() => setApptFilter(f.key)}>
+                  {f.label}
+                  <span className="n">{apptCounts[f.key]}</span>
+                </button>
+              ))}
+              {apptBusy && !appts.note && <span className="faint">Updating…</span>}
+              {/* A read missing part of the year, or an older one GHL didn't refresh (2026-12-06): said behind an (i). */}
+              {appts.note && (
+                <>
+                  <Info label="About these appointments">{appts.note}</Info>
+                  <button type="button" className="linkbtn ql-appt-retry" onClick={retryAppts} disabled={apptBusy}>
+                    {apptBusy ? "Retrying…" : "Retry"}
+                  </button>
+                </>
+              )}
+            </>
           )}
         </div>
         {/* On a phone the column headings are hidden, so the sort is a menu there (2026-11-05). */}

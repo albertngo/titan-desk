@@ -29,6 +29,7 @@ import { getQuote } from "./load";
 import { refreshFromGhl } from "./refresh";
 import { fingerprint } from "./savePlan";
 import { changeOptions, externalFor, pushExternal } from "./externalCosts";
+import { assignedBefore, fillOnChange } from "./wonFill";
 import { after } from "next/server";
 import type { Quote, ResendResult, SendResult } from "./types";
 import { ids, str } from "./values";
@@ -354,7 +355,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   const loaded = await getQuote(versionId);
   if (!loaded) return { ok: false, message: "This version no longer exists." };
   // The freshest email and phone from GHL: that is where GHL will send it.
-  const quote = await refreshFromGhl(loaded);
+  const quote = await refreshFromGhl(loaded, { fillProject: false });
   const today = torontoToday(new Date());
   const problems = sendProblems(quote, input, { today, fingerprint: fingerprint(fromQuote(quote)) });
   if (problems.length) return { ok: false, message: "Not sent.", problems };
@@ -563,7 +564,7 @@ export async function resendQuote(versionId: string, raw: unknown): Promise<Rese
   if (!ready.ready || !base) return { ok: false, message: ready.why ?? "Sending isn't switched on." };
   const loaded = await getQuote(versionId);
   if (!loaded) return { ok: false, message: "This version no longer exists." };
-  const quote = await refreshFromGhl(loaded);
+  const quote = await refreshFromGhl(loaded, { fillProject: false });
   const today = torontoToday(new Date());
   const problems = resendProblems(quote, input, { email: quote.link?.email ?? null, phone: quote.link?.phone ?? null }, today);
   if (problems.length) return { ok: false, message: "Not sent.", problems };
@@ -660,6 +661,8 @@ async function recordValue(quote: Quote, copy: CustomerCopy): Promise<string[]> 
 /** After a change is sent: it is the contract; the opportunity's value is its total with HST. Returns what didn't happen, for the warning. */
 async function recordContract(quote: Quote, copy: CustomerCopy, link: string): Promise<string[]> {
   const notes: string[] = [];
+  // Who the contract had before this change, so a contractor swap can follow into Notion (2026-12-06, ./wonFill.ts).
+  const before = quote.link?.notionProjectUrl ? await assignedBefore(quote.link.quoteRecordId) : null;
   try {
     const contract = fromChange(quote.id, copy);
     await updateRecord(T.quotes, quote.link!.quoteRecordId, { [QUOTE.contractVersion]: [quote.id], ...(contract ? { [QUOTE.contract]: serializeContract(contract) } : {}) });
@@ -673,6 +676,7 @@ async function recordContract(quote: Quote, copy: CustomerCopy, link: string): P
     const occasion = `change ${quote.changeNo ?? ""} sent`.replace("  ", " ");
     after(() => pushExternal({ quoteRecordId: l.quoteRecordId, projectUrl: l.notionProjectUrl, ref: l.projectNumber ?? l.quoteNumber, wanted, occasion }).then((r) => { if (!r.ok) console.error("external costs on change", l.quoteRecordId, r.message); }));
   }
+  fillOnChange(quote, quote.options, before);
   const contactId = quote.link?.ghlContactId;
   const opportunityId = quote.link?.ghlOpportunityId;
   if (!contactId || !opportunityId) return [...notes, "GHL's value wasn't updated: the quote isn't linked to an opportunity."];
