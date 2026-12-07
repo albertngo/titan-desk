@@ -2239,22 +2239,28 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   to select / outside on main edit screen (popup modal)"; vault `05_decisions/2026-12-07-quote-email-company-files`).**
   The list is always the live "Warranty, insurance & terms" group (`pickable()` in `src/lib/files/docs.ts`), so a file
   saved into the OneDrive folder later appears by itself; a Hidden row never does. Nothing starts ticked. A WSIB
-  certificate saved over 90 days ago (`WSIB_FRESH_DAYS`) is flagged to staff, not blocked. Three places:
+  certificate saved over 90 days ago (`WSIB_FRESH_DAYS`) is flagged to staff, not blocked. **Always their own email,
+  from the office** (Albert, 2026-12-07, "yes go with that"; vault `05_decisions/2026-12-07-quote-company-files-from-office`):
+  `companyFilesEmailMessage()` goes from `officeFromAttempts()` (QUOTE_COMPANY_EMAIL, named then bare), signed "The
+  Titan Flooring team", the person who sent cc'd, so a condo board or property manager it is forwarded to replies to the
+  shared inbox. A stated exception to "Sent from the person signed in", like payment requests. No office email set: the
+  files don't go and the sender is told. Three places:
   1. **The popup**, **Email company files…** in the editor header's ⋯ menu (`quoteMoreItems()`: any quote on a GHL
      contact), on a phone a button in the Job card (`EmailFilesButton`). `src/components/EmailFiles.tsx`: To (the GHL
      contact, read fresh at send), an optional Cc box (up to 3 addresses), the ticks, an optional note.
-     `emailCompanyFiles()` in `src/lib/quotes/companyFiles.ts` sends `companyFilesEmailMessage()` from the person signed
-     in (`fromAttempts()`), then adds a GHL contact note and an Edit Log line on the version.
+     `emailCompanyFiles()` in `src/lib/quotes/companyFiles.ts` sends `companyFilesEmailMessage()` from the office, the
+     person signed in cc'd with any typed Cc, then adds a GHL contact note and an Edit Log line on the version.
   2. **The Send card**, **Attach company files** under the email channel, on a send, a change included (Albert,
      2026-12-07: "Not seeing on send card"), never Mark as sent. They go as a second, separate email right after the quote's
      (Albert, 2026-12-07: "easy for clients to forward the email without the quote information"):
-     `companyFilesEmailMessage(..., { withQuote: true })`, from the address the quote went from, "our company documents",
+     `companyFilesEmailMessage(..., { withQuote: true })`, from the office, the sender cc'd, "our company documents",
      no quote number or link. The quote and change emails never carry them. If only the second email fails, the send
      stands and the warning says to use the ⋯ menu; the Edit Log says which went.
   3. **The customer's Accept** (`AcceptPanel`, "Need our paperwork?"): the names only (`docChoices()` in
      `src/lib/files/live.ts`, customer deployment, without the Project Expectations, which always go). The kinds go back
-     in the Accept request (`readAcceptInput()` → `Acceptance.docs`), and `record.ts` attaches the newest of each to the
-     acceptance email. One that can't be attached is left out; the acceptance never waits on it.
+     in the Accept request (`readAcceptInput()` → `Acceptance.docs`), and `record.ts` sends the newest of each in their own
+     email from the office after the acceptance email (the hand-off's `told` gains "Files"), never on it. One that can't be
+     attached is left out; the acceptance never waits on it.
   **The attachments are links GHL fetches**, so each needs a lasting address: `/d/<ref>-<signature>/<file name>.pdf` on
   the customer deployment (`fileLink()` in `src/lib/files/token.ts`). The ref is the row (`c` + Company Files id, `t` +
   Terms Versions id), signed with `QUOTE_GALLERY_KEY` under a `file:` prefix (the gallery's key, already on both

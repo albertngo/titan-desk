@@ -168,9 +168,9 @@ export type GhlMessage =
    * The one exception is the acceptance email (Albert, same day: "attach for acceptance only"), which
    * carries the stamped accepted PDF and the Project Expectations it was accepted under; and since 2026-10-30
    * the invoice or receipt email, which carries that document. Since 2026-12-07 company files (WSIB, insurance,
-   * warranty and the rest) go as attachments wherever they are picked (Albert: "PDFs"): the acceptance email and their
-   * own email (`companyFilesEmailMessage()`). Ticked on the Send card they go as that second, separate email, never on
-   * the quote's (Albert, 2026-12-07: "easy for clients to forward the email without the quote information").
+   * warranty and the rest) go as attachments in their own email (`companyFilesEmailMessage()`), from the office, never
+   * on the quote's, a change's or the acceptance's (Albert, 2026-12-07: "easy for clients to forward the email without
+   * the quote information").
    */
   | { type: "Email"; contactId: string; subject: string; html: string; emailFrom?: string; attachments?: string[]; emailCc?: string[] }
   /** `fromNumber` (2026-11-04): the sender's own GHL number; absent = the location's main number. */
@@ -647,13 +647,15 @@ export type AttachedFile = { title: string; url: string };
 /**
  * Company files on their own (Albert, 2026-12-07: "a button that will email out to the contact selected files";
  * vault `05_decisions/2026-12-07-quote-email-company-files`): the documents picked, attached as PDFs, a list of them,
- * the sender's optional note, and how to reach us. From the person sending, like every email the app sends.
+ * the sender's optional note, and how to reach us. Always from the office, signed by the company, the person sending cc'd
+ * (Albert, 2026-12-07: "yes go with that"): a condo board or property manager it is forwarded to replies to the shared
+ * inbox, and no staff address travels with it. A stated exception to "sent from the person signed in" (2026-11-04), like
+ * payment requests. Every way the files go uses this one email: the ⋯ popup, the Send card (after the quote's) and Accept.
  */
 export function companyFilesEmailMessage(
   co: Pick<CustomerCopy, "company">,
   files: readonly AttachedFile[],
   to: { contactId: string; firstName: string | null },
-  sender: Sender | null = null,
   options: { emailFrom?: string | null; cc?: string[]; note?: string | null; quoteNumber?: string | null; withQuote?: boolean } = {},
 ): GhlMessage {
   const company = co.company;
@@ -668,8 +670,7 @@ export function companyFilesEmailMessage(
     .map((f) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};font-weight:600;">${esc(f.title)}</td><td align="right" style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:13px;color:${C.muted};white-space:nowrap;">PDF attached</td></tr>`)
     .join("");
   const note = options.note?.trim();
-  const signoff = sender?.firstName ? `${esc(sender.firstName)} &middot; ${esc(company.name)}` : `The ${esc(company.name)} team`;
-  const ask = sender?.firstName ? ` Ask for ${esc(sender.firstName)}.` : "";
+  const signoff = `The ${esc(company.name)} team`;
   const phone = company.phone ? ` or call <a href="tel:${esc(company.phone.replace(/[^\d+]/g, ""))}" style="color:${C.ink};">${esc(company.phone)}</a>` : "";
   const body =
     row(
@@ -681,8 +682,8 @@ export function companyFilesEmailMessage(
     row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${list}</table>`, "0 40px 20px") +
     (note ? row(para(esc(note).replace(/\n/g, "<br>"), 16, C.body, "0"), "0 40px 20px") : "") +
     hairline("8px 40px 28px") +
-    row(para(`Need anything else? Reply to this email${phone}.${ask}`, 15, C.body, "0 0 4px") + para(signoff, 14, C.muted, "0 0 36px"));
-  const from = "emailFrom" in options ? options.emailFrom : emailFromFor(sender, company.email, true);
+    row(para(`Need anything else? Reply to this email${phone}.`, 15, C.body, "0 0 4px") + para(signoff, 14, C.muted, "0 0 36px"));
+  const from = "emailFrom" in options ? options.emailFrom : (officeFromAttempts(company.email)[0] ?? null);
   const cc = options.cc ?? [];
   return {
     type: "Email",
@@ -814,7 +815,7 @@ export function depositSteps(stages: CopyStage[], ctx: { etransfer: string; quot
 export function acceptedEmailMessage(
   copy: CustomerCopy,
   a: Acceptance,
-  to: { contactId: string; firstName: string | null; link: string; pdfUrl: string; termsUrl: string | null; files?: AttachedFile[] },
+  to: { contactId: string; firstName: string | null; link: string; pdfUrl: string; termsUrl: string | null },
   ctx: { etransfer: string; acceptedWhen: string },
   sender: Sender | null = null,
   options: { emailFrom?: string | null } = {},
@@ -844,8 +845,8 @@ export function acceptedEmailMessage(
     .filter(shownStage)
     .map((s, i) => `<tr>${cell(`${esc(s.label)}${stageNote(s) ? `<br><span style="font-size:13px;font-weight:400;color:${C.muted};">${esc(stageNote(s))}</span>` : ""}`, false, i === 0)}${cell(s.amount !== null ? cad.format(s.amount) : "", true, i === 0)}</tr>`)
     .join("");
-  // The company files they asked for at Accept (2026-12-07) are named and attached too.
-  const named = [to.pdfUrl ? "your accepted quote" : null, to.termsUrl ? "our Project Expectations" : null, ...(to.files ?? []).map((f) => `our ${esc(f.title)}`)].filter((x): x is string => Boolean(x));
+  // The company files they ask for at Accept come in their own email from the office (Albert, 2026-12-07).
+  const named = [to.pdfUrl ? "your accepted quote" : null, to.termsUrl ? "our Project Expectations" : null].filter((x): x is string => Boolean(x));
   const attached = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named.at(-1)}` : (named[0] ?? "");
   const signoff = sender?.firstName ? `${esc(sender.firstName)} &middot; ${esc(copy.company.name)}` : `The ${esc(copy.company.name)} team`;
   const who = sender?.firstName ? esc(sender.firstName) : "We";
@@ -888,7 +889,7 @@ export function acceptedEmailMessage(
     hairline("0 40px 28px") +
     row(para("Questions? Reply to this email.", 15, C.body, "0 0 4px") + para(signoff, 14, C.muted, "0 0 36px"));
   const from = "emailFrom" in options ? options.emailFrom : emailFromFor(sender, copy.company.email, true);
-  const attachments = [to.pdfUrl, to.termsUrl, ...(to.files ?? []).map((f) => f.url)].filter((u): u is string => Boolean(u));
+  const attachments = [to.pdfUrl, to.termsUrl].filter((u): u is string => Boolean(u));
   return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(attachments.length ? { attachments } : {}), ...(from ? { emailFrom: from } : {}) };
 }
 

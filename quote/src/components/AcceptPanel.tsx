@@ -68,7 +68,7 @@ export function AcceptPanel({
   terms: { id: string; label: string; href: string };
   /** What starts chosen: an option index per Part. */
   defaultPicks: number[];
-  /** Company files they may ask for (Albert, 2026-12-07: "for the client to select"): names only; the acceptance email attaches the ones ticked. */
+  /** Company files they may ask for (Albert, 2026-12-07: "for the client to select"): names only; the ones ticked come in their own email from the office, after the acceptance email. */
   docs?: { kind: string; title: string }[];
 }) {
   const router = useRouter();
@@ -228,7 +228,7 @@ export function AcceptPanel({
       {docs.length > 0 && (
         <div className="acc-docs">
           <p className="acc-docs-h">
-            Need our paperwork? <span className="sub">Optional. Tick any you&apos;d like and we&apos;ll email them with your accepted quote.</span>
+            Need our paperwork? <span className="sub">Optional. Tick any you&apos;d like and we&apos;ll email them to you separately, so they&apos;re easy to forward.</span>
           </p>
           <FilePicks docs={docs.map((d) => ({ ...d, note: "", chip: "", stale: false }))} picked={wanted} onChange={setWanted} disabled={busy} staff={false} />
         </div>

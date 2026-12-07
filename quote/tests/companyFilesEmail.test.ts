@@ -64,18 +64,19 @@ describe("the popup's request", () => {
 });
 
 describe("the email", () => {
-  it("attaches every file, lists them, carries the note and the Cc, and comes from the sender", () => {
-    const m = companyFilesEmailMessage({ company }, files, { contactId: "ctc1", firstName: "Sam" }, { email: "pat@example.com", firstName: "Pat" }, { emailFrom: "Pat <pat@example.com>", cc: ["office@builder.example"], note: "For the <site> office", quoteNumber: "Q-9001" });
+  it("attaches every file, lists them, carries the note and the Cc, and comes from the office, signed by the company (Albert, 2026-12-07)", () => {
+    const m = companyFilesEmailMessage({ company }, files, { contactId: "ctc1", firstName: "Sam" }, { cc: ["pat@example.com", "office@builder.example"], note: "For the <site> office", quoteNumber: "Q-9001" });
     if (m.type !== "Email") throw new Error("expected an email");
     expect(m.subject).toBe("Titan Flooring: WSIB Clearance Certificate and Commercial Insurance Policy");
     expect(m.attachments).toEqual(files.map((f) => f.url));
-    expect(m.emailCc).toEqual(["office@builder.example"]);
-    expect(m.emailFrom).toBe("Pat <pat@example.com>");
+    expect(m.emailCc).toEqual(["pat@example.com", "office@builder.example"]);
+    expect(m.emailFrom).toBe("Titan Flooring <office@example.com>");
     expect(m.html).toContain("Hi Sam, here are the documents you asked for.");
     expect(m.html).toContain("They&rsquo;re attached to this email as PDFs.");
     expect(m.html).toContain("For the &lt;site&gt; office");
     expect(m.html).toContain("Q-9001");
-    expect(m.html).toContain("Ask for Pat.");
+    expect(m.html).toContain("The Titan Flooring team");
+    expect(m.html).not.toContain("Pat");
     expect(m.html).not.toContain("—");
   });
 

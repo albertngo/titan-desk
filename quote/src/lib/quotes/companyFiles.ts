@@ -7,8 +7,8 @@ import { pickable, type PickDoc } from "@/lib/files/docs";
 import { readFilesEmail, sentWords } from "@/lib/files/emailPlan";
 import { companyDocs } from "@/lib/files/live";
 import { addContactNote, makeConfigured, sendMessage } from "@/lib/make/client";
-import { companyFilesEmailMessage, fromAttempts, noSenderWords } from "@/lib/send/plan";
-import { authorFields, firstNameOf } from "./history";
+import { companyFilesEmailMessage, officeFromAttempts } from "@/lib/send/plan";
+import { authorFields } from "./history";
 import { getQuote } from "./load";
 import { refreshFromGhl } from "./refresh";
 import { letterhead } from "./send";
@@ -17,8 +17,8 @@ import { letterhead } from "./send";
  * Email company files (Albert, 2026-12-07: "a button that will email out to the contact selected files... things from
  * the Company Files (Warranty, Insurance and Terms) section (or others added on later)"; vault
  * `05_decisions/2026-12-07-quote-email-company-files`). The editor's popup: the documents ticked go to the quote's GHL
- * contact as attached PDFs ("PDFs"), Cc'd to any addresses typed, from the person signed in. Site sheets and staff
- * guides are never offered. Afterwards a GHL contact note and an Edit Log line on the version say what went.
+ * contact as attached PDFs ("PDFs"), Cc'd to any addresses typed. From the office, the person signed in cc'd (Albert,
+ * 2026-12-07: so a condo board it is forwarded to replies to the shared inbox). Site sheets and staff guides are never offered. Afterwards a GHL contact note and an Edit Log line on the version say what went.
  */
 
 const REC_ID = /^rec[A-Za-z0-9]{14}$/;
@@ -57,13 +57,16 @@ export async function emailCompanyFiles(versionId: string, raw: unknown): Promis
   if (files.length === 0) return { ok: false, message: "Those files are no longer offered. Reopen the popup and pick again." };
 
   const company = letterhead();
-  const sender = { email: person.email, firstName: firstNameOf(person) };
-  const attempts = fromAttempts(sender, company.email);
-  let last: unknown = attempts.length ? null : new Error(noSenderWords(person.email));
+  const attempts = officeFromAttempts(company.email);
+  if (!attempts.length) return { ok: false, message: "The office email (QUOTE_COMPANY_EMAIL) isn't set for this deployment, so the files can't go from the office. Nothing went." };
+  const office = attempts.at(-1)!;
+  const me = person.email.trim().toLowerCase();
+  const ccAll = [...new Set([...(me !== office ? [me] : []), ...cc.map((c) => c.toLowerCase())])];
+  let last: unknown = null;
   let sentFrom: string | null = null;
   for (const emailFrom of attempts) {
     try {
-      await sendMessage(companyFilesEmailMessage({ company }, files, { contactId, firstName: quote.link.firstName }, sender, { emailFrom, cc, note, quoteNumber: quote.link.quoteNumber }));
+      await sendMessage(companyFilesEmailMessage({ company }, files, { contactId, firstName: quote.link.firstName }, { emailFrom, cc: ccAll, note, quoteNumber: quote.link.quoteNumber }));
       sentFrom = emailFrom;
       last = null;
       break;
@@ -77,7 +80,7 @@ export async function emailCompanyFiles(versionId: string, raw: unknown): Promis
   const words = sentWords(titles, cc);
   const notes: string[] = [];
   try {
-    await addContactNote(contactId, `${words}. From ${sentFrom ?? person.email}, by ${person.email}.${note ? ` Note: ${note}` : ""}`);
+    await addContactNote(contactId, `${words}. From ${sentFrom ?? office}, by ${person.email}${ccAll.length ? `, cc ${ccAll.join(", ")}` : ""}.${note ? ` Note: ${note}` : ""}`);
   } catch {
     notes.push("The GHL contact note couldn't be added.");
   }
@@ -86,5 +89,5 @@ export async function emailCompanyFiles(versionId: string, raw: unknown): Promis
   } catch {
     notes.push("The quote's history didn't record it.");
   }
-  return { ok: true, message: `Sent to ${quote.link.email}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${notes.length ? ` ${notes.join(" ")}` : ""}` };
+  return { ok: true, message: `Sent to ${quote.link.email} from the office${ccAll.length ? ` (cc ${ccAll.join(", ")})` : ""}.${notes.length ? ` ${notes.join(" ")}` : ""}` };
 }

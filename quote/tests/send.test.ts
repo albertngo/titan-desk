@@ -261,7 +261,7 @@ describe("the messages", () => {
   it("never attaches company files: ticked on the Send card they go as a second email with nothing about the quote (Albert, 2026-12-07: \"easy for clients to forward\")", () => {
     expect("attachments" in emailMessage(copy, to)).toBe(false);
     const files = [{ title: "WSIB Clearance Certificate", url: "https://view.example.com/d/x/Titan-WSIB.pdf" }, { title: "Installation Labor Warranty", url: "https://view.example.com/d/y/Titan-Warranty.pdf" }];
-    const m = companyFilesEmailMessage(copy, files, { contactId: to.contactId, firstName: to.firstName }, null, { withQuote: true, quoteNumber: "Q-1" });
+    const m = companyFilesEmailMessage(copy, files, { contactId: to.contactId, firstName: to.firstName }, { withQuote: true, quoteNumber: "Q-1" });
     if (m.type !== "Email") throw new Error();
     expect(m.attachments).toEqual(files.map((f) => f.url));
     expect(m.html).toContain("are our company documents.");

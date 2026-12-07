@@ -283,12 +283,10 @@ describe("the acceptance email and text", () => {
     for (const leak of ["Crew Alpha", "$500.00", "Click install"]) expect(m.html).not.toContain(leak);
   });
 
-  it("attaches and names the company files they asked for at Accept (2026-12-07)", () => {
-    const files = [{ title: "WSIB Clearance Certificate", url: "https://quote.example/d/x/wsib.pdf" }];
-    const m = acceptedEmailMessage(copy, a, { ...to, files }, { etransfer: "deposits@example.com", acceptedWhen: "Tuesday, November 3, 2026 at 2:14 pm" }, { email: "pat.quoter@example.com", firstName: "Pat" });
+  it("never carries company files: the ones asked for at Accept go in their own email from the office (Albert, 2026-12-07)", () => {
+    const m = acceptedEmailMessage(copy, a, to, { etransfer: "deposits@example.com", acceptedWhen: "Tuesday, November 3, 2026 at 2:14 pm" }, { email: "pat.quoter@example.com", firstName: "Pat" });
     if (m.type !== "Email") throw new Error("expected an email");
-    expect(m.attachments).toEqual([to.pdfUrl, to.termsUrl, files[0].url]);
-    expect(m.html).toContain("Your accepted quote, our Project Expectations and our WSIB Clearance Certificate are attached.");
+    expect(m.attachments).toEqual([to.pdfUrl, to.termsUrl]);
   });
 
   it("the text gives the deposit and how to pay it, in GSM-7", () => {
