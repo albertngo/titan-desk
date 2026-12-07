@@ -10,6 +10,7 @@ import { DepositParts } from "@/components/DepositParts";
 import { useFollowViewed, useViewReport } from "@/components/ViewedOptions";
 import { acceptStages, depositSplit, paidOnCompletion, payWords, shownStage, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
 import { hstWhere, partKeys, partWords, type HstOn } from "@/lib/send/copy";
+import { FilePicks } from "./FilePicks";
 
 /**
  * The Accept panel on a customer's quote (Albert, 2026-10-27). The customer picks the option, ticks
@@ -52,6 +53,7 @@ export function AcceptPanel({
   bundle = null,
   terms,
   defaultPicks,
+  docs = [],
 }: {
   token: string;
   /** Opened from the staff app's "Accept with customer": a drawn signature is taken too. */
@@ -66,6 +68,8 @@ export function AcceptPanel({
   terms: { id: string; label: string; href: string };
   /** What starts chosen: an option index per Part. */
   defaultPicks: number[];
+  /** Company files they may ask for (Albert, 2026-12-07: "for the client to select"): names only; the acceptance email attaches the ones ticked. */
+  docs?: { kind: string; title: string }[];
 }) {
   const router = useRouter();
   const [picks, setPicks] = useState<number[]>(defaultPicks);
@@ -73,6 +77,7 @@ export function AcceptPanel({
   const [agreed, setAgreed] = useState(false);
   const [name, setName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
+  const [wanted, setWanted] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const parts = partKeys(options);
@@ -126,7 +131,7 @@ export function AcceptPanel({
   const accept = () => {
     setError(null);
     start(async () => {
-      const r = await acceptAction(token, { optionIndexes: picks, addOns: ticked, name: name.trim(), terms: agreed, termsId: terms.id, signature }, store);
+      const r = await acceptAction(token, { optionIndexes: picks, addOns: ticked, name: name.trim(), terms: agreed, termsId: terms.id, signature, docs: wanted }, store);
       if (r.ok) router.refresh();
       else setError(r.message);
     });
@@ -220,6 +225,14 @@ export function AcceptPanel({
         ))}
       </dl>
       <p className="acc-note">{paidOnCompletion(shown) ? "Nothing is due today. Payment is due when the work is done." : "Nothing is final until the deposit is in. We send you the details the moment you accept."}</p>
+      {docs.length > 0 && (
+        <div className="acc-docs">
+          <p className="acc-docs-h">
+            Need our paperwork? <span className="sub">Optional. Tick any you&apos;d like and we&apos;ll email them with your accepted quote.</span>
+          </p>
+          <FilePicks docs={docs.map((d) => ({ ...d, note: "", chip: "", stale: false }))} picked={wanted} onChange={setWanted} disabled={busy} staff={false} />
+        </div>
+      )}
       <label className="acc-terms">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         <span>

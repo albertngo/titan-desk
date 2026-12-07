@@ -128,6 +128,13 @@ describe("what may be accepted", () => {
     expect(p({ optionIndexes: [1], addOns: addOnsOf(copy, 0).map((a) => a.key) })).toMatch(/isn't on the options you chose/);
   });
 
+  it("reads the company files asked for at Accept as known kinds only (2026-12-07)", () => {
+    expect(readAcceptInput({ optionIndex: 0, docs: ["wsib", "wsib", "insurance", "../etc", 5] })?.docs).toEqual(["wsib", "insurance"]);
+    const ctx = { now: NOW, terms: TERMS, method: "link" as const, recordedBy: null, userAgent: null };
+    expect(buildAcceptance(copyOf(), input({ docs: ["wsib"] }), ctx).docs).toEqual(["wsib"]);
+    expect(buildAcceptance(copyOf(), input(), ctx)).not.toHaveProperty("docs");
+  });
+
   it("reads only what it expects from the request", () => {
     expect(readAcceptInput(null)).toBeNull();
     expect(readAcceptInput({ optionIndex: "0" })).toBeNull();
@@ -140,6 +147,7 @@ describe("what may be accepted", () => {
       termsId: null,
       signature: null,
       reason: null,
+      docs: [],
     });
     expect(readAcceptInput({ optionIndex: 0, termsId: "recTermsAAAAAAAAA" })?.termsId).toBe("recTermsAAAAAAAAA");
     expect(readAcceptInput({ optionIndex: 0, termsId: "'; DROP" })?.termsId).toBeNull();
@@ -273,6 +281,14 @@ describe("the acceptance email and text", () => {
     expect(m.attachments).toEqual([to.pdfUrl, to.termsUrl]);
     // No internal figure: the contractor and the line cost (5 a sq ft) never reach it.
     for (const leak of ["Crew Alpha", "$500.00", "Click install"]) expect(m.html).not.toContain(leak);
+  });
+
+  it("attaches and names the company files they asked for at Accept (2026-12-07)", () => {
+    const files = [{ title: "WSIB Clearance Certificate", url: "https://quote.example/d/x/wsib.pdf" }];
+    const m = acceptedEmailMessage(copy, a, { ...to, files }, { etransfer: "deposits@example.com", acceptedWhen: "Tuesday, November 3, 2026 at 2:14 pm" }, { email: "pat.quoter@example.com", firstName: "Pat" });
+    if (m.type !== "Email") throw new Error("expected an email");
+    expect(m.attachments).toEqual([to.pdfUrl, to.termsUrl, files[0].url]);
+    expect(m.html).toContain("Your accepted quote, our Project Expectations and our WSIB Clearance Certificate are attached.");
   });
 
   it("the text gives the deposit and how to pay it, in GSM-7", () => {

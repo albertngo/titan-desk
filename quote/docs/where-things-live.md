@@ -2233,6 +2233,30 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `src/lib/files/live.ts` reads both (staff deployment only, read only, kept a minute, unreadable = none), and
   `/files/<kind>` serves one by its kind on that list, fetching the PDF fresh from Airtable's file host. The warranty v1.1
   and the commercial policy committed earlier the same day were removed from `quote/sheets/`.
+- **Email company files (Albert, 2026-12-07: "a button that will email out to the contact selected files... things
+  from the Company Files (Warranty, Insurance and Terms) section (or others added on later). Site Sheets and Staff
+  Guides can be left out"; "PDFs"; "whatever is there is ok"; "in the quote manual / quote when accepting for the client
+  to select / outside on main edit screen (popup modal)"; vault `05_decisions/2026-12-07-quote-email-company-files`).**
+  The list is always the live "Warranty, insurance & terms" group (`pickable()` in `src/lib/files/docs.ts`), so a file
+  saved into the OneDrive folder later appears by itself; a Hidden row never does. Nothing starts ticked. A WSIB
+  certificate saved over 90 days ago (`WSIB_FRESH_DAYS`) is flagged to staff, not blocked. Three places:
+  1. **The popup**, **Email company files…** in the editor header's ⋯ menu (`quoteMoreItems()`: any quote on a GHL
+     contact), on a phone a button in the Job card (`EmailFilesButton`). `src/components/EmailFiles.tsx`: To (the GHL
+     contact, read fresh at send), an optional Cc box (up to 3 addresses), the ticks, an optional note.
+     `emailCompanyFiles()` in `src/lib/quotes/companyFiles.ts` sends `companyFilesEmailMessage()` from the person signed
+     in (`fromAttempts()`), then adds a GHL contact note and an Edit Log line on the version.
+  2. **The Send card**, **Attach company files** under the email channel, on a first send (not a change, not Mark as
+     sent). The quote email attaches them and says "Our … are attached."; the Edit Log says which went.
+  3. **The customer's Accept** (`AcceptPanel`, "Need our paperwork?"): the names only (`docChoices()` in
+     `src/lib/files/live.ts`, customer deployment, without the Project Expectations, which always go). The kinds go back
+     in the Accept request (`readAcceptInput()` → `Acceptance.docs`), and `record.ts` attaches the newest of each to the
+     acceptance email. One that can't be attached is left out; the acceptance never waits on it.
+  **The attachments are links GHL fetches**, so each needs a lasting address: `/d/<ref>-<signature>/<file name>.pdf` on
+  the customer deployment (`fileLink()` in `src/lib/files/token.ts`). The ref is the row (`c` + Company Files id, `t` +
+  Terms Versions id), signed with `QUOTE_GALLERY_KEY` under a `file:` prefix (the gallery's key, already on both
+  deployments). `filePdfUrl()` in `src/lib/files/serve.ts` checks the signature, refuses a row ticked Hidden, and the
+  route streams the PDF fresh from Airtable's file host. Without the key or `QUOTE_CUSTOMER_URL` nothing is sent and the
+  sender is told. This is the stated exception to "never an attachment" (2026-10-27) for company files.
 - **Report a bug (2026-10-28).** The header's Report a bug (staff only, hidden in Customer view and
   until `NOTION_BUG_TOKEN` is set) posts a summary, an urgency and up to five screenshots (shrunk in
   the browser to stay under Vercel's 4.5 MB body limit) to `/api/bug`. That signed-in route makes

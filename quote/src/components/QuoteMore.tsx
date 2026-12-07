@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { requestJobFilesAction } from "@/app/q/[id]/actions";
 import type { QuoteMoreItem } from "@/lib/quotes/moreMenu";
 import { DeleteQuote } from "./DeleteQuote";
+import { EmailFiles } from "./EmailFiles";
 
 /**
  * The editor header's ⋯ menu (Albert, 2026-11-30: "go with option 2"; vault
@@ -18,6 +19,7 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
   const [busy, start] = useTransition();
   const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -75,6 +77,20 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
                 {said?.ok ? "CompanyCam + folder asked for" : "Create CompanyCam + folder"}
               </button>
             )}
+            {items.includes("emailFiles") && (
+              <button
+                type="button"
+                className="acct-item"
+                role="menuitem"
+                title="Email the contact the WSIB certificate, insurance, warranty or other company files, attached as PDFs"
+                onClick={() => {
+                  setOpen(false);
+                  setEmailing(true);
+                }}
+              >
+                Email company files…
+              </button>
+            )}
             {items.includes("delete") && (
               <button
                 type="button"
@@ -94,6 +110,7 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
       </div>
       {said && <p className={said.ok ? "note jf-note" : "note jf-note bad"} role="status">{said.message}</p>}
       {deleting && <DeleteQuote versionId={versionId} onClose={() => setDeleting(false)} />}
+      {emailing && <EmailFiles versionId={versionId} onClose={() => setEmailing(false)} />}
     </>
   );
 }

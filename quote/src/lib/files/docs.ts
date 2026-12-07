@@ -25,7 +25,47 @@ export type LiveDoc = {
   downloadName: string;
   /** Airtable's address for the PDF: expires within hours, fetched only by our server. */
   pdfUrl: string;
+  /**
+   * The row it came from (2026-12-07, for emailing it): `c` and a Company Files row id, or `t` and a Terms Versions row
+   * id for the Project Expectations. A signed file link names this, never the document's address.
+   */
+  ref: string;
+  /** When it was saved (ISO), for the WSIB warning. */
+  savedAt: string;
 };
+
+/** A document as the pickers show it (2026-12-07): no address, nothing to sign. */
+export type PickDoc = { kind: string; title: string; note: string; chip: string; stale: boolean };
+
+/** A WSIB clearance certificate lasts about 90 days, so one saved longer ago than this is flagged before it goes out. */
+export const WSIB_FRESH_DAYS = 90;
+
+/** The documents a picker offers: every live one, the WSIB certificate flagged when it is likely expired. */
+export function pickable(docs: readonly LiveDoc[], now: number = Date.now()): PickDoc[] {
+  return docs.map((d) => ({
+    kind: d.kind,
+    title: d.title,
+    note: d.note,
+    chip: d.chip,
+    stale: d.kind === "wsib" && now - new Date(d.savedAt).getTime() > WSIB_FRESH_DAYS * 86_400_000,
+  }));
+}
+
+/** The kinds asked for, as the server will trust them: known shapes only, no repeats, at most 12. */
+export function readKinds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((k): k is string => typeof k === "string" && /^[a-z0-9-]{1,80}$/.test(k)))].slice(0, 12);
+}
+
+/** The live documents for the kinds asked for, in menu order; a kind no longer offered is dropped. */
+export function docsFor(docs: readonly LiveDoc[], kinds: readonly string[]): LiveDoc[] {
+  return docs.filter((d) => kinds.includes(d.kind));
+}
+
+/** "WSIB Clearance Certificate, Installation Labor Warranty and Commercial Insurance Policy". */
+export function titlesList(titles: readonly string[]): string {
+  return titles.length > 1 ? `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}` : (titles[0] ?? "");
+}
 
 export const LIVE_GROUP: FileGroup = "Warranty, insurance & terms";
 
@@ -65,14 +105,14 @@ export function savedOn(iso: string, now: number = Date.now()): string | null {
 const torontoDay = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
-function entry(kind: string, title: string, note: string, modifiedAt: string, pdfUrl: string, now: number): LiveDoc | null {
+function entry(kind: string, title: string, note: string, modifiedAt: string, pdfUrl: string, ref: string, now: number): LiveDoc | null {
   const chip = savedOn(modifiedAt, now);
   if (!chip) return null;
-  return { kind, title, note, group: LIVE_GROUP, chip, pdfUrl, downloadName: `Titan-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "")}-${torontoDay(modifiedAt)}.pdf` };
+  return { kind, title, note, group: LIVE_GROUP, chip, pdfUrl, ref, savedAt: modifiedAt, downloadName: `Titan-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "")}-${torontoDay(modifiedAt)}.pdf` };
 }
 
 /** The newest offerable row of each document, the Project Expectations first, then the known ones, then the rest by name. */
-export function liveDocs(rows: readonly DocRow[], expectations: { modifiedAt: string; pdfUrl: string } | null, now: number = Date.now()): LiveDoc[] {
+export function liveDocs(rows: readonly DocRow[], expectations: { id: string; modifiedAt: string; pdfUrl: string } | null, now: number = Date.now()): LiveDoc[] {
   const best = new Map<string, DocRow>();
   for (const r of rows) {
     if (r.hidden || !r.pdfUrl || !savedOn(r.modifiedAt)) continue;
@@ -82,12 +122,12 @@ export function liveDocs(rows: readonly DocRow[], expectations: { modifiedAt: st
   }
   const out: LiveDoc[] = [];
   if (expectations) {
-    const e = entry(EXPECTATIONS.kind, EXPECTATIONS.title, EXPECTATIONS.note, expectations.modifiedAt, expectations.pdfUrl, now);
+    const e = entry(EXPECTATIONS.kind, EXPECTATIONS.title, EXPECTATIONS.note, expectations.modifiedAt, expectations.pdfUrl, `t${expectations.id}`, now);
     if (e) out.push(e);
   }
   for (const [kind, r] of best) {
     const known = KNOWN.find((k) => k.kind === kind);
-    const e = entry(kind, known?.title ?? bare(r.fileName), known?.note ?? "From the Warranty and Insurance folder", r.modifiedAt, r.pdfUrl as string, now);
+    const e = entry(kind, known?.title ?? bare(r.fileName), known?.note ?? "From the Warranty and Insurance folder", r.modifiedAt, r.pdfUrl as string, `c${r.id}`, now);
     if (e) out.push(e);
   }
   const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);

@@ -258,6 +258,15 @@ describe("the messages", () => {
     expect(m.html).toContain("November 14, 2026");
   });
 
+  it("attaches only the company files ticked on the Send card, and says so (Albert, 2026-12-07: \"PDFs\")", () => {
+    const files = [{ title: "WSIB Clearance Certificate", url: "https://view.example.com/d/x/Titan-WSIB.pdf" }, { title: "Installation Labor Warranty", url: "https://view.example.com/d/y/Titan-Warranty.pdf" }];
+    const m = emailMessage(copy, to, null, { files });
+    if (m.type !== "Email") throw new Error();
+    expect(m.attachments).toEqual(files.map((f) => f.url));
+    expect(m.html).toContain("Our WSIB Clearance Certificate and Installation Labor Warranty are attached.");
+    expect("attachments" in emailMessage(copy, to, null, { files: [] })).toBe(false);
+  });
+
   it("gives one option's price and sends them to the page for what it includes (Albert, 2026-10-31)", () => {
     const q = quote({ basis: "Preliminary", link: { ...quote().link!, projectTiming: "Within 1 month" } });
     q.options[0].lines.push(line({ section: "Stairs", lineType: "Stairs", sourceKind: "manual", sourceId: null, hasSource: false, description: "Townhome – Vinyl treads", uom: "flat", qty: 1, unitPrice: 1500, unitPriceSnap: null, unitCostSnap: null, contractor: null }));

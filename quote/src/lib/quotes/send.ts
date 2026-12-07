@@ -31,6 +31,8 @@ import { fingerprint } from "./savePlan";
 import { changeOptions, externalFor, pushExternal } from "./externalCosts";
 import { assignedBefore, fillOnChange } from "./wonFill";
 import { after } from "next/server";
+import { readKinds } from "@/lib/files/docs";
+import { attachedFiles } from "@/lib/files/attach";
 import type { Quote, ResendResult, SendResult } from "./types";
 import { ids, str } from "./values";
 
@@ -79,7 +81,7 @@ export async function officeSendsFrom(): Promise<OfficeFrom> {
 }
 
 /** The letterhead printed on every quote, from this deployment's settings (no real details live in the repo). */
-function letterhead(): Letterhead {
+export function letterhead(): Letterhead {
   const v = (k: string) => process.env[k]?.trim() || null;
   return {
     name: v("QUOTE_COMPANY_NAME") ?? "Titan Flooring",
@@ -302,7 +304,7 @@ export async function previewEmail(versionId: string, validUntil?: string, itemi
   return m.type === "Email" ? m.html : null;
 }
 
-function readInput(raw: unknown): { base: string; validUntil: string | null; channels: Channels; itemised: boolean; pdf: boolean; optionIds: string[] | null; range: boolean; staffNote: string | null } | null {
+function readInput(raw: unknown): { base: string; validUntil: string | null; channels: Channels; itemised: boolean; pdf: boolean; optionIds: string[] | null; range: boolean; staffNote: string | null; files: string[] } | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const ch = (r.channels ?? {}) as Record<string, unknown>;
@@ -310,7 +312,7 @@ function readInput(raw: unknown): { base: string; validUntil: string | null; cha
   // Lump sum unless the sender chose the breakdown (2026-10-22). A null date is a preliminary's; sendProblems refuses it on anything else.
   // `range` (2026-10-27): a preliminary goes as a range unless the sender says false, so a missing value is the range.
   // `pdf` (2026-10-27): the quote page offers the PDF only when the sender ticked it; it is never attached to the email.
-  return { base: r.base, validUntil: typeof r.validUntil === "string" ? r.validUntil : null, channels: { email: ch.email === true, sms: ch.sms === true }, itemised: r.itemised === true, pdf: r.pdf === true, optionIds: r.optionIds === undefined || r.optionIds === null ? null : (parseOptionIds(r.optionIds) ?? []), range: r.range !== false, staffNote: cleanStaffNote(r.staffNote) };
+  return { base: r.base, validUntil: typeof r.validUntil === "string" ? r.validUntil : null, channels: { email: ch.email === true, sms: ch.sms === true }, itemised: r.itemised === true, pdf: r.pdf === true, optionIds: r.optionIds === undefined || r.optionIds === null ? null : (parseOptionIds(r.optionIds) ?? []), range: r.range !== false, staffNote: cleanStaffNote(r.staffNote), files: readKinds(r.files) };
 }
 
 type SendFields = NonNullable<ReturnType<typeof readInput>>;
@@ -364,6 +366,10 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   if (!built.ok) return { ok: false, message: built.message };
   const { validUntil, prelim, itemised, copy, text, token, link } = built;
   const contactId = quote.link!.ghlContactId!;
+  // Company files ticked on the Send card (Albert, 2026-12-07): attached to the email as PDFs, never to a change or the
+  // text. Worked out before the version locks, so a file that can't be attached stops the send instead of going without it.
+  const attach = input.channels.email && !copy.change ? await attachedFiles(input.files) : { files: [], missing: [] };
+  if (attach.missing.length) return { ok: false, message: `Not sent: ${attach.missing.join(", ")} can't be attached on this deployment (the file links aren't set up). Untick it, or ask Albert.` };
 
   // Locked and live before anything leaves: the link works the moment a message lands.
   await updateRecord(T.versions, quote.id, {
@@ -395,7 +401,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
         await sendMessage(
           copy.change
             ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom })
-            : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online }),
+            : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online, files: attach.files }),
         );
         sentTo.push("Email");
         sentFrom = emailFrom;
@@ -447,7 +453,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   }
 
   try {
-    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
+    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${sentTo.includes("Email") && attach.files.length ? `, with ${attach.files.map((f) => f.title).join(", ")} attached` : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
     await updateRecord(T.versions, quote.id, { [VERSION.sentTo]: sentTo.join(", "), ...authorFields(actor, new Date(), withNote(picked.as ? `${how}, as ${person.email}` : how, input.staffNote), quote.editLog) });
   } catch {
     notes.push("Airtable didn't record how it was sent.");

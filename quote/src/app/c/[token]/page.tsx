@@ -109,6 +109,7 @@ export default async function CustomerQuotePage({ params, searchParams }: { para
               bundle={offeredBundle(copy)}
               terms={{ id: terms.id, label: termsLabel(terms.on), href: termsHref(token) }}
               defaultPicks={defaults}
+              docs={found.docs}
             />
           ) : null
         }

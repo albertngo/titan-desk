@@ -21,6 +21,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-07",
+    kind: "new",
+    title: "Email company files to a customer",
+    details: [
+      "On a quote, the ⋯ menu beside Discard has Email company files (on a phone, it's in the Job card). Tick the WSIB certificate, the insurance policy, the labour warranty, the Project Expectations or anything else under Warranty, insurance & terms, add a Cc or a short note if you like, and press Send. They go from your email address as PDF attachments, and a note goes on the GHL contact.",
+      "The Send card has Attach company files too: tick any to send them with the quote email.",
+      "When a customer accepts online, they can tick the papers they need, and those come attached to their acceptance email.",
+      "Anything new saved into the Warranty and Insurance folder in OneDrive shows up in these lists by itself. A WSIB certificate saved over 90 days ago is flagged, since it has probably expired.",
+    ],
+  },
+  {
     date: "2026-12-06",
     kind: "new",
     title: "Won jobs fill their Notion project from the quote",

@@ -14,6 +14,7 @@ import { customerUrl, etransferEmail, staffQuoteLink } from "./settings";
 import { acceptTerms, type LiveTerms } from "./live";
 import { TERMS_PDF } from "./terms";
 import { syncPosCustomers } from "@/lib/quotes/pos";
+import { attachedFiles } from "@/lib/files/attach";
 
 /**
  * Carrying out an acceptance (Albert, 2026-10-27). Reached only from src/lib/accept/accept.ts (the
@@ -215,13 +216,16 @@ export async function handOff(versionId: string): Promise<Handoff> {
     // go by text along with the link, and "email is the same"), not only the channels the quote first went out by.
     // The version they agreed to, served by their own link (src/app/c/[token]/[file]/route.ts).
     const termsUrl = a.termsId ? `${links.link}/${TERMS_PDF}` : null;
+    // The company files they ticked at Accept (Albert, 2026-12-07), the newest of each, attached as PDFs. One that can't
+    // be attached is left out; the acceptance never waits on it.
+    const asked = a.docs?.length ? await attachedFiles(a.docs).catch(() => ({ files: [], missing: [] })) : { files: [], missing: [] };
     if (t.quote?.email && !told.includes("Email")) {
       // From the person who sent the version and no one else (2026-11-05), so the address matches the name signing it.
       const attempts = acceptedFromAttempts(sender, t.copy.company.email);
       let last: unknown = attempts.length ? null : new Error(noSenderWords(sender?.email ?? "this sender"));
       for (const emailFrom of attempts) {
         try {
-          await sendMessage(acceptedEmailMessage(t.copy, a, { contactId, firstName: t.quote.firstName, link: links.link, pdfUrl: links.pdfUrl, termsUrl }, { etransfer, acceptedWhen: acceptedWhen(a.at) }, sender, { emailFrom }));
+          await sendMessage(acceptedEmailMessage(t.copy, a, { contactId, firstName: t.quote.firstName, link: links.link, pdfUrl: links.pdfUrl, termsUrl, files: asked.files }, { etransfer, acceptedWhen: acceptedWhen(a.at) }, sender, { emailFrom }));
           told.push("Email");
           last = null;
           break;

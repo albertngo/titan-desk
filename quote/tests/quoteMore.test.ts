@@ -9,15 +9,18 @@ const q = (over: Partial<Parameters<typeof quoteMoreItems>[0]> = {}) => ({ optio
 
 describe("the ⋯ menu's items", () => {
   it("holds Duplicate quote when the version has options, and Create CompanyCam + folder when the job has neither", () => {
-    expect(quoteMoreItems(q())).toEqual(["duplicate", "jobFiles"]);
+    expect(quoteMoreItems(q())).toEqual(["duplicate", "jobFiles", "emailFiles"]);
   });
   it("leaves Duplicate out for a version with no options", () => {
-    expect(quoteMoreItems(q({ optionCount: 0 }))).toEqual(["jobFiles"]);
+    expect(quoteMoreItems(q({ optionCount: 0 }))).toEqual(["jobFiles", "emailFiles"]);
   });
   it("leaves Create CompanyCam + folder out once the job has a folder or a CompanyCam project, or no GHL contact", () => {
-    expect(quoteMoreItems(q({ folderUrl: "https://example.com/folder" }))).toEqual(["duplicate"]);
-    expect(quoteMoreItems(q({ companyCamUrl: "https://app.companycam.com/projects/1" }))).toEqual(["duplicate"]);
+    expect(quoteMoreItems(q({ folderUrl: "https://example.com/folder" }))).toEqual(["duplicate", "emailFiles"]);
+    expect(quoteMoreItems(q({ companyCamUrl: "https://app.companycam.com/projects/1" }))).toEqual(["duplicate", "emailFiles"]);
     expect(quoteMoreItems(q({ ghlContactId: null }))).toEqual(["duplicate"]);
+  });
+  it("offers Email company files on any quote with a GHL contact (2026-12-07)", () => {
+    expect(quoteMoreItems(q({ folderUrl: "https://example.com/folder", optionCount: 0 }))).toEqual(["emailFiles"]);
   });
   it("is empty when neither applies, so there is no ⋯", () => {
     expect(quoteMoreItems(q({ optionCount: 0, ghlContactId: null }))).toEqual([]);
