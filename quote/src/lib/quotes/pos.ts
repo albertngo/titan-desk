@@ -1,19 +1,22 @@
 import "server-only";
 import { getRecord, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
-import { getContact, ghlConfigured, opportunitiesForContact } from "@/lib/ghl/client";
+import { getContact, ghlConfigured } from "@/lib/ghl/client";
 import { posConfigured, posRequest } from "@/lib/make/client";
-import { buildCustomer, createdId, firstMatch, hikeBody, isWonContact, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
+import { buildCustomer, createdId, createdRow, customerCode, firstMatch, firstRow, hikeBody, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
 import { settings } from "@/lib/settings/settings";
 import { str } from "./values";
 
 /**
  * POS customers (Albert, 2026-11-23; vault 05_decisions/2026-11-23-quote-pos-customers). Called when a quote is
- * accepted (src/lib/accept/record.ts) and when a quote is started for a contact who is already won
- * (src/lib/quotes/start.ts, `onlyIfWon`). Writes only the quote's POS Customers cell and Notes. Never throws: a
- * failure is noted on the quote and the next trigger tries again for the system that failed.
+ * created (src/lib/quotes/start.ts and src/lib/quotes/booking.ts, `created`) and when one is accepted
+ * (src/lib/accept/record.ts): Lightspeed, then Hike, for every quote (Albert, 2026-12-07; vault
+ * 05_decisions/2026-12-07-lightspeed-customer-on-every-quote and 2026-12-07-hike-every-quote-with-ls-code). A Hike
+ * customer it creates carries the Lightspeed customer code, so Hike waits while Lightspeed is on and not done yet.
+ * Writes only the quote's POS Customers cell and Notes. Never throws: a failure is noted on the quote and the next
+ * trigger tries again for the system that failed.
  */
-export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: boolean } = {}): Promise<void> {
+export async function syncPosCustomers(quoteId: string, opts: { created?: boolean } = {}): Promise<void> {
   try {
     if (!posConfigured()) return;
     const s = await settings();
@@ -21,15 +24,12 @@ export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: bool
     const q = await getRecord(T.quotes, quoteId);
     const f = q.fields;
     const contactId = str(f[QUOTE.ghlContactId]);
-    if (!contactId) return;
+    // A quote started before its GHL contact exists still has the name, email and phone typed on it.
+    if (!contactId && !opts.created) return;
     const state = parseState(f[QUOTE.posCustomers]);
     const systems = todo(state, on);
     if (!systems.length) return;
-    if (opts.onlyIfWon) {
-      if (!ghlConfigured()) return;
-      if (!isWonContact(await opportunitiesForContact(contactId))) return;
-    }
-    const contact = ghlConfigured() ? await getContact(contactId).catch(() => null) : null;
+    const contact = contactId && ghlConfigured() ? await getContact(contactId).catch(() => null) : null;
     const customer = buildCustomer({
       firstName: contact?.firstName ?? str(f[QUOTE.firstName]),
       lastName: contact?.lastName ?? str(f[QUOTE.lastName]),
@@ -45,11 +45,15 @@ export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: bool
     if (!customer) {
       for (const system of systems) results.push({ system, ok: false, message: "no name, or no email or phone" });
     } else {
-      // One at a time: Lightspeed first, then Hike. One failing never stops the other.
+      // One at a time: Lightspeed first, then Hike. A Lightspeed failure holds Hike back (it needs the code); nothing else does.
       for (const system of systems) {
+        if (system === "hike" && on.lightspeed && !state.lightspeed) {
+          results.push({ system, ok: false, message: "waiting for the Lightspeed customer code" });
+          continue;
+        }
         try {
-          const r = await findOrCreate(system, customer);
-          state[system] = { id: r.id, how: r.how, at: new Date().toISOString() };
+          const r = await findOrCreate(system, customer, state.lightspeed?.code ?? null);
+          state[system] = { id: r.id, how: r.how, at: new Date().toISOString(), ...(r.code ? { code: r.code } : {}) };
           results.push({ system, ok: true, how: r.how });
         } catch (e) {
           results.push({ system, ok: false, message: e instanceof Error ? e.message.slice(0, 120) : "error" });
@@ -71,16 +75,18 @@ export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: bool
 const HIKE_PAGE = 100;
 const HIKE_MAX_PAGES = 80;
 
-async function findOrCreate(system: PosSystem, c: PosCustomer): Promise<{ id: string; how: "created" | "linked" }> {
+type Found = { id: string; how: "created" | "linked"; code?: string | null };
+
+async function findOrCreate(system: PosSystem, c: PosCustomer, lsCode: string | null): Promise<Found> {
   if (system === "lightspeed") {
     for (const query of lightspeedQueries(c)) {
       const data = (await posRequest("ls_search", { query })) as { data?: unknown } | null;
-      const hit = firstMatch(data?.data, c);
-      if (hit) return { id: hit, how: "linked" };
+      const hit = firstRow(data?.data, c);
+      if (hit) return { id: String(hit.id), how: "linked", code: customerCode(hit) };
     }
-    const id = createdId(await posRequest("ls_create", { body: lightspeedBody(c) }));
-    if (!id) throw new Error("Lightspeed didn't return the new customer's id");
-    return { id, how: "created" };
+    const row = createdRow(await posRequest("ls_create", { body: lightspeedBody(c) }));
+    if (!row) throw new Error("Lightspeed didn't return the new customer's id");
+    return { id: String(row.id), how: "created", code: customerCode(row) };
   }
   // Hike has no search: read every customer (Albert, 2026-11-23, "Scan all customers").
   // Page by Hike's own `next` link ("?page_size=100&Skip_count=…"), so its paging rule is Hike's, not a guess.
@@ -99,7 +105,7 @@ async function findOrCreate(system: PosSystem, c: PosCustomer): Promise<{ id: st
     query = next;
   }
   if (!complete) throw new Error("Hike's customer list was too long to check, so nothing was created");
-  const id = createdId(await posRequest("hike_create", { body: hikeBody(c) }));
+  const id = createdId(await posRequest("hike_create", { body: hikeBody(c, lsCode) }));
   if (!id) throw new Error("Hike didn't return the new customer's id");
   return { id, how: "created" };
 }
