@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
+    kind: "changed",
+    title: "Company files: the Installation Labor Warranty is now v1.2",
+    details: [
+      "The labour warranty under Warranty, insurance & terms is now v1.2. It adds a section on acclimation: our flooring sits at least 96 hours in our climate-controlled warehouse before delivery, and the customer keeps the home at 16-27 °C and 35-55% humidity (or the manufacturer's narrower range).",
+      "It also adds that minor creaking and small floor movement are normal and not covered. A screw-down reduces noise but doesn't remove it, and without a full screw-down, noise from the subfloor or framing isn't covered.",
+    ],
+  },
+  {
+    date: "2026-12-07",
     kind: "new",
     title: "Sending a quote puts you on the GHL contact",
     details: [
