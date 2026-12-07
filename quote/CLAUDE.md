@@ -219,8 +219,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    called only from `src/lib/quotes/pos.ts` (on acceptance, and whenever a quote is created, by a start or a booking: Lightspeed and Hike for every new quote, Albert 2026-12-07, vault `05_decisions/2026-12-07-lightspeed-customer-on-every-quote` and `2026-12-07-hike-every-quote-with-ls-code`; run with `after()`; a Hike customer it creates carries the Lightspeed `customer_code`, so Hike waits until Lightspeed is done). Make (scenario
    5060817) only passes four requests on: `ls_search`, `ls_create`, `hike_page` and `hike_create`, its filters checking the
    key and refusing a create body carrying an id. The app does the matching (`src/lib/pos/plan.ts`): Lightspeed by search,
-   email then phone; Hike by reading every customer page by page (no search in Hike's API; Albert chose the scan, vault
-   `05_decisions/2026-11-23-hike-customer-scan`). A hit is linked; only a miss is created; never an update, merge or
+   email then phone; Hike by its list's `Filter` (email, then the Lightspeed code, then last name, comparing the phone
+   in the app: Hike's Filter never matches a phone; Albert, 2026-12-07, vault `05_decisions/2026-12-07-hike-search-not-scan`,
+   replacing the full scan of `2026-11-23-hike-customer-scan`). A hit is linked; only a miss is created; never an update, merge or
    delete. Ids land in Quotes → POS Customers. Switches: Settings, POS customers.
    Set those two variables only after the scenario is switched on: a request to a scenario
    that is off waits in Make's queue and would run later. **A +C/O credit's Lightspeed return (Albert, 2026-12-06):** the same

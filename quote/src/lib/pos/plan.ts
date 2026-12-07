@@ -5,8 +5,9 @@
  * systems still need doing. Tested in tests/pos.test.ts. The sending is src/lib/quotes/pos.ts.
  *
  * The matching happens here, not in Make (2026-11-23): Make only passes on a Lightspeed search, a page of Hike's customer
- * list (Hike has no search; Albert chose to scan every customer, vault 05_decisions/2026-11-23-hike-customer-scan), and
- * a create. A hit is linked and never edited; only a miss is created, and a create never carries an id, so Hike's
+ * list, and a create. Hike's list takes a `Filter` (name, email, customer code; never phone, tested 2026-12-07), so Hike
+ * is searched by email, then the Lightspeed code, then last name, and the phone is compared here (Albert, 2026-12-07;
+ * vault 05_decisions/2026-12-07-hike-search-not-scan, replacing the full scan of 2026-11-23-hike-customer-scan). A hit is linked and never edited; only a miss is created, and a create never carries an id, so Hike's
  * createOrUpdate can only create.
  */
 
@@ -128,6 +129,30 @@ export const firstMatch = (rows: unknown, c: PosCustomer): string | null => idOf
 export function customerCode(row: unknown): string | null {
   const v = row && typeof row === "object" ? (row as Row).customer_code : null;
   return typeof v === "string" && v.trim() ? v.trim() : null;
+}
+
+/** One Hike search: the Filter term, and whether a hit on it is the customer by its Lightspeed code. */
+export type HikeSearch = { term: string; byCode: boolean };
+
+/** Hike's searches, in order: email, the Lightspeed customer code, last name (first name when there is none). */
+export function hikeSearches(c: PosCustomer, lsCode?: string | null): HikeSearch[] {
+  const out: HikeSearch[] = [];
+  if (c.email) out.push({ term: c.email, byCode: false });
+  if (lsCode) out.push({ term: lsCode, byCode: true });
+  const name = c.lastName || c.firstName;
+  if (name) out.push({ term: name, byCode: false });
+  return out;
+}
+
+/** One page of a Hike search, as the query string Make passes on. */
+export const hikeQuery = (term: string, skip: number, size: number) => `page_size=${size}&skip_count=${skip}&Filter=${encodeURIComponent(term)}`;
+
+/** The id of the Hike row that is this customer: same Lightspeed code (on a code search), or same email or phone. */
+export function hikeMatch(rows: unknown, c: PosCustomer, s: HikeSearch): string | null {
+  if (s.byCode && Array.isArray(rows)) {
+    for (const r of rows) if (customerCode(r) === s.term && idOf((r as Row).id)) return idOf((r as Row).id);
+  }
+  return firstMatch(rows, c);
 }
 
 /** Lightspeed X-Series POST /api/2.0/customers. No id, ever. */
