@@ -69,6 +69,8 @@ function toContact(c: Record<string, unknown>): GhlContact {
     postalCode: s(c.postalCode),
     origin: customValue(c.customFields, CONTACT_ORIGIN_FIELD),
     source: s(c.source),
+    assignedTo: s(c.assignedTo),
+    followers: Array.isArray(c.followers) ? (c.followers as unknown[]).filter((f): f is string => typeof f === "string" && f.trim() !== "") : [],
   };
 }
 

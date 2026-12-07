@@ -15,9 +15,10 @@ import { cleanPayments } from "@/lib/billing/doc";
 import { paymentsReaderOn, projectPayments } from "@/lib/notion/payments";
 import { buildContract, buildValue } from "@/lib/link/ghlRequest";
 import { sentValue } from "./group";
-import { addContactNote, makeConfigured, sendMessage, sendToGhl, setFollowUpTags } from "@/lib/make/client";
+import { addContactNote, makeConfigured, sendMessage, sendToGhl, setContactOwner, setFollowUpTags } from "@/lib/make/client";
+import { assignBody, followBody, ownerMissedWords, ownerStep } from "@/lib/send/owner";
 import { acceptedPdfName, COPY_MAX_CHARS, customerCopy, offersPdf, parseCopy, pdfName, serializeCopy, torontoToday, type CustomerCopy, type Letterhead } from "@/lib/send/copy";
-import { ghlConfigured, locationUsers } from "@/lib/ghl/client";
+import { getContact, ghlConfigured, locationUsers } from "@/lib/ghl/client";
 import { quoterAllowlist } from "@/lib/access";
 import { canMarkSent, lastSentOf, lastSentWay, MARKED_SENT, resolveSender, sendAsChoices, type LastSentWay, type SendAsChoice } from "@/lib/send/sendAs";
 import { settings } from "@/lib/settings/settings";
@@ -480,6 +481,8 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   } catch {
     notes.push("Airtable didn't record how it was sent.");
   }
+  // The sender on the contact (Albert, 2026-12-07): assigned if nobody is, else a follower. Never stops a send.
+  notes.push(...(await senderOnContact(contactId, person.email)));
   // The follow-up sequence (2026-10-27): both quote-sent tags off, this one's on, so a new version
   // restarts its sequence and a measured quote ends the preliminary's. Never stops a send. A change
   // after acceptance starts no follow-up: the customer already said yes (Won ends the sequences in GHL).
@@ -507,6 +510,34 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   }
   const warning = [...failed.map((f) => `Not sent by ${f}`), ...notes].join(" ") || null;
   return { ok: true, link, sentTo, warning };
+}
+
+/**
+ * The person a quote went out as, on its GHL contact (Albert, 2026-12-07: "the person assigned to the customer, as well
+ * as the follower, should at least one of them have the person sending out the quote"). Read fresh from GHL right after
+ * the send: nobody assigned, they are assigned; someone else assigned, they are added as a follower; already either, nothing.
+ * Nobody is ever taken off. Returns the warning words, never throws.
+ */
+async function senderOnContact(contactId: string, email: string): Promise<string[]> {
+  if (!ghlConfigured()) return [];
+  const me = email.trim().toLowerCase();
+  let user: { id: string; name: string | null } | undefined;
+  let contact: Awaited<ReturnType<typeof getContact>>;
+  try {
+    [user, contact] = await Promise.all([locationUsers().then((us) => us.find((u) => u.email === me)), getContact(contactId)]);
+  } catch (e) {
+    return [`The quote went, but GHL couldn't be read to put ${me} on the contact (${e instanceof Error ? e.message : String(e)}). Check the assigned user and followers in GHL.`];
+  }
+  if (!user) return [`${me} isn't a GHL user, so the contact's assigned user and followers were left as they are.`];
+  if (!contact) return [];
+  const step = ownerStep({ assignedTo: contact.assignedTo ?? null, followers: contact.followers ?? [] }, user.id);
+  if (step.kind === "none") return [];
+  try {
+    await setContactOwner(contactId, { kind: step.kind, body: step.kind === "assign" ? assignBody(step.userId) : followBody(step.userId) });
+    return [];
+  } catch (e) {
+    return [ownerMissedWords(step, user.name ?? me, e instanceof Error ? e.message : String(e))];
+  }
 }
 
 /**

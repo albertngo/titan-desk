@@ -299,6 +299,16 @@ describe("Make boundary", () => {
     expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
   });
 
+  it("the sender on the contact (2026-12-07) is set from send.ts alone, with the owner.ts bodies only", () => {
+    expect(all.filter((f) => f.rel !== "lib/make/client.ts" && /\bsetContactOwner\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/quotes/send.ts"]);
+    const send = code(all.find((f) => f.rel === "lib/quotes/send.ts")!.text);
+    expect(send.match(/setContactOwner\(/g)?.length).toBe(1);
+    expect(send).toMatch(/assignBody\(step\.userId\) : followBody\(step\.userId\)/);
+    const make = code(all.find((f) => f.rel === "lib/make/client.ts")!.text);
+    expect(make).toMatch(/mode: "assign", contactId, assignBody: step\.body/);
+    expect(make).toMatch(/mode: "follow", contactId, followBody: step\.body/);
+  });
+
   it("Address arrived fills only the contact in GHL and only the Quotes table in Airtable", () => {
     const text = code(all.find((f) => f.rel === "lib/quotes/address.ts")!.text);
     // Its one GHL request puts the street on the contact; the opportunity gets a site only from Confirm address.

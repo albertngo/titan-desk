@@ -749,6 +749,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   tick and says why. The cure is a number on that GHL user (Settings → My Staff → the user → LC Phone). Only a won text
   for a version with no Sent By, signed by the company, still goes without one.
   Make 4975508 forwards the message body verbatim, so nothing changed in Make.
+- **The sender on the GHL contact (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-sender-assigned-or-follower`: "the person assigned to the customer, as well as the follower, should at least one of them have the person sending out the quote. So if the Assigned user is empty; assign it. If it is NOT empty, and it is not the user sending the quote, add them as a follower").**
+  After a send (`sendQuote()`, a change included; never Mark as sent, which sends nothing) `senderOnContact()` in
+  `src/lib/quotes/send.ts` reads the contact fresh (`assignedTo`, `followers`) and the person it went out as among GHL's
+  users by email, and `ownerStep()` in `src/lib/send/owner.ts` (pure, `tests/owner.test.ts`) decides: nobody assigned,
+  assign them; someone else assigned, add them as a follower; already either, nothing. Nobody is ever replaced or removed.
+  Through Make 4975508's two routes `assign` (PUT /contacts/<id>, body exactly `{"assignedTo":"<id>"}`) and `follow`
+  (POST /contacts/<id>/followers, body exactly `{"followers":["<id>"]}`), `setContactOwner()` in `src/lib/make/client.ts`.
+  Never stops a send: a sender who isn't a GHL user, or a refusal, is a line in the warning saying what to do by hand.
 - **Time spent, by the customer and by staff (Albert, 2026-11-28; vault `05_decisions/2026-11-28-quote-time-tracking-customer-and-staff`:
   "how long per staff spends on each quote before sending it out. To understand how long a quote takes, if it is rushed or
   not. And whether mistakes come out because of it"; "only store the data so I can look at it later and ask about it

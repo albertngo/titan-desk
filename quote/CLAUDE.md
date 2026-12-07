@@ -64,6 +64,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The staff screens' look (Albert, 2026-11-07: "navy, yes make accept secondary").
 - A preliminary goes as a range (Albert, 2026-10-27).
 - Sent from the person signed in (Albert, 2026-10-22).
+- The sender on the GHL contact (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-sender-assigned-or-follower`): after a send, assigned if nobody is, else a follower; never removes anyone; Make 4975508 `assign` / `follow`.
 - Who worked on a version (Albert, 2026-10-22).
 - Show history on All quotes, and the staff note (Albert, 2026-11-20).
 - The customer deployment (2026-10-15).

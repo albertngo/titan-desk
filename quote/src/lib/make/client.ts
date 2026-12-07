@@ -101,6 +101,18 @@ export async function addContactNote(contactId: string, body: string): Promise<s
 }
 
 /**
+ * The sender on the GHL contact after a send (Albert, 2026-12-07; src/lib/send/owner.ts): the scenario's `assign` route
+ * (PUT /contacts/<id> with only `{"assignedTo":"<user id>"}`) or its `follow` route (POST /contacts/<id>/followers with
+ * only `{"followers":["<user id>"]}`, which adds and removes nobody). Make's filters refuse any other body. Throws
+ * MakeError unless Make confirms it.
+ */
+export async function setContactOwner(contactId: string, step: { kind: "assign" | "follow"; body: string }): Promise<void> {
+  if (!GHL_ID.test(contactId)) throw new MakeError("No GHL contact to assign.");
+  const { res, text, d } = await post(step.kind === "assign" ? { mode: "assign", contactId, assignBody: step.body } : { mode: "follow", contactId, followBody: step.body });
+  if (!res.ok || d.ok !== true) throw new MakeError(`Make didn't confirm the ${step.kind === "assign" ? "assigned user" : "follower"} (${res.status}: ${text.slice(0, 120)})`);
+}
+
+/**
  * The follow-up tags on a send (2026-10-27): the same scenario's `tags` route removes the tags in
  * `removeBody` from the contact, then adds the one in `addBody`. Make's filter refuses any tag but
  * the two quote-sent ones (src/lib/ghl/ids.ts). Throws MakeError unless Make confirms both.

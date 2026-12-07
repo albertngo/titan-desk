@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
+    kind: "new",
+    title: "Sending a quote puts you on the GHL contact",
+    details: [
+      "When you send a quote and nobody is assigned to the customer in GHL, the contact is assigned to you. If someone else is assigned, you're added as a follower instead, so you see their messages too.",
+      "Nobody is ever taken off a contact. If GHL can't be changed, the send still goes and the message after it says what to do by hand.",
+    ],
+  },
+  {
+    date: "2026-12-07",
     kind: "changed",
     title: "Company files come from the office email",
     details: [

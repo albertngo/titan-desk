@@ -14,6 +14,9 @@ export type GhlContact = {
   /** Quote Origin and the contact's own Source (2026-10-27): replaced by the pick unless already an exact option. */
   origin?: string | null;
   source?: string | null;
+  /** The contact's assigned user and followers, GHL user ids (2026-12-07: the sender is one of them after a send). */
+  assignedTo?: string | null;
+  followers?: string[];
 };
 
 export type GhlOpportunity = {
