@@ -368,7 +368,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   const contactId = quote.link!.ghlContactId!;
   // Company files ticked on the Send card (Albert, 2026-12-07): attached to the email as PDFs, never to a change or the
   // text. Worked out before the version locks, so a file that can't be attached stops the send instead of going without it.
-  const attach = input.channels.email && !copy.change ? await attachedFiles(input.files) : { files: [], missing: [] };
+  const attach = input.channels.email ? await attachedFiles(input.files) : { files: [], missing: [] };
   if (attach.missing.length) return { ok: false, message: `Not sent: ${attach.missing.join(", ")} can't be attached on this deployment (the file links aren't set up). Untick it, or ask Albert.` };
 
   // Locked and live before anything leaves: the link works the moment a message lands.
@@ -400,7 +400,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
       try {
         await sendMessage(
           copy.change
-            ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom })
+            ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom, files: attach.files })
             : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online, files: attach.files }),
         );
         sentTo.push("Email");

@@ -22,6 +22,12 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
+    kind: "changed",
+    title: "Attach company files when sending a change",
+    details: ["The Send card's Attach company files now shows when you send a change too, not only a first quote. The files you tick go attached to the change email."],
+  },
+  {
+    date: "2026-12-07",
     kind: "new",
     title: "Email company files to a customer",
     details: [

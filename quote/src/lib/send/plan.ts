@@ -975,7 +975,7 @@ export function smsDepositHow(stages: CopyStage[], ctx: { etransfer: string; quo
  * approve it and no deadline: the Project Expectations say a change agreed in person or by phone is
  * confirmed by this message.
  */
-export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; firstName: string | null; link: string }, sender: Sender | null = null, options: { emailFrom?: string | null } = {}): GhlMessage {
+export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; firstName: string | null; link: string }, sender: Sender | null = null, options: { emailFrom?: string | null; files?: AttachedFile[] } = {}): GhlMessage {
   const c = copy.change!;
   const o = copy.options[0];
   const hi = greetingName(to.firstName);
@@ -1002,7 +1002,7 @@ export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; 
       eyebrow(`Updated quote &middot; change ${c.no}`) +
         `<p style="margin:-2px 0 14px;font-family:${SANS};font-size:12px;color:${C.muted};letter-spacing:.04em;">${esc(copy.quoteNumber)} &middot; ${esc(longDate(copy.sentOn))}</p>` +
         `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, here` : "Here"} is your updated quote.</h1>` +
-        para(`As we discussed, here is what changed since ${esc(longDate(c.sinceOn))}. This is the record of the change; the full updated quote is on the page.`),
+        para(`As we discussed, here is what changed since ${esc(longDate(c.sinceOn))}. This is the record of the change; the full updated quote is on the page.${filesSentence(options.files) ? ` ${filesSentence(options.files)}` : ""}`),
       "40px 40px 20px",
     ) +
     row(
@@ -1023,8 +1023,10 @@ export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; 
     // Albert, 2026-11-23: the changes are taken as relayed and accepted; a dispute goes to the project manager at once.
     row(para(CHANGE_ACCEPTED_WORDS, 15, C.body, "0 0 4px") + para(signoff, 14, C.muted, "0 0 36px"));
   const from = "emailFrom" in options ? options.emailFrom : emailFromFor(sender, copy.company.email, true);
-  // Never an attachment (2026-10-27): the updated quote is on its page.
-  return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(from ? { emailFrom: from } : {}) };
+  // The quote itself is never attached (2026-10-27): it is on its page. Company files ticked on the Send card are
+  // (Albert, 2026-12-07: "Not seeing on send card", sending a change).
+  const attachments = options.files?.length ? { attachments: options.files.map((f) => f.url) } : {};
+  return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(from ? { emailFrom: from } : {}), ...attachments };
 }
 
 /** The text for a change: who, the new total, the link. GSM-7. */

@@ -85,7 +85,7 @@ export async function sendCardData(quote: Quote, customer: boolean) {
         outside,
         markSent,
         // Company files to attach to the email (Albert, 2026-12-07: "in the quote manual"): a quote's first send only, not a change.
-        companyFiles: draft && !quote.changeNo ? pickable(await companyDocs()) : [],
+        companyFiles: draft ? pickable(await companyDocs()) : [],
       };
   return { props, link, sendAs, base };
 }
