@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { addCostAction, changeCostAction, costAllowedAction, existingCostsAction } from "@/app/actions/projectCost";
 import { coCreditLinesAction, coPackCheckAction, coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import type { PackCheck } from "@/lib/change/coReturn";
+import { COST_CATEGORIES, COST_WHYS, costFixProblem, plusCostProblem, type PlusCost } from "@/lib/costs/plusCost";
+import type { CostOnFile } from "@/lib/quotes/changesLoad";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, creditTakeOff, returnPost, type CoKind, type CoLine, type CreditLine } from "@/lib/change/quick";
 import { UOMS } from "@/lib/editor/model";
@@ -11,7 +14,9 @@ import { money as cad } from "@/lib/format";
 
 /** How a price reads against its unit: "each", "flat", else "per sqft", "per steps"… */
 const perWords = (u: string) => (u === "each" || u === "flat" ? u : `per ${u}`);
-const KIND_WORDS: Record<CoKind, string> = { work: "Work", credit: "Credit", discount: "Discount" };
+/** The card's tabs: the three kinds of change line, and Cost (2026-12-06), which never goes on the change. */
+type Tab = CoKind | "cost";
+const KIND_WORDS: Record<Tab, string> = { work: "Work", credit: "Credit", discount: "Discount", cost: "Cost" };
 
 /**
  * +C/O, the quick change order (Albert, 2026-11-27: "make the Change wording to +C/O"; the mockup's card). Three kinds
@@ -21,6 +26,10 @@ const KIND_WORDS: Record<CoKind, string> = { work: "Work", credit: "Credit", dis
  *   anything not on the contract; always with a reason. Boxes coming back give a ready RETURN post for the group.
  * - Discount: money off with no cost, and the reason in our words; the customer reads "Discount · reason".
  * Saved as a draft on the change (the open one, else the next), to review and send for the record on the quote page.
+ * - Cost (2026-12-06, vault 05_decisions/2026-12-06-quote-plus-cost-folded-into-co; was the +Cost button): a cost the quote
+ *   and Lightspeed never see, straight into the project's Notion Project Costs on save. Never on the change and never seen
+ *   by the customer; a C/O of costs alone saves no draft. No labor (payout cards carry it). Every quoter
+ *   since 2026-12-06 (vault 05_decisions/2026-12-06-quote-cost-open-to-all-quoters), and each shows who added it.
  */
 export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; versionId: string; name: string; paid: number | null; refNo?: string | null }) {
   const [picks, setPicks] = useState<CoPick[] | null>(null);
@@ -28,7 +37,43 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   // The pack check (2026-12-06): undefined until asked, null when it can't be told.
   const [pack, setPack] = useState<PackCheck | null | undefined>(undefined);
   const [lines, setLines] = useState<CoLine[]>([]);
-  const [kind, setKind] = useState<CoKind>("work");
+  const [tab, setTab] = useState<Tab>("work");
+  const kind: CoKind = tab === "cost" ? "work" : tab;
+  const [canCost, setCanCost] = useState(false);
+  const [costs, setCosts] = useState<PlusCost[]>([]);
+  const [costAmt, setCostAmt] = useState("");
+  const [category, setCategory] = useState<string>("Materials (External)");
+  const [why, setWhy] = useState("");
+  const [note, setNote] = useState("");
+  // What's already in Project Costs (2026-12-06): undefined until the Cost tab opens, null when it can't be read.
+  const [onFile, setOnFile] = useState<CostOnFile[] | null | undefined>(undefined);
+  // Fix and Remove (2026-12-07): one line open at a time.
+  const [edit, setEdit] = useState<{ id: string; mode: "fix" | "remove"; amount: string; category: string; why: string; note: string; reason: string } | null>(null);
+  const [editMsg, setEditMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const readOnFile = () => {
+    setOnFile(undefined);
+    existingCostsAction(versionId).then(setOnFile).catch(() => setOnFile(null));
+  };
+  const startEdit = (c: CostOnFile, mode: "fix" | "remove") => {
+    setEditMsg(null);
+    setEdit({ id: c.id!, mode, amount: c.cost !== null ? String(c.cost) : "", category: c.category ?? "Other", why: c.why ?? "", note: c.note, reason: "" });
+  };
+  const editing = (c: CostOnFile) => (edit && edit.id === c.id ? edit : null);
+  const fixProblem = (c: CostOnFile) =>
+    !edit ? "Nothing to fix." : costFixProblem({ amount: n(edit.amount), category: edit.category, why: edit.why || null, note: edit.note, reason: edit.reason }, { amount: c.cost, category: c.category, why: c.why, note: c.note });
+  const sendEdit = async () => {
+    if (!edit) return;
+    setBusy(true);
+    setEditMsg(null);
+    const change = edit.mode === "remove" ? { kind: "remove" as const, reason: edit.reason } : { kind: "fix" as const, fix: { amount: n(edit.amount), category: edit.category, why: edit.why || null, note: edit.note, reason: edit.reason } };
+    const r = await changeCostAction(versionId, edit.id, change).catch(() => ({ ok: false as const, message: "The cost couldn't be changed. Try again." }));
+    setBusy(false);
+    setEditMsg({ ok: r.ok, text: r.message });
+    if (r.ok) {
+      setEdit(null);
+      readOnFile();
+    }
+  };
   const [section, setSection] = useState<string>("Install");
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<CoPick | null>(null);
@@ -46,6 +91,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   const load = () => {
     if (!picks) coPicksAction().then(setPicks).catch(() => setPicks([]));
     if (!credits) coCreditLinesAction(versionId).then(setCredits).catch(() => setCredits([]));
+    if (!canCost) costAllowedAction().then(setCanCost).catch(() => setCanCost(false));
   };
   const reset = () => {
     setQ("");
@@ -59,8 +105,9 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
     setUnit("each");
     setOwnPrice(false);
   };
-  const choose = (k: CoKind) => {
-    setKind(k);
+  const choose = (k: Tab) => {
+    setTab(k);
+    if (k === "cost" && onFile === undefined) readOnFile();
     if (k === "credit" && pack === undefined) {
       setPack(null);
       coPackCheckAction(versionId).then(setPack).catch(() => setPack(null));
@@ -132,20 +179,67 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
     setReason("");
     setMsg(null);
   };
+  const costDraft: PlusCost = { amount: n(costAmt), category, why: why || null, note };
+  const costProblem = plusCostProblem(costDraft);
+  /** A cost already on file, or already on the card, for the same amount: shown, never blocking. */
+  const twin =
+    costProblem === null
+      ? (onFile ?? []).find((c) => !c.removed && c.cost !== null && Math.abs(c.cost - costDraft.amount) < 0.005)?.name ??
+        costs.find((c) => Math.abs(c.amount - costDraft.amount) < 0.005)?.note ??
+        null
+      : null;
+  const addCost = () => {
+    if (costProblem) return;
+    setCosts((cs) => [...cs, { ...costDraft, note: note.trim() }]);
+    setCostAmt("");
+    setWhy("");
+    setNote("");
+    setMsg(null);
+  };
+  const costTotal = costs.reduce((a, c) => a + c.amount, 0);
+  /** The costs to Notion one by one; the ones that fail stay on the card to try again. */
+  const saveCosts = async (): Promise<{ added: number; failed: string | null }> => {
+    let added = 0;
+    const left: PlusCost[] = [];
+    let failed: string | null = null;
+    for (const c of costs) {
+      const r = await addCostAction(versionId, c).catch(() => ({ ok: false as const, message: "The cost couldn't be added. Try again." }));
+      if (r.ok) added++;
+      else {
+        left.push(c);
+        failed ??= r.message;
+      }
+    }
+    setCosts(left);
+    if (added > 0) readOnFile();
+    return { added, failed };
+  };
+  const costWords = (added: number) => (added === 0 ? "" : ` ${added === 1 ? "1 cost" : `${added} costs`} added to the project's Notion Project Costs.`);
   const total = lines.reduce((a, l) => a + coLineAmount(l), 0);
   const save = async () => {
     setBusy(true);
     setMsg(null);
+    if (lines.length === 0) {
+      // Costs alone: nothing goes on the change and nothing to send.
+      const c = await saveCosts();
+      setBusy(false);
+      return setMsg(c.failed ? { ok: false, text: `${c.failed}${costWords(c.added)}` } : { ok: true, text: `${costWords(c.added).trim()} The quote and the customer don't change.` });
+    }
     const r = await quickChangeAction(versionId, { lines }).catch(() => ({ ok: false as const, message: "The C/O couldn't be saved. Try again, or use the full editor." }));
+    if (!r.ok) {
+      setBusy(false);
+      return setMsg({ ok: false, text: r.message });
+    }
+    const c = costs.length ? await saveCosts() : { added: 0, failed: null };
     setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.message });
     setLines([]);
     setCredits(null);
     const was = r.before !== null ? `${cad(r.before)} to ` : "";
     const left = paid !== null ? `; final payment now ${cad(Math.max(0, r.after - paid))}` : "";
     // A parked Lightspeed return sale when Settings has it on (2026-12-06), else the post to copy.
     const posts = r.returns.map((x) => ({ text: returnPost(refNo ?? null, name, x.boxes, x.what), what: x.what, sale: x.sale, why: x.why }));
-    setMsg({ ok: true, versionId: r.versionId, posts, text: `Saved on the change as a draft: contract ${was}${cad(r.after)}, HST in${left}. Review it and send it for the record.` });
+    const costNote = c.failed ? ` The costs left on the card weren't added: ${c.failed}` : costWords(c.added);
+    setMsg({ ok: !c.failed, versionId: r.versionId, posts, text: `Saved on the change as a draft: contract ${was}${cad(r.after)}, HST in${left}. Review it and send it for the record.${costNote}` });
   };
   const copy = (t: string) => navigator.clipboard?.writeText(t).catch(() => undefined);
 
@@ -171,15 +265,15 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
           </button>
         </div>
         <div className="pj-req-body">
-          <p className="pj-test pj-info-note">Changes after the yes are taken as accepted and sent for the record. Talk it through with the customer first.</p>
+          {tab !== "cost" && <p className="pj-test pj-info-note">Changes after the yes are taken as accepted and sent for the record. Talk it through with the customer first.</p>}
           <div className="pj-co-form">
             <div className="pj-co-top">
               <div role="group" aria-label="Kind of line" className="pj-co-kind">
-                {(["work", "credit", "discount"] as const).map((k) => (
-                  <button key={k} type="button" className="ql-f" aria-pressed={kind === k} onClick={() => choose(k)}>{KIND_WORDS[k]}</button>
+                {(canCost ? (["work", "credit", "discount", "cost"] as const) : (["work", "credit", "discount"] as const)).map((k) => (
+                  <button key={k} type="button" className="ql-f" aria-pressed={tab === k} onClick={() => choose(k)}>{KIND_WORDS[k]}</button>
                 ))}
               </div>
-              {kind !== "discount" && !lower && (
+              {tab !== "cost" && kind !== "discount" && !lower && (
                 <select className="pj-co-sec" aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}>
                   {CO_SECTIONS.map((s) => (
                     <option key={s}>{s}</option>
@@ -188,7 +282,137 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               )}
             </div>
 
-            {!open && kind === "work" && (
+            {tab === "cost" && (
+              <>
+                <p className="pj-test pj-info-note">Goes straight to this project&apos;s Notion Project Costs when you save. Not on the change; the customer doesn&apos;t see it. Labor goes through payout cards.</p>
+                <div className="pj-co-nums">
+                  <label className="pj-req-as">
+                    <span className="k">Amount</span>
+                    <span className="qw-amt pre">
+                      <span>$</span>
+                      <input inputMode="decimal" autoFocus value={costAmt} placeholder="0.00" onChange={(e) => setCostAmt(e.target.value)} />
+                    </span>
+                  </label>
+                  <label className="pj-req-as">
+                    <span className="k">Kind</span>
+                    <select className="pj-co-sec" value={category} onChange={(e) => setCategory(e.target.value)}>
+                      {COST_CATEGORIES.map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="pj-req-as">
+                  <span className="k">Why</span>
+                  <select className="pj-co-sec" value={why} onChange={(e) => setWhy(e.target.value)}>
+                    <option value="">Planned cost</option>
+                    {COST_WHYS.map((w) => (
+                      <option key={w}>{w}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="pj-req-as">
+                  <span className="k">What it was</span>
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. OSB 5/8 x4, Home Depot" />
+                </label>
+                <div className="pj-co-onfile">
+                  <span className="k">Already on this project</span>
+                  {onFile === undefined ? (
+                    <p className="faint">Reading Notion Project Costs…</p>
+                  ) : onFile === null ? (
+                    <p className="faint">Couldn&apos;t read Notion Project Costs. Check there before adding.</p>
+                  ) : onFile.length === 0 ? (
+                    <p className="faint">No costs added yet.</p>
+                  ) : (
+                    <ul>
+                      {onFile.map((c, i) => {
+                        const e = editing(c);
+                        const fp = e?.mode === "fix" ? fixProblem(c) : null;
+                        return (
+                          <li key={c.id ?? i} className={c.removed ? "removed" : undefined}>
+                            <div className="row">
+                              <span className="what">
+                                <span>{c.name}</span>
+                                <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
+                              </span>
+                              <span className="amt">{c.cost !== null ? cad(c.cost) : c.quoted !== null ? `${cad(c.quoted)} quoted` : ""}</span>
+                              {c.canChange && !e && (
+                                <span className="acts">
+                                  <button type="button" className="linkbtn" onClick={() => startEdit(c, "fix")}>Fix</button>
+                                  <button type="button" className="linkbtn" onClick={() => startEdit(c, "remove")}>Remove</button>
+                                </span>
+                              )}
+                            </div>
+                            {e && (
+                              <div className="pj-co-fix">
+                                {e.mode === "fix" && (
+                                  <>
+                                    <div className="pj-co-nums">
+                                      <label className="pj-req-as">
+                                        <span className="k">Amount</span>
+                                        <span className="qw-amt pre">
+                                          <span>$</span>
+                                          <input inputMode="decimal" value={e.amount} onChange={(ev) => setEdit({ ...e, amount: ev.target.value })} />
+                                        </span>
+                                      </label>
+                                      <label className="pj-req-as">
+                                        <span className="k">Kind</span>
+                                        <select className="pj-co-sec" value={e.category} onChange={(ev) => setEdit({ ...e, category: ev.target.value })}>
+                                          {COST_CATEGORIES.map((x) => (
+                                            <option key={x}>{x}</option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                    </div>
+                                    <label className="pj-req-as">
+                                      <span className="k">Why</span>
+                                      <select className="pj-co-sec" value={e.why} onChange={(ev) => setEdit({ ...e, why: ev.target.value })}>
+                                        <option value="">Planned cost</option>
+                                        {COST_WHYS.map((w) => (
+                                          <option key={w}>{w}</option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label className="pj-req-as">
+                                      <span className="k">What it was</span>
+                                      <input value={e.note} onChange={(ev) => setEdit({ ...e, note: ev.target.value })} />
+                                    </label>
+                                  </>
+                                )}
+                                {e.mode === "remove" && <p className="faint">Sets it to {cad(0)} in Notion and keeps the line, with your reason on it.</p>}
+                                <label className="pj-req-as">
+                                  <span className="k">{e.mode === "fix" ? "Why it's being fixed" : "Why it's being removed"}</span>
+                                  <input autoFocus value={e.reason} onChange={(ev) => setEdit({ ...e, reason: ev.target.value })} placeholder={e.mode === "fix" ? "e.g. Typo, the receipt says $95" : "e.g. Added twice"} />
+                                </label>
+                                <div className="pj-co-act">
+                                  <button type="button" className="linkbtn" onClick={() => setEdit(null)}>Cancel</button>
+                                  {e.mode === "fix" ? (
+                                    <button type="button" className="btn" onClick={sendEdit} disabled={busy || fp !== null} title={fp ?? undefined}>{busy ? "Saving…" : "Save fix"}</button>
+                                  ) : (
+                                    <button type="button" className="btn danger" onClick={sendEdit} disabled={busy || !e.reason.trim()}>{busy ? "Removing…" : `Remove ${c.cost !== null ? cad(c.cost) : ""}`.trim()}</button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+                {editMsg && (
+                  <p className={editMsg.ok ? "pj-ok" : "pj-bad"} role="status">{editMsg.text}</p>
+                )}
+                {twin && <p className="pj-bad pj-co-twin" role="status">Already one for {cad(costDraft.amount)}: “{twin}”. Check it isn&apos;t the same cost.</p>}
+                <div className="pj-co-act">
+                  <button type="button" className="btn" onClick={addCost} disabled={costProblem !== null} title={costProblem ?? undefined}>
+                    Add cost {costProblem === null ? cad(costDraft.amount) : ""}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {tab !== "cost" && !open && kind === "work" && (
               <div className="pj-co-search">
                 <input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the Rate Card, e.g. baseboard, stairs" aria-label="Search the Rate Card" />
                 <ul className="pick-list">
@@ -212,7 +436,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {!open && kind === "credit" && (
+            {tab !== "cost" && !open && kind === "credit" && (
               <div className="pj-co-search">
                 <input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find the line on the contract" aria-label="Find the line on the contract" />
                 <ul className="pick-list">
@@ -238,7 +462,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {open && (pick || lower) && (
+            {tab !== "cost" && open && (pick || lower) && (
               <div className="pj-co-chosen">
                 <div className="pj-co-what">
                   <span className="nm">{pick ? pick.label : lower!.description}</span>
@@ -251,14 +475,14 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {open && kind !== "discount" && !pick && !lower && (
+            {tab !== "cost" && open && kind !== "discount" && !pick && !lower && (
               <label className="pj-req-as">
                 <span className="k">{kind === "credit" ? "What is credited" : "What it is"}</span>
                 <input autoFocus value={item} onChange={(e) => setItem(e.target.value)} placeholder={kind === "credit" ? "e.g. Baseboard not installed in the den" : "e.g. Remove and haul old carpet"} />
               </label>
             )}
 
-            {open && lower && (
+            {tab !== "cost" && open && lower && (
               <div className="pj-co-nums">
                 <label className="pj-req-as">
                   <span className="k">{boxed ? "Boxes coming back" : `How much less, in ${lower.uom ?? "units"}`}</span>
@@ -274,7 +498,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {open && !lower && kind !== "discount" && (
+            {tab !== "cost" && open && !lower && kind !== "discount" && (
               <div className="pj-co-nums">
                 {pick ? (
                   <label className="pj-req-as">
@@ -326,7 +550,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {open && kind === "discount" && (
+            {tab !== "cost" && open && kind === "discount" && (
               <div className="pj-co-nums">
                 <label className="pj-req-as">
                   <span className="k">Comes off, before HST</span>
@@ -338,14 +562,14 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </div>
             )}
 
-            {open && kind !== "work" && (
+            {tab !== "cost" && open && kind !== "work" && (
               <label className="pj-req-as">
                 <span className="k">Reason (the customer sees it)</span>
                 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={kind === "discount" ? "e.g. Delay on our side" : "e.g. Three boxes not needed"} />
               </label>
             )}
 
-            {open && (
+            {tab !== "cost" && open && (
               <div className="pj-co-act">
                 {kind !== "discount" && (
                   <button type="button" className="linkbtn" onClick={reset}>{kind === "credit" ? "Back to the contract" : "Back to the Rate Card"}</button>
@@ -375,6 +599,27 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
               </li>
             </ul>
           )}
+          {costs.length > 0 && (
+            <ul className="pj-co-lines">
+              {costs.map((c, i) => (
+                <li key={i}>
+                  <span className="sign cost" aria-hidden>$</span>
+                  <span className="what">
+                    <span>Cost: {c.note}</span>
+                    <span className="faint">{c.category} · {c.why ?? "Planned cost"} · Notion only</span>
+                  </span>
+                  <span className="amt">{cad(c.amount)}</span>
+                  <button type="button" className="pj-x" aria-label="Remove cost" onClick={() => setCosts((cs) => cs.filter((_, j) => j !== i))}>×</button>
+                </li>
+              ))}
+              {costs.length > 1 && (
+                <li className="sum">
+                  <span className="what">Costs to Notion</span>
+                  <span className="amt">{cad(costTotal)}</span>
+                </li>
+              )}
+            </ul>
+          )}
           {msg && (
             <div className={msg.ok ? "pj-ok" : "pj-bad"} role="status">
               <p>
@@ -401,8 +646,8 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
         </div>
         <div className="pj-req-f">
           <button type="button" className="btn" popoverTarget={id} popoverTargetAction="hide">Close</button>
-          <button type="button" className="btn primary" onClick={save} disabled={busy || lines.length === 0}>
-            {busy ? "Saving…" : "Save C/O"}
+          <button type="button" className="btn primary" onClick={save} disabled={busy || (lines.length === 0 && costs.length === 0)}>
+            {busy ? "Saving…" : lines.length === 0 && costs.length > 0 ? (costs.length === 1 ? "Add cost" : "Add costs") : "Save C/O"}
           </button>
         </div>
       </div>

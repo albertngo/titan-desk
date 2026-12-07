@@ -3276,6 +3276,37 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .pj-co-lines li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .pj-co-lines .sign { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
 .pj-co-lines .sign.credit { background: var(--warn-soft); color: var(--warn); }
+.pj-co-lines .sign.cost { background: var(--head); color: var(--fg-dim); }
+.pj-co-onfile { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pj-co-onfile .k { font-size: 12px; color: var(--fg-dim); }
+.pj-co-onfile p { margin: 0; font-size: 13px; }
+.pj-co-onfile ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.pj-co-onfile li { padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.pj-co-onfile li .row { display: flex; gap: 8px; align-items: baseline; }
+.pj-co-onfile li .what { flex: 1; }
+.pj-co-onfile li .acts { flex: none; display: flex; gap: 8px; }
+.pj-co-onfile li.removed .what > span:first-child, .pj-co-onfile li.removed .amt { color: var(--fg-faint); }
+.pj-co-fix { display: grid; gap: 8px; margin: 6px 0 4px; padding: 8px; border-radius: var(--radius); background: var(--card-2); border: 1px solid var(--line); }
+.pj-co-fix p { margin: 0; }
+.pj-co-onfile li:last-child { border-bottom: 0; }
+.pj-co-onfile .what { display: grid; min-width: 0; }
+.pj-co-onfile .amt { flex: none; font-variant-numeric: tabular-nums; }
+.pj-co-twin { margin: 0; font-size: 13px; }
+.pc-final { display: grid; gap: 6px; margin-bottom: 8px; }
+.pc-final table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pc-final th, .pc-final td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pc-final th[scope="row"], .pc-final thead th:first-child { text-align: left; font-weight: 500; color: var(--fg-dim); }
+.pc-final thead th { font-weight: 500; color: var(--fg-faint); font-size: 12px; }
+.pc-final tr.strong td, .pc-final tr.strong th { font-weight: 600; color: var(--fg); }
+.pc-final tr.diff td, .pc-final tr.diff th { border-bottom: 0; font-weight: 600; }
+.pc-final tr.diff.down td { color: var(--bad); }
+.pc-final tr.diff.up td { color: var(--good); }
+.pc-final h4 { margin: 6px 0 0; font-size: 13px; }
+.pc-final ul { list-style: none; margin: 0; padding: 0; }
+.pc-final li { display: flex; gap: 8px; justify-content: space-between; padding: 3px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.pc-final .pc-money.down { color: var(--bad); }
+.pc-final p { margin: 0; font-size: 12px; }
+@media (max-width: 600px) { .pc-final { overflow-x: auto; } }
 .pj-co-lines .what { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .pj-co-lines .amt { font-variant-numeric: tabular-nums; font-weight: 600; }
 .pj-co-lines .pj-x { position: static; width: 26px; height: 26px; font-size: 15px; }

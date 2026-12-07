@@ -1,10 +1,10 @@
 import "server-only";
-import { cardMark, COST, jobOf, type Row } from "@/lib/projectWeek/rows";
+import { cardMark, COST, jobOf, text, type Row } from "@/lib/projectWeek/rows";
 import { money } from "@/lib/projectWeek/model";
 import { findPayee, payeeProblem } from "@/lib/payout/team";
 import { listTeam } from "./team";
 import { EXTERNAL_MARK, externalIdOf, externalMark, externalPlan, type ExistingExternal, type WantedExternal } from "@/lib/costs/external";
-import { COST_MARK, type CostCategory, type CostWhy } from "@/lib/costs/plusCost";
+import { addedBy, COST_MARK, costChanges, costFixProblem, costRemoveProblem, REMOVED_PREFIX, type CostFix, type CostCategory, type CostWhy } from "@/lib/costs/plusCost";
 import { appendBlocks, DS, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg } from "./payoutApi";
 
 /**
@@ -239,7 +239,7 @@ export async function addProjectCost(c: ProjectCostInput): Promise<{ ok: true; p
         [COST.cost]: { number: c.amount },
         [COST.source]: { select: { name: "Manual" } },
         ...(c.why ? { [COST.why]: { select: { name: c.why } } } : {}),
-        [COST.notes]: { rich_text: rt(`${mark} Added with +Cost in the quote app by ${c.by}. ${c.note.trim()}`.trim()) },
+        [COST.notes]: { rich_text: rt(`${mark} Added with Cost on +C/O in the quote app by ${c.by}. ${c.note.trim()}`.trim()) },
       },
       children: [{ object: "block", type: "paragraph", paragraph: { rich_text: rt(`${when(new Date())}: added by ${c.by}, ${money(c.amount)}.`) } }],
     });
@@ -249,5 +249,84 @@ export async function addProjectCost(c: ProjectCostInput): Promise<{ ok: true; p
     console.error("project cost add", e instanceof Error ? e.message.slice(0, 300) : typeof e);
     const m = e instanceof NotionPayoutError ? e.message : "Notion didn't answer";
     return { ok: false, message: `The cost didn't reach Project Costs (${m.slice(0, 160)}). Try again.` };
+  }
+}
+
+export type CostChange = { kind: "fix"; fix: CostFix } | { kind: "remove"; reason: string };
+
+/**
+ * Fix or Remove a cost the app added (Albert, 2026-12-07; vault 05_decisions/2026-12-07-quote-cost-fix-and-remove). Only a
+ * line carrying this quote's +Cost mark, on this project, not paid out; only when `may(addedBy)` says the person can. The
+ * line is changed in place and a dated note goes on its page; Remove sets the amount to $0. Never deletes a line.
+ */
+export async function changeAddedCost(x: {
+  pageId: string;
+  quoteRecordId: string;
+  projectUrl: string | null;
+  ref: string | null;
+  by: string;
+  change: CostChange;
+  may: (addedBy: string | null) => boolean;
+}): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  if (!payoutNotionOn()) return { ok: false, message: "Project Costs isn't connected on this app yet." };
+  const id = normalId(x.pageId);
+  const projectId = normalId(x.projectUrl);
+  if (!id || !projectId) return { ok: false, message: "That cost or its project couldn't be found." };
+  try {
+    const line = (await notionPayout("GET", `/pages/${id}`)) as Row & { archived?: boolean; in_trash?: boolean };
+    const p = (line.properties ?? {}) as Props;
+    const notes = (text(p[COST.notes]) ?? "");
+    if (line.archived || line.in_trash) return { ok: false, message: "That cost was deleted in Notion." };
+    if (!notes.startsWith(`${COST_MARK}${x.quoteRecordId}/`)) return { ok: false, message: "Only costs added in the app can be changed here. Change this one in Notion." };
+    const linked = ((p[COST.project]?.relation as { id?: string }[] | undefined) ?? []).map((r) => normalId(r.id ?? ""));
+    if (!linked.includes(projectId)) return { ok: false, message: "That cost points at a different project. Check it in Notion." };
+    if (paidOf(p)) return { ok: false, message: "That cost has been paid out in Notion, so it can't change here." };
+    const who = addedBy(notes);
+    if (!x.may(who)) return { ok: false, message: `Only ${who ?? "whoever added it"} or an admin can change this cost.` };
+
+    const name = (text(p[COST.name]) ?? "");
+    const amount = typeof p[COST.cost]?.number === "number" ? (p[COST.cost].number as number) : null;
+    const category = (p[COST.category]?.select as { name?: string } | null | undefined)?.name ?? null;
+    const why = (p[COST.why]?.select as { name?: string } | null | undefined)?.name ?? null;
+    const suffix = x.ref ? ` (${x.ref})` : "";
+    const note = name.endsWith(suffix) ? name.slice(0, name.length - suffix.length) : name;
+    const now = { amount, category, why, note, name };
+    const day = when(new Date());
+
+    if (x.change.kind === "remove") {
+      const reason = x.change.reason.replace(/\s+/g, " ").trim().slice(0, 200);
+      const bad = costRemoveProblem(reason, now);
+      if (bad) return { ok: false, message: bad };
+      await notionPayout("PATCH", `/pages/${id}`, {
+        properties: {
+          [COST.name]: { title: rt(`${REMOVED_PREFIX}${name}`) },
+          [COST.cost]: { number: 0 },
+          [COST.notes]: { rich_text: rt(`${notes} Removed ${day} by ${x.by}: ${reason}.`) },
+        },
+      });
+      await appendBlocks(id, [{ object: "block", type: "paragraph", paragraph: { rich_text: rt(`${day}: removed by ${x.by}, ${money(amount ?? 0)} to ${money(0)}. Why: ${reason}.`) } }]);
+      return { ok: true, message: `Removed: set to ${money(0)} in Notion, with the reason on the line.` };
+    }
+
+    const typed = String(x.change.fix.note ?? "").replace(/\s+/g, " ").trim();
+    const fix = { ...x.change.fix, amount: Math.round(Number(x.change.fix.amount) * 100) / 100, note: (suffix && typed.endsWith(suffix) ? typed.slice(0, -suffix.length) : typed).slice(0, 200), reason: String(x.change.fix.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    const bad = costFixProblem(fix, now);
+    if (bad) return { ok: false, message: bad };
+    const changed = costChanges(now, fix).join("; ");
+    await notionPayout("PATCH", `/pages/${id}`, {
+      properties: {
+        [COST.name]: { title: rt(`${fix.note}${suffix}`.slice(0, 200)) },
+        [COST.cost]: { number: fix.amount },
+        [COST.category]: { select: { name: fix.category as CostCategory } },
+        [COST.why]: { select: fix.why ? { name: fix.why as CostWhy } : null },
+        [COST.notes]: { rich_text: rt(`${notes} Fixed ${day} by ${x.by}: ${fix.reason}.`) },
+      },
+    });
+    await appendBlocks(id, [{ object: "block", type: "paragraph", paragraph: { rich_text: rt(`${day}: fixed by ${x.by}: ${changed}. Why: ${fix.reason}.`) } }]);
+    return { ok: true, message: "Fixed in Notion, with what it was on the line." };
+  } catch (e) {
+    console.error("project cost change", e instanceof Error ? e.message.slice(0, 300) : typeof e);
+    const m = e instanceof NotionPayoutError ? e.message : "Notion didn't answer";
+    return { ok: false, message: `The change didn't reach Project Costs (${m.slice(0, 160)}). Try again.` };
   }
 }

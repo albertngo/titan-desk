@@ -50,6 +50,46 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
     kind: "changed",
+    title: "Quoted against final: Notion's profit as it is, whatever the HST",
+    details: [
+      "The Final row now shows Notion's profit exactly as Notion has it, and its margin on the contract's price before HST. It no longer works out a final price or cost from Notion's revenue, which includes HST and doesn't say if a job was HST-free or partial.",
+      "If the app can't see Project Financials in Notion, the panel says so and how to share it.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "new",
+    title: "Quoted against final on finished jobs",
+    details: [
+      "Under a Won or Complete job, Show numbers, changes and costs now starts with Quoted against final: what it was quoted at, the change orders, what it made in the end, and the difference in profit and margin.",
+      "Why it moved lists the reasons, biggest first: change orders, labour paid against quoted, costs added by why, outside materials against quoted, credit lost, and the rest.",
+      "It shows only once the job is finished and Costs Complete is ticked in Notion Project Financials, so no half-done numbers. Profit and margin only.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "new",
+    title: "Fix or remove a cost in +C/O",
+    details: [
+      "In +C/O → Cost, each cost under Already on this project has Fix and Remove, for whoever added it and for admins.",
+      "Fix changes the amount, kind, why or what it was, with a reason. The Notion line is changed and gets a dated note of what it was, who changed it and why.",
+      "Remove sets the cost to $0 with a reason and keeps the line, marked Removed. Nothing is deleted. Costs typed in Notion, outside materials and anything paid out still change in Notion only.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "changed",
+    title: "+Cost is now the Cost tab in +C/O, for everyone",
+    details: [
+      "Won and Complete rows have one +C/O button with a fourth tab, Cost: the same amount, kind, why and what it was, still no labor. Everyone who quotes can use it; the Settings +Cost list is gone.",
+      "Each cost shows who added it, in the Cost tab's list and under Show changes and costs.",
+      "A cost goes straight to the project's Notion Project Costs when you save. It never goes on the change and the customer never sees it. A C/O with only costs saves no draft and needs no send.",
+      "The Cost tab lists the costs already on the project, and warns when a new one has the same amount as one already there, so the same cost isn't added twice.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "changed",
     title: "Stock / Outside chip on every line, Stock by default",
     details: [
       "The small chip now sits on every line in the editor, not only Materials: an existing line, a new material, a labour line. Every line starts as Stock (auto).",

@@ -34,7 +34,6 @@ export const DEFS = [
   { key: "paymentRequestsLive", group: "Payment requests", label: "Payment requests go to customers", help: "Off: Request payment on All quotes sends the email and the text to your own GHL contact (found by your sign-in email), marked Test, so the wording can be read first. On: they go to the customer.", kind: "switch" },
   { key: "autoPaymentReminders", group: "Payment requests", label: "Automatic payment reminders", help: "The first-day text at 8 am on the start day: what to expect and prepare, the project manager, and the payment due by the end of the day (3 or more installments) or when we finish (2). The deposit reminder before the start, 9 am to 7 pm, Monday to Saturday. Once per project, as the office. Follows the switch above: in test they go to the office's own GHL contact.", kind: "switch" },
   { key: "lsCoReturns", group: "Lightspeed", label: "C/O credits park a Lightspeed return", help: "Boxes coming back on a +C/O credit park a return sale in Lightspeed: the job's pack customer and price, PP number in the note. Staff complete it when the boxes are in, as a refund or store credit (Lightspeed won't put a return on account). Off, or when it can't (no pack sale yet, product not on it): the RETURN post to copy, as before.", kind: "switch" },
-  { key: "costEmails", group: "Project costs", label: "Who can add a cost (+Cost)", help: "Comma-separated sign-in emails. They get +Cost on Won and Complete projects: a line straight into the project's Notion Project Costs (amount, kind, why). Costs move margin and commission. Empty: nobody.", kind: "emails", empty: true },
   { key: "adminEmails", group: "Access", label: "Who sees Performance and Settings", help: "Comma-separated sign-in emails. They must also be allowed into the app.", kind: "emails" },
 ] as const satisfies readonly Def[];
 
@@ -58,7 +57,6 @@ export type Settings = {
   hikeCustomers: boolean;
   onlyThemselves: string[];
   markSentEmails: string[];
-  costEmails: string[];
   adminEmails: string[];
   stairsRangeLowMargin: number;
   stairsMarginFloor: number;
@@ -68,7 +66,7 @@ export type Settings = {
 };
 
 /** The settings that are lists of sign-in emails. */
-type EmailsKey = "onlyThemselves" | "markSentEmails" | "costEmails" | "adminEmails";
+type EmailsKey = "onlyThemselves" | "markSentEmails" | "adminEmails";
 
 /** What applies when the table has no row: the old Vercel variable where there was one, else the built-in number. */
 export function defaults(env: Record<string, string | undefined>): Settings {
@@ -93,8 +91,6 @@ export function defaults(env: Record<string, string | undefined>): Settings {
     // Albert, 2026-11-05: "Only Albert logged in has himself as the option"; 2026-11-17: mark as sent "for admin ALBERT only".
     onlyThemselves: ["albert@titanfloors.ca"],
     markSentEmails: ["albert@titanfloors.ca"],
-    // Albert, 2026-12-02: "A Settings list, you first" (vault 05_decisions/2026-12-02-quote-plus-cost-settings-list).
-    costEmails: ["albert@titanfloors.ca"],
     adminEmails: emails(env.QUOTE_ADMIN_EMAILS ?? ""),
     // Albert, 2026-11-26: the customer anchors at the low end, so it sits at 40%, leaving room above the 35% floor.
     stairsRangeLowMargin: 40,
@@ -138,7 +134,7 @@ export function checkValue(key: string, raw: string): { ok: true; value: string 
 
 /** The stored rows over the defaults. A row that no longer checks out is ignored (the default holds), never guessed. */
 export function merge(base: Settings, rows: { key: string; value: string }[]): Settings {
-  const out: Settings = { ...base, onlyThemselves: [...base.onlyThemselves], markSentEmails: [...base.markSentEmails], costEmails: [...base.costEmails], adminEmails: [...base.adminEmails] };
+  const out: Settings = { ...base, onlyThemselves: [...base.onlyThemselves], markSentEmails: [...base.markSentEmails], adminEmails: [...base.adminEmails] };
   for (const r of rows) {
     const c = checkValue(r.key, r.value ?? "");
     if (!c.ok) continue;
