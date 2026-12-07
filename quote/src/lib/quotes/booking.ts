@@ -9,6 +9,7 @@ import { displayPhone, normalizeEmail, quoteNumber } from "@/lib/link/identity";
 import { addressStatus } from "@/lib/link/lead";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
 import { jobTokenOk } from "./jobToken";
+import { syncPosCustomers } from "./pos";
 import { bookingQuotes, firstVersion } from "./records";
 import { ids, num, str } from "./values";
 
@@ -163,6 +164,8 @@ export async function bookQuote(key: string | null, raw: unknown): Promise<Booki
   if (jobOpp?.companyCamUrl && !mine?.companyCamUrl) {
     await updateRecord(T.quotes, record.id, { [QUOTE.companyCamUrl]: jobOpp.companyCamUrl }).catch(() => undefined);
   }
+  // A quote created by a booking puts its customer in Lightspeed too (Albert, 2026-12-07). Never fails the booking.
+  if (decision.kind === "create") await syncPosCustomers(record.id, { created: true });
   return {
     ok: true,
     created: decision.kind === "create",

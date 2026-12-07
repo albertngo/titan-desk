@@ -38,7 +38,7 @@ export function buildCustomer(q: {
   address: string | null;
   city: string | null;
   postalCode?: string | null;
-  contactId: string;
+  contactId: string | null;
   quoteNumber: string | null;
 }): PosCustomer | null {
   const email = clean(q.email).toLowerCase();
@@ -46,7 +46,7 @@ export function buildCustomer(q: {
   const phone = digits.length === 10 ? `+1${digits}` : digits.length === 11 && digits.startsWith("1") ? `+${digits}` : digits ? `+${digits}` : "";
   if (!email && !phone) return null;
   if (!clean(q.firstName) && !clean(q.lastName)) return null;
-  const note = [`GHL contact ${q.contactId}`, q.quoteNumber ? `Quote ${q.quoteNumber}` : null].filter(Boolean).join(" · ");
+  const note = [q.contactId ? `GHL contact ${q.contactId}` : null, q.quoteNumber ? `Quote ${q.quoteNumber}` : null].filter(Boolean).join(" · ");
   return {
     firstName: clean(q.firstName),
     lastName: clean(q.lastName),
@@ -78,6 +78,12 @@ export const serializeState = (s: PosState) => JSON.stringify(s);
 
 /** The systems that are switched on and that this quote has no customer in yet. */
 export const todo = (state: PosState, on: Record<PosSystem, boolean>): PosSystem[] => SYSTEMS.filter((s) => on[s] && !state[s]);
+
+/**
+ * Which systems a newly created quote does (Albert, 2026-12-07: "When a quote is created; can we also ensure that LS
+ * has that customer created?"). Lightspeed on every new quote; Hike still only for a contact who is already won.
+ */
+export const onCreate = (systems: PosSystem[], won: boolean): PosSystem[] => systems.filter((s) => s === "lightspeed" || won);
 
 /** A GHL contact counts as won when any of its opportunities is won. */
 export const isWonContact = (opps: { status: string | null }[]) => opps.some((o) => (o.status ?? "").toLowerCase() === "won");

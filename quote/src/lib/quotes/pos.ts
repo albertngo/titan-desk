@@ -3,17 +3,18 @@ import { getRecord, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunitiesForContact } from "@/lib/ghl/client";
 import { posConfigured, posRequest } from "@/lib/make/client";
-import { buildCustomer, createdId, firstMatch, hikeBody, isWonContact, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
+import { buildCustomer, createdId, firstMatch, hikeBody, isWonContact, onCreate, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
 import { settings } from "@/lib/settings/settings";
 import { str } from "./values";
 
 /**
  * POS customers (Albert, 2026-11-23; vault 05_decisions/2026-11-23-quote-pos-customers). Called when a quote is
- * accepted (src/lib/accept/record.ts) and when a quote is started for a contact who is already won
- * (src/lib/quotes/start.ts, `onlyIfWon`). Writes only the quote's POS Customers cell and Notes. Never throws: a
- * failure is noted on the quote and the next trigger tries again for the system that failed.
+ * accepted (src/lib/accept/record.ts), and with `created` when a quote is created (src/lib/quotes/start.ts and
+ * src/lib/quotes/booking.ts): then Lightspeed always, Hike only for a contact who is already won (Albert, 2026-12-07;
+ * vault 05_decisions/2026-12-07-lightspeed-customer-on-every-quote). Writes only the quote's POS Customers cell and
+ * Notes. Never throws: a failure is noted on the quote and the next trigger tries again for the system that failed.
  */
-export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: boolean } = {}): Promise<void> {
+export async function syncPosCustomers(quoteId: string, opts: { created?: boolean } = {}): Promise<void> {
   try {
     if (!posConfigured()) return;
     const s = await settings();
@@ -21,15 +22,17 @@ export async function syncPosCustomers(quoteId: string, opts: { onlyIfWon?: bool
     const q = await getRecord(T.quotes, quoteId);
     const f = q.fields;
     const contactId = str(f[QUOTE.ghlContactId]);
-    if (!contactId) return;
+    // A quote started before its GHL contact exists still has the name, email and phone typed on it: Lightspeed goes from those.
+    if (!contactId && !opts.created) return;
     const state = parseState(f[QUOTE.posCustomers]);
-    const systems = todo(state, on);
+    let systems = todo(state, on);
     if (!systems.length) return;
-    if (opts.onlyIfWon) {
-      if (!ghlConfigured()) return;
-      if (!isWonContact(await opportunitiesForContact(contactId))) return;
+    if (opts.created) {
+      const won = Boolean(contactId) && ghlConfigured() && isWonContact(await opportunitiesForContact(contactId!).catch(() => []));
+      systems = onCreate(systems, won);
+      if (!systems.length) return;
     }
-    const contact = ghlConfigured() ? await getContact(contactId).catch(() => null) : null;
+    const contact = contactId && ghlConfigured() ? await getContact(contactId).catch(() => null) : null;
     const customer = buildCustomer({
       firstName: contact?.firstName ?? str(f[QUOTE.firstName]),
       lastName: contact?.lastName ?? str(f[QUOTE.lastName]),
