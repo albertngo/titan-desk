@@ -9,6 +9,7 @@ import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
 import { syncWonContact } from "./wonContact";
 import { contractOptions, externalFor, pushExternal } from "./externalCosts";
+import { fillOnOpen } from "./wonFill";
 import type { Quote } from "./types";
 
 /**
@@ -39,7 +40,18 @@ async function quotesOnOpportunity(opportunityId: string): Promise<number> {
   return (await listRecords(T.quotes, { fields: [QUOTE.ghlOpportunityId], filterByFormula: `{${QUOTE.ghlOpportunityId}}='${opportunityId}'` })).length;
 }
 
-export async function refreshFromGhl(quote: Quote): Promise<Quote> {
+type RefreshOpts = { fillProject?: boolean };
+
+export async function refreshFromGhl(quote: Quote, opts?: RefreshOpts): Promise<Quote> {
+  await requireQuoter();
+  const fresh = await refreshCopy(quote);
+  // A won quote's Notion project gets what the quote knows, where Notion is empty (2026-12-06, ./wonFill.ts). A send
+  // fills it itself, after the change, so the two never race.
+  if (opts?.fillProject !== false) await fillOnOpen(fresh);
+  return fresh;
+}
+
+async function refreshCopy(quote: Quote): Promise<Quote> {
   await requireQuoter();
   const link = quote.link;
   if (!link?.ghlContactId || !ghlConfigured()) return quote;

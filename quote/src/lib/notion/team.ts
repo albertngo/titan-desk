@@ -9,7 +9,8 @@ import { DS, normalId, notionPayout, payoutNotionOn, queryAll } from "./payoutAp
  * for the linking". Two calls through src/lib/notion/payoutApi.ts: a query of Titan Team, and creating one Titan Team
  * row for a new contractor picked on a quote (Albert, same day: "once it saves it creates the Titan Team Row"; never from
  * the payout card). Never an update. Reached only from src/lib/quotes/payouts.ts (the Payouts tab's list),
- * src/lib/notion/projectCosts.ts (Mark final) and src/lib/quotes/newContractor.ts (a quote's save).
+ * src/lib/notion/projectCosts.ts (Mark final), src/lib/quotes/newContractor.ts (a quote's save) and, since 2026-12-06,
+ * src/lib/notion/projectFill.ts (matching a won quote's people to fill its project).
  */
 
 /** Every Titan Team row as a possible payee; empty when Notion isn't connected on this deployment. */

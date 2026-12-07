@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "new",
+    title: "Won jobs fill their Notion project from the quote",
+    details: [
+      "When a won quote is opened, its Notion project gets what the quote knows: the installers (Contractor), Assign Disposal, Assign Delivery, Project Type, the street and city, the Quote Link and the CompanyCam link. Only fields that are empty in Notion are filled, so anything set there by hand stays.",
+      "A change sent that swaps the installer, disposal or delivery person moves them in Notion too, as long as Notion still shows the person from before the change. A name that isn't in Titan Team is left for you to set.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "changed",
     title: "All quotes opens with the last appointments and projects",
     details: [
