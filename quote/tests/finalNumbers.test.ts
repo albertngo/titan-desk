@@ -30,11 +30,19 @@ describe("when the numbers show", () => {
 describe("quoted against final", () => {
   const now = { subtotal: 10000, total: 11300, cost: 7000, labourCost: 3200 };
 
-  it("puts Notion's revenue before HST and compares profit and margin", () => {
+  it("takes Notion's profit as it is, with its margin on the contract's price before HST", () => {
     const c = compareFinal(now, [], fig(), []);
     expect(c.quoted).toEqual({ price: 10000, cost: 7000, profit: 3000, margin: 30 });
-    expect(c.final).toEqual({ price: 10000, cost: 7500, profit: 2500, margin: 25 });
+    expect(c.final).toEqual({ profit: 2500, margin: 25 });
     expect(c.difference).toEqual({ profit: -500, marginPts: -5 });
+  });
+
+  it("never reads Revenue for the figures, so an HST-free or partial-HST job compares the same way", () => {
+    const free = compareFinal({ ...now, total: 10000 }, [], fig({ revenue: 10000 }), []);
+    const partial = compareFinal({ ...now, total: 10520 }, [], fig({ revenue: 99999 }), []);
+    expect(free.final).toEqual({ profit: 2500, margin: 25 });
+    expect(partial.final).toEqual(free.final);
+    expect(partial.difference).toEqual(free.difference);
   });
 
   it("takes sent change orders off to find the first quote, and the reasons add up to the difference", () => {
@@ -59,8 +67,4 @@ describe("quoted against final", () => {
     expect(Math.abs(c.reasons[0].profit)).toBeGreaterThanOrEqual(Math.abs(c.reasons.at(-1)!.profit));
   });
 
-  it("names a price collected off the contract", () => {
-    const c = compareFinal(now, [], fig({ revenue: 11526, profit: 3200 }), []);
-    expect(c.reasons.find((r) => r.label === "Collected above the contract")?.profit).toBe(200);
-  });
 });

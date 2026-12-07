@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "changed",
+    title: "Quoted against final: Notion's profit as it is, whatever the HST",
+    details: [
+      "The Final row now shows Notion's profit exactly as Notion has it, and its margin on the contract's price before HST. It no longer works out a final price or cost from Notion's revenue, which includes HST and doesn't say if a job was HST-free or partial.",
+      "If the app can't see Project Financials in Notion, the panel says so and how to share it.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "new",
     title: "Quoted against final on finished jobs",
     details: [

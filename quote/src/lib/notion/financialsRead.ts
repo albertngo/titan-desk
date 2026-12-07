@@ -1,6 +1,6 @@
 import "server-only";
 import type { FinalFigures } from "@/lib/projects/finalNumbers";
-import { DS, normalId, payoutNotionOn, queryAll } from "./payoutApi";
+import { DS, normalId, NotionPayoutError, payoutNotionOn, queryAll } from "./payoutApi";
 
 /**
  * A job's Notion Project Financials row, read only (Albert, 2026-12-07; vault
@@ -73,3 +73,6 @@ export async function financialsFor(projectUrl: string | null): Promise<Financia
     endDate: dateOf(p[F.endDate]),
   };
 }
+
+/** Notion's answer when Project Financials isn't shared with the integration (404, or 403). */
+export const notShared = (e: unknown) => e instanceof NotionPayoutError && (e.status === 404 || e.status === 403);

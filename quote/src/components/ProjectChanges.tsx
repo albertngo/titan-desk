@@ -131,10 +131,9 @@ const pct = (m: number | null) => (m === null ? "" : `${m.toFixed(1)}%`);
  * only once the job is finished and its costs are complete. Profit and margin, never commission. Before HST throughout.
  */
 function FinalNumbers({ n }: { n: Comparison }) {
-  const rows: { label: string; r: Comparison["quoted"]; strong?: boolean; sign?: boolean }[] = [
+  const rows: { label: string; r: Comparison["quoted"]; sign?: boolean }[] = [
     { label: "Quoted", r: n.quoted },
     ...(n.changes.count ? [{ label: `Change orders (${n.changes.count})`, r: n.changes, sign: true }, { label: "Quoted with changes", r: n.quotedNow }] : []),
-    { label: "Final (Notion)", r: n.final, strong: true },
   ];
   const d = n.difference;
   return (
@@ -151,7 +150,7 @@ function FinalNumbers({ n }: { n: Comparison }) {
         </thead>
         <tbody>
           {rows.map((x) => (
-            <tr key={x.label} className={x.strong ? "strong" : undefined}>
+            <tr key={x.label}>
               <th scope="row">{x.label}</th>
               <td>{x.sign ? signed(x.r.price) : cad(x.r.price)}</td>
               <td>{x.sign ? signed(x.r.cost) : cad(x.r.cost)}</td>
@@ -159,6 +158,13 @@ function FinalNumbers({ n }: { n: Comparison }) {
               <td>{pct(x.r.margin)}</td>
             </tr>
           ))}
+          <tr className="strong">
+            <th scope="row">Final (Notion)</th>
+            <td />
+            <td />
+            <td>{cad(n.final.profit)}</td>
+            <td>{pct(n.final.margin)}</td>
+          </tr>
           <tr className={`diff ${d.profit < 0 ? "down" : "up"}`}>
             <th scope="row">Difference</th>
             <td />
@@ -184,7 +190,7 @@ function FinalNumbers({ n }: { n: Comparison }) {
           </ul>
         </>
       )}
-      <p className="faint">Before HST. Notion&apos;s revenue is taken back to before HST at the contract&apos;s own rate.</p>
+      <p className="faint">Quoted figures are before HST. Final profit is Notion&apos;s own; its margin is on the contract&apos;s price before HST, so HST-free and partial-HST jobs compare the same way.</p>
       {n.notes.map((t) => (
         <p key={t} className="faint">{t}</p>
       ))}

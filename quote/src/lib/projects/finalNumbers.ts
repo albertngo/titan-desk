@@ -49,7 +49,12 @@ export type Comparison = {
   quoted: Row;
   changes: Row & { count: number };
   quotedNow: Row;
-  final: Row;
+  /**
+   * Notion's profit as Notion works it out, and its margin on the contract's price before HST. No price or cost: Notion's
+   * Revenue includes HST, and nothing in Notion says whether a job was HST-free, partial or materials-only (Albert,
+   * 2026-12-07), so the app never converts it.
+   */
+  final: { profit: number; margin: number | null };
   /** Final profit less quoted profit (as first quoted), and margin points. */
   difference: { profit: number; marginPts: number | null };
   /** Why the profit moved, biggest first; they add up to `difference.profit`. */
@@ -61,9 +66,8 @@ const marginOf = (price: number, profit: number) => (price > 0 ? Math.round((pro
 const row = (price: number, cost: number): Row => ({ price: round2(price), cost: round2(cost), profit: round2(price - cost), margin: marginOf(price, price - cost) });
 
 /**
- * Everything before HST, so quoted and final compare like for like. Notion's Revenue includes HST: it is taken back to
- * before HST with the contract's own ratio (subtotal ÷ total), which is right for a job with HST on every line and on none.
- * Final cost is what the before-HST revenue leaves after Notion's profit.
+ * Profit against profit. The quoted side is before HST, from the contract. The final side is Notion's own profit; its
+ * margin is taken on the contract's price with changes, before HST, which the app knows exactly whatever the job's HST.
  */
 export function compareFinal(now: QuotedNow, sentChanges: ChangeMoney[], final: FinalFigures & { revenue: number; profit: number }, costs: CostLine[] | null): Comparison {
   const ch = sentChanges.reduce((a, c) => ({ price: a.price + c.price, cost: a.cost + c.cost }), { price: 0, cost: 0 });
@@ -71,15 +75,11 @@ export function compareFinal(now: QuotedNow, sentChanges: ChangeMoney[], final: 
   const quoted = row(now.subtotal - ch.price, now.cost - ch.cost);
   const changes = { ...row(ch.price, ch.cost), margin: null, count: sentChanges.length };
   const notes: string[] = [];
-  const ratio = now.total > 0 ? now.subtotal / now.total : 1 / 1.13;
-  const price = round2(final.revenue * ratio);
-  const fin: Row = { price, cost: round2(price - final.profit), profit: round2(final.profit), margin: marginOf(price, final.profit) };
+  const fin = { profit: round2(final.profit), margin: marginOf(quotedNow.price, final.profit) };
   const diff = round2(fin.profit - quoted.profit);
 
   const reasons: Reason[] = [];
   if (sentChanges.length) reasons.push({ label: `Change orders (${sentChanges.length})`, profit: round2(ch.price - ch.cost), detail: `price ${signed(ch.price)}, cost ${signed(ch.cost)}` });
-  const priceGap = round2(price - quotedNow.price);
-  if (Math.abs(priceGap) >= 1) reasons.push({ label: priceGap > 0 ? "Collected above the contract" : "Collected below the contract", profit: priceGap, detail: "Notion's revenue against the contract with its changes" });
   if (final.labour !== null) reasons.push({ label: "Labour paid against labour quoted", profit: round2(now.labourCost - final.labour), detail: `quoted ${money(now.labourCost)}, paid ${money(final.labour)}` });
   const byWhy = new Map<string, number>();
   for (const c of costs ?? []) if (c.made !== "outside" && c.cost) byWhy.set(c.why ?? "Added, planned", (byWhy.get(c.why ?? "Added, planned") ?? 0) + c.cost);
@@ -90,7 +90,7 @@ export function compareFinal(now: QuotedNow, sentChanges: ChangeMoney[], final: 
   if (final.creditLost) reasons.push({ label: "Credit lost on unlogged returns", profit: round2(-final.creditLost) });
   const known = round2(reasons.reduce((a, r) => a + r.profit, 0));
   const rest = round2(diff - known);
-  if (Math.abs(rest) >= 0.5) reasons.push({ label: "Everything else (materials, NFM, rounding)", profit: rest, detail: "what the lines above don't explain" });
+  if (Math.abs(rest) >= 0.5) reasons.push({ label: "Everything else (materials, NFM, HST, what was collected)", profit: rest, detail: "what the lines above don't explain" });
   reasons.sort((a, b) => Math.abs(b.profit) - Math.abs(a.profit));
 
   if (final.nfmGuessed) notes.push(`${final.nfmGuessed} non-flooring ${final.nfmGuessed === 1 ? "line uses" : "lines use"} the 25% guess, not Lightspeed's cost.`);

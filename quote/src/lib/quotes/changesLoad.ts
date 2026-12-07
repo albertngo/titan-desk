@@ -6,7 +6,7 @@ import { isRemoved, mayChangeCost } from "@/lib/costs/plusCost";
 import { settings } from "@/lib/settings/settings";
 import { changeItems, entryTotals, type InternalCost, type LogEntry, type LogOption } from "@/lib/change/log";
 import { lineCost, sectionOf } from "@/lib/calc";
-import { financialsFor } from "@/lib/notion/financialsRead";
+import { financialsFor, notShared } from "@/lib/notion/financialsRead";
 import { projectCostLines } from "@/lib/notion/projectCostsRead";
 import { compareFinal, notReadyYet, type Comparison } from "@/lib/projects/finalNumbers";
 import { parseCopy, torontoToday } from "@/lib/send/copy";
@@ -55,8 +55,10 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
   }
   const projectUrl = str(quote.fields[QUOTE.notionProjectUrl]);
   const internal = await projectCostLines(projectUrl).catch(() => null);
-  const numbers = await finalNumbers(quoteRecordId, projectUrl, entries, internal).catch((e) => {
+  const numbers = await finalNumbers(quoteRecordId, projectUrl, entries, internal).catch((e): ChangesLog["numbers"] => {
     console.error("final numbers", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    // Notion answers 404 (or 403) for a database the integration isn't shared with: say so, so it can be fixed.
+    if (notShared(e)) return { waiting: "The app can't see Project Financials in Notion. Share it with the app's Notion connection (••• → Connections)." };
     return null;
   });
   return { entries, internal, numbers };
