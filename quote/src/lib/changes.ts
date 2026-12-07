@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
     kind: "new",
+    title: "Quoted against final on finished jobs",
+    details: [
+      "Under a Won or Complete job, Show numbers, changes and costs now starts with Quoted against final: what it was quoted at, the change orders, what it made in the end, and the difference in profit and margin.",
+      "Why it moved lists the reasons, biggest first: change orders, labour paid against quoted, costs added by why, outside materials against quoted, credit lost, and the rest.",
+      "It shows only once the job is finished and Costs Complete is ticked in Notion Project Financials, so no half-done numbers. Profit and margin only.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "new",
     title: "Fix or remove a cost in +C/O",
     details: [
       "In +C/O → Cost, each cost under Already on this project has Fix and Remove, for whoever added it and for admins.",

@@ -129,6 +129,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Lines bought outside and +Cost (Albert, 2026-12-02; vault `05_decisions/2026-12-02-quote-change-kind-and-bought-fields`, amended `2026-12-06-quote-bought-chip-every-line-stock-auto`): Quote Lines → Bought on every line, Stock automatic, Outside makes a Materials (External) line in Notion Project Costs with Quoted Cost; +Cost for Settings' list.
 - +Cost folded into +C/O (Albert, 2026-12-06; vault `05_decisions/2026-12-06-quote-plus-cost-folded-into-co`): a fourth tab, Cost, every quoter since the same day (vault `05_decisions/2026-12-06-quote-cost-open-to-all-quoters`; Settings' +Cost list retired), each cost showing who added it; +Cost's categories, no labor; straight to Notion Project Costs on save, never on the change; a costs-only C/O saves no draft. The tab lists the project's costs already in Notion and warns on a same-amount twin.
 - Fix and Remove a cost (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-cost-fix-and-remove`): on the app's own +Cost lines only, for whoever added them or an admin (Settings, Access), never once paid out. Changed in place with a dated note on the Notion page; Remove sets $0 and prefixes the name `Removed: `; the app never deletes a line. `changeAddedCost()` in `src/lib/notion/projectCosts.ts`.
+- Quoted against final (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-final-numbers-everyone-live`, `-no-commission`, `-only-when-complete`): at the top of Show numbers, changes and costs, every quoter; figures only once Notion's end date has passed and Project Financials has Costs Complete ticked; quoted, change orders, final, the difference and why it moved, before HST; profit and margin, never commission. `src/lib/projects/finalNumbers.ts`. Needs Project Financials shared with the payout integration in Notion.
 - The first-day text (Albert, 2026-12-01; vault `05_decisions/2026-12-01-day-one-text-details`): 8 am on the start day, what to expect and prepare, the PM and their phone, the plan's day-one payment reminder whatever was paid; replaces the automatic second-payment and "ready" reminders. `src/lib/projects/dayOne.ts`.
 - Automatic payment reminders (Albert, 2026-11-27, step 2b): hourly from the first day on site, the second payment on 3+ installments or the final-ready reminder on 2, as the office, once per project, test until Settings says customers.
 - The final request when behind (Albert, 2026-12-01; vault `05_decisions/2026-12-01-final-request-behind-and-work-orders`): behind on the second payment with an open work order asks only for what is behind and holds the rest; with none, Behind and Final shown apart, both due; never "fix". `finalAsk()`.
@@ -308,7 +309,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 2f'. **Installer Project Week writes Notion through one file (Albert, 2026-11-24; vault
    `05_decisions/2026-11-24-installer-project-week-boards`):** `src/lib/notion/payoutApi.ts`, `server-only`, the only reader
    of `QUOTE_NOTION_PAYOUT_TOKEN` (an internal integration shared with Project Costs, Titan Projects, Titan Team, QA Work
-   Orders, Crew Schedule (2026-12-02, queried only, by the run) and the Contractor Boards page alone; staff deployment only), one request function that refuses any call
+   Orders, Crew Schedule (2026-12-02, queried only, by the run), Project Financials (2026-12-07, queried only, by `src/lib/notion/financialsRead.ts`, never a commission field) and the Contractor Boards page alone; staff deployment only), one request function that refuses any call
    outside `allowed()`: queries of those data sources, reading pages and blocks, creating a page in Project Costs or
    under the boards page, updating a page, appending blocks, deleting a block, uploading a picture. Never a database or data
    source changed, never a page moved. Reached only from `src/lib/notion/team.ts` (since 2026-11-28, the payout cards'
@@ -321,7 +322,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    2026-12-02 materials bought outside (`quote-ext:`, from `src/lib/quotes/externalCosts.ts`) and +Cost (`quote-cost:`, from
    `src/lib/quotes/projectCost.ts`), neither ever setting Assigned To or Calculated (1/3)), `src/lib/notion/projectCostsRead.ts`
    (2026-12-02, the Changes panel: one read-only query of Project Costs by project, imported only by
-   `src/lib/quotes/changesLoad.ts`) and
+   `src/lib/quotes/changesLoad.ts`), `src/lib/notion/financialsRead.ts` (2026-12-07, quoted against final: one read-only
+   query of Project Financials by project, naming only revenue, cost totals, profit, Costs Complete and End Date, never
+   anything about commission; imported only by `src/lib/quotes/changesLoad.ts`) and
    `src/lib/projectWeek/run.ts` (deletes blocks only on an installer's page under the boards page; on a Titan Team row sets
    only Project Week Link, and since 2026-11-25 `src/lib/projectWeek/log.ts`, after a Send press, sets only Project Week
    Status, Project Week Sent and (after a live text) Project Week Snapshot (named Last Sent until 2026-11-28; the send log reads the row once to see which name it has), a snapshot for the next text's What's new, and adds dated send-log lines to the Project Week (left) column of the Dispatch Log on that row's page, making the two columns once if missing; and since 2026-11-25 `src/lib/projectWeek/links.ts`, on a Titan Projects row, fills only

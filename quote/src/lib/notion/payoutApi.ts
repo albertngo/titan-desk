@@ -29,6 +29,11 @@ export const DS = {
   workOrders: "2eb596a4-505f-800a-af8f-000b24ce4c57",
   /** Crew Schedule (2026-12-02): queried only, never written. */
   crewSchedule: "42a596a4-505f-8151-b629-000bac62233e",
+  /**
+   * Project Financials (2026-12-07): queried only, by src/lib/notion/financialsRead.ts, for profit and margin. Never
+   * written, and its commission fields are never read (vault 05_decisions/2026-12-07-quote-final-numbers-no-commission).
+   */
+  projectFinancials: "8afe9453-6580-414f-8215-1934d12a3d22",
 } as const;
 
 const token = () => process.env.QUOTE_NOTION_PAYOUT_TOKEN?.trim() || null;

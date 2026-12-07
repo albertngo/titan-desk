@@ -663,10 +663,21 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
     // Payout cards; since 2026-12-02 materials bought outside and +Cost (the import of a type alone doesn't count).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/notion\/projectCosts["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/externalCosts.ts", "lib/quotes/payouts.ts", "lib/quotes/projectCost.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
+  });
+
+  it("Project Financials (2026-12-07) is only queried, for profit and margin, never commission", () => {
+    const text = code(all.find((f) => f.rel === "lib/notion/financialsRead.ts")!.text);
+    expect(text).toMatch(/^import "server-only";/m);
+    expect(text).not.toMatch(/notionPayout|appendBlocks|uploadJpeg|childrenOf|"PATCH"|"DELETE"|"POST"/);
+    expect([...text.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1])).toEqual(["DS.projectFinancials"]);
+    // Vault 05_decisions/2026-12-07-quote-final-numbers-no-commission: no commission field is named, so none is read.
+    expect(text).not.toMatch(/[Cc]ommission|Override/);
+    expect(all.filter((f) => f.rel !== "lib/notion/payoutApi.ts" && /DS\.projectFinancials/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/notion/financialsRead.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/notion\/financialsRead["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/changesLoad.ts"]);
   });
 
   it("the Won and Complete views and payment requests (2026-11-27) only read: Titan Projects, Titan Team and one project page", () => {
