@@ -2233,6 +2233,12 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `src/lib/files/live.ts` reads both (staff deployment only, read only, kept a minute, unreadable = none), and
   `/files/<kind>` serves one by its kind on that list, fetching the PDF fresh from Airtable's file host. The warranty v1.1
   and the commercial policy committed earlier the same day were removed from `quote/sheets/`.
+- **Lightspeed job sales guide in Company files (Albert, 2026-12-07: "add this file to the Company Files in the app";
+  vault `05_decisions/2026-12-07-ls-job-sales-guide-in-company-files`).** Staff guides also offers the newest
+  `lightspeed-job-sales-guide-vN.pdf` from `quote/sheets/`, at `/files/lsjobs`, the same way as the Follow up guide
+  (kind `lsjobs` in `SHEET_KINDS`). It is the front desk cheat sheet for a job's `@pack` sale and the Titan - Project Use
+  sale that carries everything after the pack (ring, park, Lightspeed prices it, complete). Its text matches the Notion
+  Data Entry Cheat Sheet's "Lightspeed: job sales (front desk)" section: change both together, as a new version here.
 - **Report a bug (2026-10-28).** The header's Report a bug (staff only, hidden in Customer view and
   until `NOTION_BUG_TOKEN` is set) posts a summary, an urgency and up to five screenshots (shrunk in
   the browser to stay under Vercel's 4.5 MB body limit) to `/api/bug`. That signed-in route makes
