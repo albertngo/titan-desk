@@ -53,6 +53,14 @@ export const CHANGES: Change[] = [
     ],
   },
   {
+    date: "2026-12-07",
+    kind: "new",
+    title: "Company files: the Lightspeed job sales guide",
+    details: [
+      "Company files, Staff guides now has the Lightspeed job sales guide: how front desk rings a job's pack, extras, returns and change order items on Titan - Project Use, what Lightspeed does to the prices when you park it, and what never to do.",
+    ],
+  },
+  {
     date: "2026-12-06",
     kind: "new",
     title: "Won jobs fill their Notion project from the quote",

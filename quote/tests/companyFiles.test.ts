@@ -22,6 +22,15 @@ describe("latestSheets", () => {
     expect(got[1].downloadName).toBe("Titan-Follow-up-staff-guide-v2.pdf");
   });
 
+  it("offers the Lightspeed job sales guide under Staff guides, after the Follow up guide", () => {
+    const got = latestSheets(["lightspeed-job-sales-guide-v1.pdf", "lightspeed-job-sales-guide-v1.html", "follow-up-staff-guide-v3.pdf"]);
+    expect(got.map((s) => [s.kind, s.group, s.version])).toEqual([
+      ["followup", "Staff guides", "3"],
+      ["lsjobs", "Staff guides", "1"],
+    ]);
+    expect(got[1].downloadName).toBe("Titan-Lightspeed-job-sales-guide-v1.pdf");
+  });
+
   it("compares versions as numbers, so v10 beats v9", () => {
     expect(latestSheets(["stair-site-sheet-v9.pdf", "stair-site-sheet-v10.pdf"])[0].version).toBe("10");
   });
@@ -58,6 +67,6 @@ describe("companySheets and sheetFor", () => {
 
   it("finds both kinds in the real sheets folder", () => {
     const got = latestSheets(readdirSync(join(__dirname, "..", "sheets")));
-    expect(got.map((s) => s.kind)).toEqual(["flooring", "stair", "followup"]);
+    expect(got.map((s) => s.kind)).toEqual(["flooring", "stair", "followup", "lsjobs"]);
   });
 });

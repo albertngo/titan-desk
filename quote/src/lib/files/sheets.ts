@@ -1,7 +1,8 @@
 /**
  * Company files (Albert, 2026-11-07: "an option to download the Site Sheets (Flooring, Stairs) and show the
  * latest version… inside the What's new section… Keep the two files separate downloads"; then "add the followup
- * guide in the downloads section": `follow-up-staff-guide-v<N>.pdf`, under Staff guides). A version may carry a minor
+ * guide in the downloads section": `follow-up-staff-guide-v<N>.pdf`, under Staff guides; 2026-12-07, "add this file
+ * to the Company Files in the app": the Lightspeed job sales cheat sheet, `lightspeed-job-sales-guide-v<N>.pdf`). A version may carry a minor
  * number (`v1.1`); 1.10 beats 1.9. The warranty, insurance and Project Expectations are not committed here: since
  * 2026-11-23 they come live from OneDrive (`docs.ts`, `live.ts`).
  *
@@ -11,7 +12,7 @@
  * COMPANY_SHEETS; `/files/<kind>` serves the file.
  */
 
-export type SheetKind = "flooring" | "stair" | "followup";
+export type SheetKind = "flooring" | "stair" | "followup" | "lsjobs";
 
 /** The menu's groups: printable site sheets, guides for staff, and the live documents from OneDrive (2026-11-23). */
 export type FileGroup = "Site sheets" | "Staff guides" | "Warranty, insurance & terms";
@@ -27,6 +28,7 @@ export const SHEET_KINDS: { kind: SheetKind; title: string; note: string; group:
   { kind: "flooring", title: "Flooring Site Sheet", note: "One page, on top of the stair sheet", group: "Site sheets", base: "flooring-site-sheet" },
   { kind: "stair", title: "Stair Site Sheet", note: "Two pages, printed as a pair", group: "Site sheets", base: "stair-site-sheet" },
   { kind: "followup", title: "Follow up staff guide", note: "How to work the Follow up page", group: "Staff guides", base: "follow-up-staff-guide" },
+  { kind: "lsjobs", title: "Lightspeed job sales guide", note: "Packs, extras, returns and Project Use", group: "Staff guides", base: "lightspeed-job-sales-guide" },
 ];
 
 /** One line of the Company files menu, whether a committed sheet or a live document: downloaded at `/files/<kind>`. */
@@ -47,7 +49,7 @@ export type LatestSheet = {
   downloadName: string;
 };
 
-const NAME = /^(flooring-site-sheet|stair-site-sheet|follow-up-staff-guide)-v(\d+)(?:\.(\d+))?\.pdf$/;
+const NAME = /^(flooring-site-sheet|stair-site-sheet|follow-up-staff-guide|lightspeed-job-sales-guide)-v(\d+)(?:\.(\d+))?\.pdf$/;
 
 /** Major first, then minor: v1.10 is newer than v1.9, and v2 newer than v1.9. */
 const newer = (a: [number, number], b: [number, number]) => a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1];
