@@ -3,7 +3,7 @@ import { getRecord, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured } from "@/lib/ghl/client";
 import { posConfigured, posRequest } from "@/lib/make/client";
-import { buildCustomer, createdId, createdRow, customerCode, firstMatch, firstRow, hikeBody, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
+import { buildCustomer, createdId, createdRow, customerCode, firstRow, hikeBody, hikeMatch, hikeQuery, hikeSearches, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo, type PosCustomer, type PosSystem } from "@/lib/pos/plan";
 import { settings } from "@/lib/settings/settings";
 import { str } from "./values";
 
@@ -71,9 +71,9 @@ export async function syncPosCustomers(quoteId: string, opts: { created?: boolea
   }
 }
 
-/** Hike's list is read 100 at a time; past this many pages something is wrong, and nothing is created. */
+/** A Hike search is read 100 at a time; past this many pages for one name, nothing is created. */
 const HIKE_PAGE = 100;
-const HIKE_MAX_PAGES = 80;
+const HIKE_MAX_PAGES = 5;
 
 type Found = { id: string; how: "created" | "linked"; code?: string | null };
 
@@ -88,23 +88,20 @@ async function findOrCreate(system: PosSystem, c: PosCustomer, lsCode: string | 
     if (!row) throw new Error("Lightspeed didn't return the new customer's id");
     return { id: String(row.id), how: "created", code: customerCode(row) };
   }
-  // Hike has no search: read every customer (Albert, 2026-11-23, "Scan all customers").
-  // Page by Hike's own `next` link ("?page_size=100&Skip_count=…"), so its paging rule is Hike's, not a guess.
-  let complete = false;
-  let query = `page_size=${HIKE_PAGE}&skip_count=0`;
-  for (let page = 0; page < HIKE_MAX_PAGES; page++) {
-    const data = (await posRequest("hike_page", { query })) as { items?: unknown[]; next?: unknown } | null;
-    const items = Array.isArray(data?.items) ? data.items : [];
-    const hit = firstMatch(items, c);
-    if (hit) return { id: hit, how: "linked" };
-    const next = typeof data?.next === "string" ? data.next.replace(/^\?/, "") : "";
-    if (!items.length || !next || !/^[A-Za-z_]+=\d+(&[A-Za-z_]+=\d+)*$/.test(next) || next === query) {
-      complete = true;
-      break;
+  // Hike: search, then compare (Albert, 2026-12-07). Its Filter matches name, email and code, never phone, so the name
+  // search's rows are checked by phone here. Pages are counted here, not taken from Hike's `next`.
+  for (const search of hikeSearches(c, lsCode)) {
+    let skip = 0;
+    for (let page = 0; ; page++) {
+      if (page >= HIKE_MAX_PAGES) throw new Error(`Hike had too many customers named like this to check, so nothing was created`);
+      const data = (await posRequest("hike_page", { query: hikeQuery(search.term, skip, HIKE_PAGE) })) as { items?: unknown[] } | null;
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const hit = hikeMatch(items, c, search);
+      if (hit) return { id: hit, how: "linked" };
+      if (items.length < HIKE_PAGE) break;
+      skip += HIKE_PAGE;
     }
-    query = next;
   }
-  if (!complete) throw new Error("Hike's customer list was too long to check, so nothing was created");
   const id = createdId(await posRequest("hike_create", { body: hikeBody(c, lsCode) }));
   if (!id) throw new Error("Hike didn't return the new customer's id");
   return { id, how: "created" };

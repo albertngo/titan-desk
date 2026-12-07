@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCustomer, createdId, createdRow, customerCode, firstMatch, hikeBody, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo } from "../src/lib/pos/plan";
+import { buildCustomer, createdId, createdRow, customerCode, firstMatch, hikeBody, hikeMatch, hikeQuery, hikeSearches, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo } from "../src/lib/pos/plan";
 
 const base = { firstName: "Test", lastName: "Person", email: " Test@Example.com ", phone: "(555) 010-0000", address: "1 Sample St", city: "Sampleville", postalCode: "a1a 1a1", contactId: "abc123", quoteNumber: "Q-1" };
 
@@ -20,6 +20,17 @@ describe("POS customers", () => {
     expect(todo(s, { lightspeed: true, hike: true })).toEqual(["hike"]);
     expect(todo(s, { lightspeed: true, hike: false })).toEqual([]);
     expect(parseState("nonsense")).toEqual({});
+  });
+  it("searches Hike by email, the Lightspeed code, then last name, and checks the phone itself", () => {
+    const c = buildCustomer(base)!;
+    expect(hikeSearches(c, "C-1")).toEqual([{ term: "test@example.com", byCode: false }, { term: "C-1", byCode: true }, { term: "Person", byCode: false }]);
+    expect(hikeSearches({ ...c, email: "", lastName: "" }).map((s) => s.term)).toEqual(["Test"]);
+    expect(hikeQuery("a b&c", 100, 100)).toBe("page_size=100&skip_count=100&Filter=a%20b%26c");
+    const byName = { term: "Person", byCode: false };
+    expect(hikeMatch([{ id: 1, last_name: "Person", phone: "5550109999" }, { id: 2, phone: "15550100000" }], c, byName)).toBe("2");
+    expect(hikeMatch([{ id: 1, phone: "5550109999" }], c, byName)).toBeNull();
+    expect(hikeMatch([{ id: 5, customer_code: "C-1" }], c, { term: "C-1", byCode: true })).toBe("5");
+    expect(hikeMatch([{ id: 5, customer_code: "C-10" }], c, { term: "C-1", byCode: true })).toBeNull();
   });
   it("keeps Lightspeed's customer code and gives it to a new Hike customer", () => {
     expect(customerCode({ id: "1", customer_code: " Test-37YP " })).toBe("Test-37YP");
