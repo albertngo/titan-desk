@@ -722,6 +722,15 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     // Every quoter since 2026-12-06 (vault 05_decisions/2026-12-06-quote-cost-open-to-all-quoters): the quoter check stays, and the name goes with it.
     expect(add).toMatch(/export async function addCost\([^)]*\)[^{]*\{\s*const person = await requireQuoterPerson\(\);/);
     expect(add).toMatch(/by: person\.name \?\? person\.email/);
+    // Fix and Remove (2026-12-07, vault 05_decisions/2026-12-07-quote-cost-fix-and-remove): only the app's own +Cost lines
+    // for this quote, on this project, never paid out, only for whoever added it or an admin, and never a delete.
+    const change = text.slice(text.indexOf("export async function changeAddedCost"));
+    expect(change).toMatch(/notes\.startsWith\(`\$\{COST_MARK\}\$\{x\.quoteRecordId\}\/`\)/);
+    expect(change).toMatch(/if \(paidOf\(p\)\) return \{ ok: false/);
+    expect(change).toMatch(/if \(!x\.may\(who\)\) return \{ ok: false/);
+    expect(change).not.toMatch(/COST\.assignedTo|COST\.calculated|"DELETE"/);
+    expect(add).toMatch(/export async function changeCost\([^)]*\)[^{]*\{\s*const person = await requireQuoterPerson\(\);/);
+    expect(add).toMatch(/may: \(addedBy\) => mayChangeCost\(person, addedBy, admins\)/);
   });
 
   it("writes only lines it made: found by the card's mark, refused once paid", () => {

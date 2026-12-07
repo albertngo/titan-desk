@@ -22,6 +22,6 @@ export async function projectCostLines(projectUrl: string | null): Promise<Inter
     if (made === "other" && !why) return [];
     const n = (v: Record<string, unknown> | undefined) => (typeof v?.number === "number" ? (v.number as number) : null);
     const created = typeof (r as { created_time?: unknown }).created_time === "string" ? String((r as { created_time?: string }).created_time).slice(0, 10) : null;
-    return [{ name: text(p[COST.name]) ?? "", category: text(p[COST.category]), why, cost: n(p[COST.cost]), quoted: n(p[COST.quoted]), on: created, made, by: addedBy(notes) } satisfies InternalCost];
+    return [{ name: text(p[COST.name]) ?? "", category: text(p[COST.category]), why, cost: n(p[COST.cost]), quoted: n(p[COST.quoted]), on: created, made, by: addedBy(notes), id: normalId(r.id) } satisfies InternalCost];
   });
 }

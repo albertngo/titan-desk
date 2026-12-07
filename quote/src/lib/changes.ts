@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
+    kind: "new",
+    title: "Fix or remove a cost in +C/O",
+    details: [
+      "In +C/O → Cost, each cost under Already on this project has Fix and Remove, for whoever added it and for admins.",
+      "Fix changes the amount, kind, why or what it was, with a reason. The Notion line is changed and gets a dated note of what it was, who changed it and why.",
+      "Remove sets the cost to $0 with a reason and keeps the line, marked Removed. Nothing is deleted. Costs typed in Notion, outside materials and anything paid out still change in Notion only.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     kind: "changed",
     title: "+Cost is now the Cost tab in +C/O, for everyone",
     details: [

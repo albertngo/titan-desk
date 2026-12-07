@@ -1,7 +1,9 @@
 import "server-only";
 import { requireQuoterPerson } from "@/lib/auth";
 import { plusCostProblem, type CostCategory, type CostWhy, type PlusCost } from "@/lib/costs/plusCost";
-import { addProjectCost } from "@/lib/notion/projectCosts";
+import { mayChangeCost, type CostFix } from "@/lib/costs/plusCost";
+import { addProjectCost, changeAddedCost } from "@/lib/notion/projectCosts";
+import { settings } from "@/lib/settings/settings";
 import { getQuote } from "./load";
 
 /**
@@ -37,4 +39,28 @@ export async function addCost(versionId: string, input: PlusCost): Promise<AddCo
     by: person.name ?? person.email,
   });
   return r.ok ? { ok: true, message: "Added to the project's Notion Project Costs." } : r;
+}
+
+/**
+ * Fix or Remove a cost added in the app (Albert, 2026-12-07; vault 05_decisions/2026-12-07-quote-cost-fix-and-remove):
+ * whoever added it, or an admin (Settings, Access). The checks on the line itself are in `changeAddedCost()`.
+ */
+export type CostChangeInput = { kind: "fix"; fix: CostFix } | { kind: "remove"; reason: string };
+
+export async function changeCost(versionId: string, pageId: string, change: CostChangeInput): Promise<AddCostResult> {
+  const person = await requireQuoterPerson();
+  if (typeof pageId !== "string" || !pageId || !change || (change.kind !== "fix" && change.kind !== "remove")) return { ok: false, message: "Nothing to change." };
+  const q = await getQuote(versionId);
+  const link = q?.link;
+  if (!link?.contractVersionId) return { ok: false, message: "This quote isn't won, so it has no project costs." };
+  const admins = (await settings()).adminEmails;
+  return changeAddedCost({
+    pageId,
+    quoteRecordId: link.quoteRecordId,
+    projectUrl: link.notionProjectUrl,
+    ref: link.projectNumber ?? link.quoteNumber,
+    by: person.name ?? person.email,
+    change: change.kind === "remove" ? { kind: "remove", reason: String(change.reason ?? "") } : { kind: "fix", fix: change.fix },
+    may: (addedBy) => mayChangeCost(person, addedBy, admins),
+  });
 }

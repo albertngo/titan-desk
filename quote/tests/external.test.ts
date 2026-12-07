@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { autoBought, boughtOutside, externalIdOf, externalKey, externalMark, externalPlan, keyId, nextBought, wantedExternal, type ExternalSource } from "@/lib/costs/external";
 import { changeItems, entryTotals, type LogOption } from "@/lib/change/log";
-import { addedBy, COST_CATEGORIES, COST_WHYS, plusCostProblem } from "@/lib/costs/plusCost";
+import { addedBy, COST_CATEGORIES, COST_WHYS, costChanges, costFixProblem, costRemoveProblem, isRemoved, mayChangeCost, plusCostProblem, REMOVED_PREFIX } from "@/lib/costs/plusCost";
 
 /** Materials bought outside Lightspeed, the Changes log and +Cost (Albert, 2026-12-02). Invented numbers only. */
 
@@ -130,5 +130,31 @@ describe("who added a cost (2026-12-06)", () => {
   it("is null when the line wasn't added in the app", () => {
     expect(addedBy("Typed in Notion")).toBeNull();
     expect(addedBy("")).toBeNull();
+  });
+});
+
+describe("Fix and Remove a cost (2026-12-07)", () => {
+  const now = { amount: 120, category: "Disposal", why: null, note: "Dump fee" };
+  it("lets whoever added it, by name or email, or an admin", () => {
+    expect(mayChangeCost({ name: "Sam Lee", email: "sam@x.ca" }, "sam lee", [])).toBe(true);
+    expect(mayChangeCost({ name: null, email: "sam@x.ca" }, "SAM@x.ca", [])).toBe(true);
+    expect(mayChangeCost({ name: "Pat", email: "pat@x.ca" }, "Sam Lee", [])).toBe(false);
+    expect(mayChangeCost({ name: "Pat", email: "pat@x.ca" }, "Sam Lee", ["PAT@x.ca"])).toBe(true);
+    expect(mayChangeCost({ name: "Pat", email: "pat@x.ca" }, null, [])).toBe(false);
+    expect(mayChangeCost({ name: "", email: "pat@x.ca" }, "", [])).toBe(false);
+  });
+  it("says what changed, and refuses a fix that changes nothing or has no reason", () => {
+    expect(costChanges(now, { amount: 95, category: "Disposal", why: "Goodwill", note: "Dump fee" })).toEqual(["amount $120.00 to $95.00", "why Planned cost to Goodwill"]);
+    expect(costFixProblem({ amount: 120, category: "Disposal", why: null, note: "Dump fee", reason: "typo" }, now)).toBe("Nothing changed.");
+    expect(costFixProblem({ amount: 95, category: "Disposal", why: null, note: "Dump fee", reason: " " }, now)).toMatch(/why it's being fixed/);
+    expect(costFixProblem({ amount: 0, category: "Disposal", why: null, note: "Dump fee", reason: "x" }, now)).toMatch(/above zero/);
+    expect(costFixProblem({ amount: 95, category: "Labor", why: null, note: "Dump fee", reason: "x" }, now)).toMatch(/kind of cost/);
+    expect(costFixProblem({ amount: 95, category: "Disposal", why: null, note: "Dump fee", reason: "Receipt says $95" }, now)).toBeNull();
+  });
+  it("removes once, with a reason", () => {
+    expect(isRemoved(`${REMOVED_PREFIX}Dump fee (1234)`)).toBe(true);
+    expect(costRemoveProblem("Added twice", { ...now, name: "Dump fee (1234)" })).toBeNull();
+    expect(costRemoveProblem("", { ...now, name: "Dump fee (1234)" })).toMatch(/why it's being removed/);
+    expect(costRemoveProblem("Added twice", { ...now, name: `${REMOVED_PREFIX}Dump fee` })).toBe("It's already removed.");
   });
 });

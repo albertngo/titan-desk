@@ -60,4 +60,4 @@ export function changeItems(before: LogOption[], after: LogOption[]): LogItem[] 
 export const entryTotals = (items: LogItem[]) => ({ price: round2(items.reduce((a, i) => a + i.price, 0)), cost: round2(items.reduce((a, i) => a + i.cost, 0)) });
 
 /** A Project Costs line shown under the changes: one the app made (outside materials, +Cost) or one with a Why. */
-export type InternalCost = { name: string; category: string | null; why: string | null; cost: number | null; quoted: number | null; on: string | null; made: "outside" | "added" | "other"; /** Who added it in the app (2026-12-06), read from Notes; null when not known. */ by?: string | null };
+export type InternalCost = { name: string; category: string | null; why: string | null; cost: number | null; quoted: number | null; on: string | null; made: "outside" | "added" | "other"; /** Who added it in the app (2026-12-06), read from Notes; null when not known. */ by?: string | null; /** The Notion page (2026-12-07). */ id?: string | null };

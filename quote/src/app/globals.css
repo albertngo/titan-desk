@@ -3278,8 +3278,14 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .pj-co-onfile { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
 .pj-co-onfile .k { font-size: 12px; color: var(--fg-dim); }
 .pj-co-onfile p { margin: 0; font-size: 13px; }
-.pj-co-onfile ul { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; }
-.pj-co-onfile li { display: flex; gap: 8px; justify-content: space-between; padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.pj-co-onfile ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.pj-co-onfile li { padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.pj-co-onfile li .row { display: flex; gap: 8px; align-items: baseline; }
+.pj-co-onfile li .what { flex: 1; }
+.pj-co-onfile li .acts { flex: none; display: flex; gap: 8px; }
+.pj-co-onfile li.removed .what > span:first-child, .pj-co-onfile li.removed .amt { color: var(--fg-faint); }
+.pj-co-fix { display: grid; gap: 8px; margin: 6px 0 4px; padding: 8px; border-radius: var(--radius); background: var(--card-2); border: 1px solid var(--line); }
+.pj-co-fix p { margin: 0; }
 .pj-co-onfile li:last-child { border-bottom: 0; }
 .pj-co-onfile .what { display: grid; min-width: 0; }
 .pj-co-onfile .amt { flex: none; font-variant-numeric: tabular-nums; }

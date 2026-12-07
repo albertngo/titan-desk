@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { addCostAction, costAllowedAction, existingCostsAction } from "@/app/actions/projectCost";
+import { addCostAction, changeCostAction, costAllowedAction, existingCostsAction } from "@/app/actions/projectCost";
 import { coCreditLinesAction, coPackCheckAction, coPicksAction, quickChangeAction } from "@/app/actions/quickChange";
 import type { PackCheck } from "@/lib/change/coReturn";
-import type { InternalCost } from "@/lib/change/log";
-import { COST_CATEGORIES, COST_WHYS, plusCostProblem, type PlusCost } from "@/lib/costs/plusCost";
+import { COST_CATEGORIES, COST_WHYS, costFixProblem, plusCostProblem, type PlusCost } from "@/lib/costs/plusCost";
+import type { CostOnFile } from "@/lib/quotes/changesLoad";
 import { coLineAmount } from "@/lib/calc";
 import { CO_SECTIONS, creditTakeOff, returnPost, type CoKind, type CoLine, type CreditLine } from "@/lib/change/quick";
 import { UOMS } from "@/lib/editor/model";
@@ -46,10 +46,33 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   const [why, setWhy] = useState("");
   const [note, setNote] = useState("");
   // What's already in Project Costs (2026-12-06): undefined until the Cost tab opens, null when it can't be read.
-  const [onFile, setOnFile] = useState<InternalCost[] | null | undefined>(undefined);
+  const [onFile, setOnFile] = useState<CostOnFile[] | null | undefined>(undefined);
+  // Fix and Remove (2026-12-07): one line open at a time.
+  const [edit, setEdit] = useState<{ id: string; mode: "fix" | "remove"; amount: string; category: string; why: string; note: string; reason: string } | null>(null);
+  const [editMsg, setEditMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const readOnFile = () => {
     setOnFile(undefined);
     existingCostsAction(versionId).then(setOnFile).catch(() => setOnFile(null));
+  };
+  const startEdit = (c: CostOnFile, mode: "fix" | "remove") => {
+    setEditMsg(null);
+    setEdit({ id: c.id!, mode, amount: c.cost !== null ? String(c.cost) : "", category: c.category ?? "Other", why: c.why ?? "", note: c.note, reason: "" });
+  };
+  const editing = (c: CostOnFile) => (edit && edit.id === c.id ? edit : null);
+  const fixProblem = (c: CostOnFile) =>
+    !edit ? "Nothing to fix." : costFixProblem({ amount: n(edit.amount), category: edit.category, why: edit.why || null, note: edit.note, reason: edit.reason }, { amount: c.cost, category: c.category, why: c.why, note: c.note });
+  const sendEdit = async () => {
+    if (!edit) return;
+    setBusy(true);
+    setEditMsg(null);
+    const change = edit.mode === "remove" ? { kind: "remove" as const, reason: edit.reason } : { kind: "fix" as const, fix: { amount: n(edit.amount), category: edit.category, why: edit.why || null, note: edit.note, reason: edit.reason } };
+    const r = await changeCostAction(versionId, edit.id, change).catch(() => ({ ok: false as const, message: "The cost couldn't be changed. Try again." }));
+    setBusy(false);
+    setEditMsg({ ok: r.ok, text: r.message });
+    if (r.ok) {
+      setEdit(null);
+      readOnFile();
+    }
   };
   const [section, setSection] = useState<string>("Install");
   const [q, setQ] = useState("");
@@ -161,7 +184,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
   /** A cost already on file, or already on the card, for the same amount: shown, never blocking. */
   const twin =
     costProblem === null
-      ? (onFile ?? []).find((c) => c.cost !== null && Math.abs(c.cost - costDraft.amount) < 0.005)?.name ??
+      ? (onFile ?? []).find((c) => !c.removed && c.cost !== null && Math.abs(c.cost - costDraft.amount) < 0.005)?.name ??
         costs.find((c) => Math.abs(c.amount - costDraft.amount) < 0.005)?.note ??
         null
       : null;
@@ -302,18 +325,84 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                     <p className="faint">No costs added yet.</p>
                   ) : (
                     <ul>
-                      {onFile.map((c, i) => (
-                        <li key={i}>
-                          <span className="what">
-                            <span>{c.name}</span>
-                            <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
-                          </span>
-                          <span className="amt">{c.cost !== null ? cad(c.cost) : c.quoted !== null ? `${cad(c.quoted)} quoted` : ""}</span>
-                        </li>
-                      ))}
+                      {onFile.map((c, i) => {
+                        const e = editing(c);
+                        const fp = e?.mode === "fix" ? fixProblem(c) : null;
+                        return (
+                          <li key={c.id ?? i} className={c.removed ? "removed" : undefined}>
+                            <div className="row">
+                              <span className="what">
+                                <span>{c.name}</span>
+                                <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
+                              </span>
+                              <span className="amt">{c.cost !== null ? cad(c.cost) : c.quoted !== null ? `${cad(c.quoted)} quoted` : ""}</span>
+                              {c.canChange && !e && (
+                                <span className="acts">
+                                  <button type="button" className="linkbtn" onClick={() => startEdit(c, "fix")}>Fix</button>
+                                  <button type="button" className="linkbtn" onClick={() => startEdit(c, "remove")}>Remove</button>
+                                </span>
+                              )}
+                            </div>
+                            {e && (
+                              <div className="pj-co-fix">
+                                {e.mode === "fix" && (
+                                  <>
+                                    <div className="pj-co-nums">
+                                      <label className="pj-req-as">
+                                        <span className="k">Amount</span>
+                                        <span className="qw-amt pre">
+                                          <span>$</span>
+                                          <input inputMode="decimal" value={e.amount} onChange={(ev) => setEdit({ ...e, amount: ev.target.value })} />
+                                        </span>
+                                      </label>
+                                      <label className="pj-req-as">
+                                        <span className="k">Kind</span>
+                                        <select className="pj-co-sec" value={e.category} onChange={(ev) => setEdit({ ...e, category: ev.target.value })}>
+                                          {COST_CATEGORIES.map((x) => (
+                                            <option key={x}>{x}</option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                    </div>
+                                    <label className="pj-req-as">
+                                      <span className="k">Why</span>
+                                      <select className="pj-co-sec" value={e.why} onChange={(ev) => setEdit({ ...e, why: ev.target.value })}>
+                                        <option value="">Planned cost</option>
+                                        {COST_WHYS.map((w) => (
+                                          <option key={w}>{w}</option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label className="pj-req-as">
+                                      <span className="k">What it was</span>
+                                      <input value={e.note} onChange={(ev) => setEdit({ ...e, note: ev.target.value })} />
+                                    </label>
+                                  </>
+                                )}
+                                {e.mode === "remove" && <p className="faint">Sets it to {cad(0)} in Notion and keeps the line, with your reason on it.</p>}
+                                <label className="pj-req-as">
+                                  <span className="k">{e.mode === "fix" ? "Why it's being fixed" : "Why it's being removed"}</span>
+                                  <input autoFocus value={e.reason} onChange={(ev) => setEdit({ ...e, reason: ev.target.value })} placeholder={e.mode === "fix" ? "e.g. Typo, the receipt says $95" : "e.g. Added twice"} />
+                                </label>
+                                <div className="pj-co-act">
+                                  <button type="button" className="linkbtn" onClick={() => setEdit(null)}>Cancel</button>
+                                  {e.mode === "fix" ? (
+                                    <button type="button" className="btn" onClick={sendEdit} disabled={busy || fp !== null} title={fp ?? undefined}>{busy ? "Saving…" : "Save fix"}</button>
+                                  ) : (
+                                    <button type="button" className="btn danger" onClick={sendEdit} disabled={busy || !e.reason.trim()}>{busy ? "Removing…" : `Remove ${c.cost !== null ? cad(c.cost) : ""}`.trim()}</button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
+                {editMsg && (
+                  <p className={editMsg.ok ? "pj-ok" : "pj-bad"} role="status">{editMsg.text}</p>
+                )}
                 {twin && <p className="pj-bad pj-co-twin" role="status">Already one for {cad(costDraft.amount)}: “{twin}”. Check it isn&apos;t the same cost.</p>}
                 <div className="pj-co-act">
                   <button type="button" className="btn" onClick={addCost} disabled={costProblem !== null} title={costProblem ?? undefined}>

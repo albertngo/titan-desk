@@ -1,13 +1,14 @@
 import "server-only";
 import { listByIds, getRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
-import { requireQuoter } from "@/lib/auth";
+import { requireQuoter, requireQuoterPerson } from "@/lib/auth";
+import { isRemoved, mayChangeCost } from "@/lib/costs/plusCost";
+import { settings } from "@/lib/settings/settings";
 import { changeItems, entryTotals, type InternalCost, type LogEntry, type LogOption } from "@/lib/change/log";
 import { projectCostLines } from "@/lib/notion/projectCostsRead";
 import { parseCopy } from "@/lib/send/copy";
 import { getQuote } from "./load";
 import { contractOptions } from "./externalCosts";
-import { costAllowed } from "./projectCost";
 import type { Quote } from "./types";
 import { ids, num, str } from "./values";
 
@@ -48,14 +49,24 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
  * The costs already on a project (2026-12-06), for +C/O's Cost tab so nobody adds one twice: the same Project Costs lines
  * as the log, newest first. Every quoter (2026-12-06). Null when they can't be read.
  */
-export async function costsOnFile(versionId: string): Promise<InternalCost[] | null> {
-  await requireQuoter();
-  if (!(await costAllowed())) return null;
+export async function costsOnFile(versionId: string): Promise<CostOnFile[] | null> {
+  const person = await requireQuoterPerson();
   const link = (await getQuote(versionId))?.link;
   if (!link?.notionProjectUrl) return null;
   const rows = await projectCostLines(link.notionProjectUrl);
-  return rows ? [...rows].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? "")) : null;
+  if (!rows) return null;
+  const admins = (await settings()).adminEmails;
+  const ref = link.projectNumber ?? link.quoteNumber;
+  const suffix = ref ? ` (${ref})` : "";
+  const plain = (name: string) => (suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name);
+  // Fix and Remove (2026-12-07): the app's own lines, not removed, for whoever added it or an admin. The write checks again.
+  return [...rows]
+    .sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""))
+    .map((c) => ({ ...c, note: plain(c.name), removed: isRemoved(c.name), canChange: c.made === "added" && !!c.id && !isRemoved(c.name) && mayChangeCost(person, c.by ?? null, admins) }));
 }
+
+/** `note` is the name without the job number the app adds, as the Fix form shows it. */
+export type CostOnFile = InternalCost & { note: string; removed: boolean; canChange: boolean };
 
 /** The accepted options, before any change: the version accepted, its offered options (a close enough base for change 1). */
 async function contractBefore(quoteRecordId: string, from: Quote | null): Promise<LogOption[]> {
