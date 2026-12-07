@@ -8,7 +8,8 @@ import type { QuoteOption } from "@/lib/quotes/types";
  * A won job's Notion project filled from its quote (Albert, 2026-12-06; vault
  * `05_decisions/2026-12-06-quote-app-fills-won-notion-project`): "I think its better to have the app provide the
  * information since more of it is controlled from the app". Make 3710214 still makes the Titan Projects row; the app then
- * fills what the quote knows, "only if empty": Contractor (the installers), Assign Disposal and Assign Delivery ("the
+ * fills what the quote knows, "only if empty": Contractor (every installer on the quote, as many as it has), Assign
+ * Disposal and Assign Delivery (one person each, as Notion allows; "the
  * ones to use"), Project Type, Street Address, City, Quote Link and CompanyCam Link.
  *
  * A change order that swaps a contractor (Albert, same day: "yes update notion too"; vault

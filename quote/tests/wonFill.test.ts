@@ -99,6 +99,18 @@ describe("a change order swaps people (2026-12-06: yes update notion too)", () =
     expect(fillPlan(now, facts({ install: ["Installer One"], disposal: ["Bin Co"] }), team, was).properties).toEqual({});
   });
 
+  it("more than one installer: all go on Contractor, and a change adding or dropping one follows", () => {
+    expect(fillPlan(empty, facts({ install: ["Installer One", "Installer Two"] }), team).properties.Contractor).toEqual({ relation: [{ id: A }, { id: D }] });
+    const filled = { ...empty, projectType: "Flooring", street: "s", city: "c", quoteLink: "q", camUrl: "k" };
+    // Adding a second installer.
+    expect(fillPlan({ ...filled, contractorIds: [A] }, facts({ install: ["Installer One", "Installer Two"] }), team, was).properties).toEqual({ Contractor: { relation: [{ id: A }, { id: D }] } });
+    // Dropping one of two.
+    const two: Assigned = { install: ["Installer One", "Installer Two"], disposal: [], delivery: [] };
+    expect(fillPlan({ ...filled, contractorIds: [D, A] }, facts({ install: ["Installer Two"] }), team, two).properties).toEqual({ Contractor: { relation: [{ id: D }] } });
+    // A second installer added by hand in Notion stays.
+    expect(fillPlan({ ...filled, contractorIds: [A, C] }, facts({ install: ["Installer Two"] }), team, was).properties).toEqual({});
+  });
+
   it("without a change, a filled field is never swapped", () => {
     const now = { ...empty, contractorIds: [A], projectType: "Flooring", street: "s", city: "c", quoteLink: "q", camUrl: "k" };
     expect(fillPlan(now, facts({ install: ["Installer Two"] }), team).properties).toEqual({});
