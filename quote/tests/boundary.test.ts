@@ -98,7 +98,7 @@ describe("Airtable boundary", () => {
   });
 
   it("keeps the client, the loaders and the auth check server-only", () => {
-    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/auth.ts"]) {
+    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/auth.ts"]) {
       expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
     }
   });
@@ -117,7 +117,7 @@ describe("Airtable boundary", () => {
 
   it("checks the quoter allowlist in both the proxy and every loader", () => {
     expect(all.find((f) => f.rel === "proxy.ts")!.text).toContain("isQuoter(");
-    for (const rel of ["lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/jobFiles.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts"]) {
+    for (const rel of ["lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/jobFiles.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/quotes/wonFill.ts"]) {
       const text = all.find((f) => f.rel === rel)!.text;
       const exported = text.match(/export async function \w+/g) ?? [];
       const guarded = text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoter(Person)?\(\);/g) ?? [];
@@ -663,7 +663,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
     // Payout cards; since 2026-12-02 materials bought outside and +Cost (the import of a type alone doesn't count).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/notion\/projectCosts["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/externalCosts.ts", "lib/quotes/payouts.ts", "lib/quotes/projectCost.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
@@ -689,7 +689,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(text).toMatch(/parent: \{ type: "data_source_id", data_source_id: DS\.titanTeam \}/);
     expect(text).not.toMatch(/appendBlocks|uploadJpeg|childrenOf|"PATCH"|"DELETE"/);
     const reaches = (f: { rel: string; text: string }) => /from ["']@\/lib\/notion\/team["']/.test(f.text) || (f.rel.startsWith("lib/notion/") && /from ["']\.\/team["']/.test(f.text));
-    expect(all.filter(reaches).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/quotes/newContractor.ts", "lib/quotes/payouts.ts"]);
+    expect(all.filter(reaches).map((f) => f.rel).sort()).toEqual(["lib/notion/projectCosts.ts", "lib/notion/projectFill.ts", "lib/quotes/newContractor.ts", "lib/quotes/payouts.ts"]);
     // The payout card never makes anyone (Albert, 2026-11-28: "Without the create on the payout card").
     expect(code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text)).not.toMatch(/ensurePayee/);
   });
@@ -780,6 +780,19 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(links).toMatch(/if \(!job\.camUrl\?\.trim\(\) && facts\.camUrl\) out\[PROJECT\.camUrl\] = facts\.camUrl;/);
     expect(links).toMatch(/if \(facts\.quoteLink && !isApp && job\.quoteLink !== facts\.quoteLink\) out\[PROJECT\.quoteLink\] = facts\.quoteLink;/);
     expect(all.filter((f) => /from ["'](@\/lib\/projectWeek\/|\.\/)links["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+  });
+
+  it("a won job's project (2026-12-06): one page read and one update of that page, from the quote only", () => {
+    const text = code(all.find((f) => f.rel === "lib/notion/projectFill.ts")!.text);
+    expect(text).toMatch(/^import "server-only";/m);
+    expect([...text.matchAll(/notionPayout\("(\w+)", `([^`]+)`/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["GET /pages/${id}", "PATCH /pages/${id}"]);
+    expect(text).not.toMatch(/queryAll|appendBlocks|uploadJpeg|childrenOf|ensurePayee|"POST"|"DELETE"/);
+    // Only the fields the plan allows, each only when empty (a relation also on a change order's swap).
+    expect(text).toMatch(/const \{ properties, notes \} = fillPlan\(now, facts, team, previous\);/);
+    expect(all.filter((f) => /from ["']@\/lib\/notion\/projectFill["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/wonFill.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/quotes\/|\.\/)wonFill["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/refresh.ts", "lib/quotes/send.ts"]);
+    const plan = code(all.find((f) => f.rel === "lib/projects/wonFill.ts")!.text);
+    expect(new Set([...plan.matchAll(/properties\[(PROJECT\.\w+|r\.field)\]/g)].map((m) => m[1]))).toEqual(new Set(["r.field", "PROJECT.type", "PROJECT.street", "PROJECT.city", "PROJECT.quoteLink", "PROJECT.camUrl"]));
   });
 
   it("the Make sender for it is the dispatch hook alone", () => {

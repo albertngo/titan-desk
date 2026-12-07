@@ -1798,6 +1798,21 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   reminders and Won/Complete use the project dates ("No, project dates only"). `crewProblems()` puts a row for someone
   not in Contractor, or outside the project's dates, in the run's notes. A failed read falls back to project dates.
   Tested in `tests/projectWeek.test.ts`.
+- **A won job's Notion project is filled from the quote (Albert, 2026-12-06; vault
+  `05_decisions/2026-12-06-quote-app-fills-won-notion-project`, amended by
+  `05_decisions/2026-12-06-change-order-contractor-swap-updates-notion`).** "I think its better to have the app provide
+  the information since more of it is controlled from the app." Make 3710214 still makes the Titan Projects row (PP
+  number, GHL write-back, WhatsApp post, CompanyCam). Each time a won quote with a contract is opened, after the page has
+  drawn, the app fills from the contract: Contractor (the people on Install, Moulding, Stairs, Removal and Prep lines),
+  Assign Disposal and Assign Delivery (Disposal and Delivery lines; one person each, the first, with a log note when
+  there are more), Project Type (Flooring, Stairs or Both from the options' scopes), Street Address, City, Quote Link and
+  CompanyCam Link. **Only if empty** (Albert: "only if empty"). Names are matched to Titan Team rows as the payout cards
+  match them; a name that isn't exactly one Titan Team person is left empty and logged. **A sent change** (Albert: "yes
+  update notion too") also replaces Contractor, Assign Disposal or Assign Delivery when the change moved those people and
+  Notion still holds exactly the contract's previous people; someone set by hand in Notion stays. The open-time fill is
+  skipped on a send so the two never race. Rules `src/lib/projects/wonFill.ts`, the Notion read and write
+  `src/lib/notion/projectFill.ts`, the wiring `src/lib/quotes/wonFill.ts`. A job won outside the app (no contract) is
+  not filled. Not in the nightly run: it has no one signed in to read the contract.
 - **Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`).** The
   payout card's **Mark final** (it was Push to CompanyCam) keeps the picture on Quotes → Payout Cards, then
   `syncCardToProjectCosts()` (`src/lib/notion/projectCosts.ts`) writes the card to Notion **Project Costs**: one Labor line
