@@ -79,7 +79,7 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
                 </span>
                 <textarea rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} />
               </label>
-              <p className="sub">They get each file as a PDF attachment, from the office email, with you cc'd. A note goes on the GHL contact.</p>
+              <p className="sub">They get each file as a PDF attachment, from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
               {result && !result.ok && <p className="note bad">{result.message}</p>}
               <div className="hst-all-acts">
                 <button type="button" className="btn primary" disabled={busy || picked.length === 0 || !to.email} onClick={go}>
