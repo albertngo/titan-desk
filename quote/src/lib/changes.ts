@@ -23,6 +23,24 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-06",
     kind: "changed",
+    title: "All quotes opens with the last appointments and projects",
+    details: [
+      "Your computer keeps the last appointments from GHL and the last Notion projects, so the Won and Complete counts and the Appointment filter show straight away while fresh ones load.",
+      "If GHL or Notion doesn't answer, the last ones stay on screen with the time they're from and a Retry. Copies older than 7 days are not used, and signing out clears them. The quotes themselves always load fresh.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "fixed",
+    title: "Won and Complete counts, and appointments from GHL",
+    details: [
+      "On All quotes, Won and Complete show … until the Notion projects are read, instead of counting every project as Won for a few seconds. They now settle sooner too.",
+      "The Appointment filter asks GHL in smaller batches and tries again when GHL is busy. If part of the year is missing, or GHL doesn't answer and older appointments are shown, an (i) says so with a Retry. Couldn't read GHL now has a Retry button.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    kind: "changed",
     title: "Stock / Outside chip on every line, Stock by default",
     details: [
       "The small chip now sits on every line in the editor, not only Materials: an existing line, a new material, a labour line. Every line starts as Stock (auto).",

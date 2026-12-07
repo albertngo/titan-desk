@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { clearSaved } from "@/lib/device/savedReads";
 
 /**
  * The signed-in person in the top bar (2026-10-28): initials that open the email and Sign out, so the bar stays short.
@@ -49,7 +50,7 @@ export function AccountMenu({ email, admin = false, extra = [] }: { email: strin
               {x.label}
             </Link>
           ))}
-          <form action="/auth/signout" method="post">
+          <form action="/auth/signout" method="post" onSubmit={() => clearSaved()}>
             <button ref={admin ? undefined : first} className="acct-item" role="menuitem">Sign out</button>
           </form>
         </div>

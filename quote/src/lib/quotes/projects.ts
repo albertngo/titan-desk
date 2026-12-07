@@ -18,8 +18,12 @@ import { torontoDay } from "./group";
  *
  * The read stays small: only projects made since 30 days before the oldest quote that has one, and each of those
  * projects' payments.
+ *
+ * Without payments (2026-12-06; vault 05_decisions/2026-12-06-quote-list-won-count-and-ghl-appointments): the list asks
+ * this first, for the end dates that split Won from Complete, so the counts settle without waiting for one payments
+ * query per project. Every status then has `payments: null` and `paymentsRead` is false; the full read follows.
  */
-export async function listProjectStatuses(): Promise<ProjectsResult> {
+export async function listProjectStatuses({ withPayments = true }: { withPayments?: boolean } = {}): Promise<ProjectsResult> {
   await requireQuoter();
   if (!projectStatusOn()) return { ok: false, message: "Notion projects aren't set up on this deployment." };
   const [quotes, conf] = await Promise.all([listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests] }), settings()]);
@@ -39,7 +43,7 @@ export async function listProjectStatuses(): Promise<ProjectsResult> {
   const rows = await projectRowsSince(back(30));
   // Each project's payments, asked by project as an invoice asks (2026-11-27: a single query read every project as $0 paid).
   const pages = linked.map((l) => l.page).filter((p) => rows.has(p));
-  const payments = paymentsReaderOn() ? await paymentsForProjects(pages).catch((e) => (console.error("paymentsForProjects", e), null)) : null;
+  const payments = withPayments && paymentsReaderOn() ? await paymentsForProjects(pages).catch((e) => (console.error("paymentsForProjects", e), null)) : null;
   const byQuote: Record<string, ProjectStatus> = {};
   for (const l of linked) {
     const row = rows.get(l.page);

@@ -9,6 +9,7 @@ import { FollowUpBadge } from "./FollowUpBadge";
 import { ReportBug } from "./ReportBug";
 import { Sheet } from "./Sheet";
 import { ViewSwitch } from "./ViewSwitch";
+import { clearSaved } from "@/lib/device/savedReads";
 
 /**
  * The phone's header (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-app-installable-phone-shell`): ‹ Back,
@@ -204,7 +205,7 @@ export function PhoneBar({ email, admin, customer, files, bugs, quote = null, ex
                 <span>{x.label}</span>
               </Link>
             ))}
-          <form action="/auth/signout" method="post">
+          <form action="/auth/signout" method="post" onSubmit={() => clearSaved()}>
             <button className="pm-item pm-out">
               <Icon d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
               <span>Sign out</span>
