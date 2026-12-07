@@ -2246,7 +2246,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
      `emailCompanyFiles()` in `src/lib/quotes/companyFiles.ts` sends `companyFilesEmailMessage()` from the person signed
      in (`fromAttempts()`), then adds a GHL contact note and an Edit Log line on the version.
   2. **The Send card**, **Attach company files** under the email channel, on a send, a change included (Albert,
-     2026-12-07: "Not seeing on send card"), never Mark as sent. The quote email, or a change's email, attaches them and says "Our … are attached."; the Edit Log says which went.
+     2026-12-07: "Not seeing on send card"), never Mark as sent. They go as a second, separate email right after the quote's
+     (Albert, 2026-12-07: "easy for clients to forward the email without the quote information"):
+     `companyFilesEmailMessage(..., { withQuote: true })`, from the address the quote went from, "our company documents",
+     no quote number or link. The quote and change emails never carry them. If only the second email fails, the send
+     stands and the warning says to use the ⋯ menu; the Edit Log says which went.
   3. **The customer's Accept** (`AcceptPanel`, "Need our paperwork?"): the names only (`docChoices()` in
      `src/lib/files/live.ts`, customer deployment, without the Project Expectations, which always go). The kinds go back
      in the Accept request (`readAcceptInput()` → `Acceptance.docs`), and `record.ts` attaches the newest of each to the

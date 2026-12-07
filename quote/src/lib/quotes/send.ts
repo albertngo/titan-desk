@@ -21,7 +21,7 @@ import { ghlConfigured, locationUsers } from "@/lib/ghl/client";
 import { quoterAllowlist } from "@/lib/access";
 import { canMarkSent, lastSentOf, lastSentWay, MARKED_SENT, resolveSender, sendAsChoices, type LastSentWay, type SendAsChoice } from "@/lib/send/sendAs";
 import { settings } from "@/lib/settings/settings";
-import { changeEmailMessage, changeSmsMessage, fromTheirNumber, textFromFor, chooseOptions, chosenWords, customerLinks, emailFromFor, emailMessage, fromAttempts, noNumberWords, noSenderWords, isToken, newToken, parseOptionIds, parseResend, resendEmailMessage, resendKind, resendProblems, resendSmsMessage, sendProblems, smsMessage, type Channels, type Sender } from "@/lib/send/plan";
+import { changeEmailMessage, changeSmsMessage, companyFilesEmailMessage, fromTheirNumber, textFromFor, chooseOptions, chosenWords, customerLinks, emailFromFor, emailMessage, fromAttempts, noNumberWords, noSenderWords, isToken, newToken, parseOptionIds, parseResend, resendEmailMessage, resendKind, resendProblems, resendSmsMessage, sendProblems, smsMessage, type Channels, type Sender } from "@/lib/send/plan";
 import { authorFields, firstNameOf, type Person } from "./history";
 import { cleanStaffNote, withNote } from "./staffNote";
 import { loadContract } from "./contract";
@@ -366,8 +366,9 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   if (!built.ok) return { ok: false, message: built.message };
   const { validUntil, prelim, itemised, copy, text, token, link } = built;
   const contactId = quote.link!.ghlContactId!;
-  // Company files ticked on the Send card (Albert, 2026-12-07): attached to the email as PDFs, never to a change or the
-  // text. Worked out before the version locks, so a file that can't be attached stops the send instead of going without it.
+  // Company files ticked on the Send card (Albert, 2026-12-07): PDFs in a second, separate email right after the quote's
+  // ("easy for clients to forward the email without the quote information"), never with the text. Worked out before the
+  // version locks, so a file that can't be attached stops the send instead of going without it.
   const attach = input.channels.email ? await attachedFiles(input.files) : { files: [], missing: [] };
   if (attach.missing.length) return { ok: false, message: `Not sent: ${attach.missing.join(", ")} can't be attached on this deployment (the file links aren't set up). Untick it, or ask Albert.` };
 
@@ -400,8 +401,8 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
       try {
         await sendMessage(
           copy.change
-            ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom, files: attach.files })
-            : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online, files: attach.files }),
+            ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom })
+            : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online }),
         );
         sentTo.push("Email");
         sentFrom = emailFrom;
@@ -412,6 +413,16 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
       }
     }
     if (last) failed.push(`Email: ${last instanceof Error ? last.message : String(last)}`);
+  }
+  // The second email, only once the quote's went, from the same address.
+  let filesSent = false;
+  if (sentFrom && attach.files.length) {
+    try {
+      await sendMessage(companyFilesEmailMessage(copy, attach.files, { contactId, firstName }, from, { emailFrom: sentFrom, withQuote: true }));
+      filesSent = true;
+    } catch (e) {
+      notes.push(`The quote went, but the company files email didn't (${e instanceof Error ? e.message : String(e)}). Send them from the ⋯ menu's Email company files.`);
+    }
   }
   let textedFrom: string | null = null;
   if (input.channels.sms) {
@@ -453,7 +464,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   }
 
   try {
-    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${sentTo.includes("Email") && attach.files.length ? `, with ${attach.files.map((f) => f.title).join(", ")} attached` : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
+    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${filesSent ? `, then ${attach.files.map((f) => f.title).join(", ")} in a separate email` : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
     await updateRecord(T.versions, quote.id, { [VERSION.sentTo]: sentTo.join(", "), ...authorFields(actor, new Date(), withNote(picked.as ? `${how}, as ${person.email}` : how, input.staffNote), quote.editLog) });
   } catch {
     notes.push("Airtable didn't record how it was sent.");

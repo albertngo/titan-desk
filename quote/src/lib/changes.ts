@@ -23,6 +23,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
     kind: "changed",
+    title: "Company files from the Send card go in their own email",
+    details: ["Files ticked under Attach company files on the Send card now go as a second email, right after the quote's, from the same address. It says nothing about the quote, so the customer can forward it to a builder or property manager as it is."],
+  },
+  {
+    date: "2026-12-07",
+    kind: "changed",
     title: "Attach company files when sending a change",
     details: ["The Send card's Attach company files now shows when you send a change too, not only a first quote. The files you tick go attached to the change email."],
   },

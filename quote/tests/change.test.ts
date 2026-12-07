@@ -213,14 +213,9 @@ describe("sending a change", () => {
     expect(m.html).toContain(CHANGE_ACCEPTED_WORDS);
   });
 
-  it("attaches the company files ticked on the Send card, and only those (Albert, 2026-12-07: \"Not seeing on send card\")", () => {
-    const files = [{ title: "WSIB Clearance Certificate", url: "https://view.example.com/d/x/Titan-WSIB.pdf" }];
-    const m = changeEmailMessage(copy, to, null, { files });
-    if (m.type !== "Email") throw new Error("expected an email");
-    expect(m.attachments).toEqual([files[0].url]);
-    expect(m.html).toContain("Our WSIB Clearance Certificate is attached.");
-    const none = changeEmailMessage(copy, to);
-    expect("attachments" in none).toBe(false);
+  it("never carries an attachment: company files go in their own email (Albert, 2026-12-07)", () => {
+    const m = changeEmailMessage(copy, to);
+    expect("attachments" in m).toBe(false);
   });
 
   it("the text gives the new total and the link, in GSM-7", () => {

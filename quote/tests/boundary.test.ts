@@ -555,8 +555,9 @@ describe("the PDF on the customer's page (2026-10-27: only when the sender offer
     const attaching = fns.filter((f) => /attachments\s*[:}]|\{ attachments \}/.test(f)).map((f) => f.match(/^\w+/)![0]);
     // And the invoice or receipt email (Albert, 2026-10-30: attach the PDF).
     // And the final payment request (Albert, 2026-11-27: the invoice attached to the request), only when it carries one.
-    // And company files wherever picked (Albert, 2026-12-07: "PDFs"): the quote email, a change's email, and their own email.
-    expect(attaching.sort()).toEqual(["acceptedEmailMessage", "billingEmailMessage", "changeEmailMessage", "companyFilesEmailMessage", "emailMessage", "paymentRequestEmailMessage"]);
+    // And company files (Albert, 2026-12-07: "PDFs"): the acceptance email and their own email, which is also how the
+    // Send card sends them, after the quote's and apart from it ("easy for clients to forward").
+    expect(attaching.sort()).toEqual(["acceptedEmailMessage", "billingEmailMessage", "companyFilesEmailMessage", "paymentRequestEmailMessage"]);
   });
 });
 

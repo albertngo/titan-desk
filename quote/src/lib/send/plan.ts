@@ -168,8 +168,9 @@ export type GhlMessage =
    * The one exception is the acceptance email (Albert, same day: "attach for acceptance only"), which
    * carries the stamped accepted PDF and the Project Expectations it was accepted under; and since 2026-10-30
    * the invoice or receipt email, which carries that document. Since 2026-12-07 company files (WSIB, insurance,
-   * warranty and the rest) go as attachments wherever they are picked (Albert: "PDFs"): the quote email, the
-   * acceptance email and their own email (`companyFilesEmailMessage()`).
+   * warranty and the rest) go as attachments wherever they are picked (Albert: "PDFs"): the acceptance email and their
+   * own email (`companyFilesEmailMessage()`). Ticked on the Send card they go as that second, separate email, never on
+   * the quote's (Albert, 2026-12-07: "easy for clients to forward the email without the quote information").
    */
   | { type: "Email"; contactId: string; subject: string; html: string; emailFrom?: string; attachments?: string[]; emailCc?: string[] }
   /** `fromNumber` (2026-11-04): the sender's own GHL number; absent = the location's main number. */
@@ -513,7 +514,7 @@ export function emailMessage(
   sent: CustomerCopy,
   to: { contactId: string; firstName: string | null; link: string },
   sender: Sender | null = null,
-  options: { emailFrom?: string | null; booking?: { inStore: string; inHome: string } | null; acceptOnline?: boolean; files?: AttachedFile[] } = {},
+  options: { emailFrom?: string | null; booking?: { inStore: string; inHome: string } | null; acceptOnline?: boolean } = {},
 ): GhlMessage {
   // An option offered in several floorings is one option in the email, "from" its lowest (2026-11-26).
   const copy = emailView(sent);
@@ -576,7 +577,6 @@ export function emailMessage(
   // The PDF is never attached (Albert, 2026-10-27): an attachment is a copy we can never see opened. When the
   // sender offers it, it is downloaded from the quote page; otherwise the page has no PDF and the email says nothing.
   const under = [
-    filesSentence(options.files),
     offersPdf(copy) ? "You can download a PDF from the quote page." : "",
     copy.validUntil ? `This ${noun} is good until <b style="color:${C.ink};font-weight:600;">${esc(longDate(copy.validUntil))}</b>.` : prelim ? "The link doesn&rsquo;t expire." : "",
   ]
@@ -637,21 +637,12 @@ export function emailMessage(
     contactId: to.contactId,
     subject,
     html: frame(copy, subject, preheader, body),
-    ...(options.files?.length ? { attachments: options.files.map((f) => f.url) } : {}),
     ...(from ? { emailFrom: from } : {}),
   };
 }
 
 /** A company file on its way (2026-12-07): its title, and the lasting address the attachment is fetched from. */
 export type AttachedFile = { title: string; url: string };
-
-/** "Our WSIB Clearance Certificate and Commercial Insurance Policy are attached." Empty with none. */
-function filesSentence(files: readonly AttachedFile[] | undefined): string {
-  if (!files?.length) return "";
-  const t = files.map((f) => esc(f.title));
-  const list = t.length > 1 ? `${t.slice(0, -1).join(", ")} and ${t.at(-1)}` : t[0];
-  return `Our ${list} ${t.length > 1 ? "are" : "is"} attached.`;
-}
 
 /**
  * Company files on their own (Albert, 2026-12-07: "a button that will email out to the contact selected files";
@@ -663,12 +654,15 @@ export function companyFilesEmailMessage(
   files: readonly AttachedFile[],
   to: { contactId: string; firstName: string | null },
   sender: Sender | null = null,
-  options: { emailFrom?: string | null; cc?: string[]; note?: string | null; quoteNumber?: string | null } = {},
+  options: { emailFrom?: string | null; cc?: string[]; note?: string | null; quoteNumber?: string | null; withQuote?: boolean } = {},
 ): GhlMessage {
   const company = co.company;
   const hi = greetingName(to.firstName);
   const titles = files.map((f) => f.title);
-  const subject = titles.length > 2 ? `${company.name}: the documents you asked for (${titles.length})` : `${company.name}: ${titles.join(" and ")}`;
+  // Ticked on the Send card, they follow the quote as their own email (Albert, 2026-12-07: "easy for clients to forward
+  // the email without the quote information"): nobody asked, so "our documents"; and no quote number, nothing about the quote.
+  const asked = !options.withQuote;
+  const subject = titles.length > 2 ? `${company.name}: ${asked ? "the documents you asked for" : "our documents"} (${titles.length})` : `${company.name}: ${titles.join(" and ")}`;
   const preheader = `${titles.length > 2 ? `${titles.length} documents` : titles.join(" and ")}, attached as PDF${titles.length > 1 ? "s" : ""}.`;
   const list = files
     .map((f) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};font-weight:600;">${esc(f.title)}</td><td align="right" style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:13px;color:${C.muted};white-space:nowrap;">PDF attached</td></tr>`)
@@ -679,8 +673,8 @@ export function companyFilesEmailMessage(
   const phone = company.phone ? ` or call <a href="tel:${esc(company.phone.replace(/[^\d+]/g, ""))}" style="color:${C.ink};">${esc(company.phone)}</a>` : "";
   const body =
     row(
-      eyebrow(`Documents${options.quoteNumber ? ` &middot; ${esc(options.quoteNumber)}` : ""}`) +
-        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};letter-spacing:-.01em;">${hi ? `Hi ${esc(hi)}, here` : "Here"} ${titles.length > 1 ? "are the documents" : "is the document"} you asked for.</h1>` +
+      eyebrow(`Documents${asked && options.quoteNumber ? ` &middot; ${esc(options.quoteNumber)}` : ""}`) +
+        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};letter-spacing:-.01em;">${hi ? `Hi ${esc(hi)}, here` : "Here"} ${asked ? `${titles.length > 1 ? "are the documents" : "is the document"} you asked for` : `${titles.length > 1 ? "are our company documents" : "is our company document"}`}.</h1>` +
         para(`${titles.length > 1 ? "They&rsquo;re" : "It&rsquo;s"} attached to this email as ${titles.length > 1 ? "PDFs" : "a PDF"}.`),
       "40px 40px 16px",
     ) +
@@ -975,7 +969,7 @@ export function smsDepositHow(stages: CopyStage[], ctx: { etransfer: string; quo
  * approve it and no deadline: the Project Expectations say a change agreed in person or by phone is
  * confirmed by this message.
  */
-export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; firstName: string | null; link: string }, sender: Sender | null = null, options: { emailFrom?: string | null; files?: AttachedFile[] } = {}): GhlMessage {
+export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; firstName: string | null; link: string }, sender: Sender | null = null, options: { emailFrom?: string | null } = {}): GhlMessage {
   const c = copy.change!;
   const o = copy.options[0];
   const hi = greetingName(to.firstName);
@@ -1002,7 +996,7 @@ export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; 
       eyebrow(`Updated quote &middot; change ${c.no}`) +
         `<p style="margin:-2px 0 14px;font-family:${SANS};font-size:12px;color:${C.muted};letter-spacing:.04em;">${esc(copy.quoteNumber)} &middot; ${esc(longDate(copy.sentOn))}</p>` +
         `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};">${hi ? `Hi ${esc(hi)}, here` : "Here"} is your updated quote.</h1>` +
-        para(`As we discussed, here is what changed since ${esc(longDate(c.sinceOn))}. This is the record of the change; the full updated quote is on the page.${filesSentence(options.files) ? ` ${filesSentence(options.files)}` : ""}`),
+        para(`As we discussed, here is what changed since ${esc(longDate(c.sinceOn))}. This is the record of the change; the full updated quote is on the page.`),
       "40px 40px 20px",
     ) +
     row(
@@ -1023,10 +1017,9 @@ export function changeEmailMessage(copy: CustomerCopy, to: { contactId: string; 
     // Albert, 2026-11-23: the changes are taken as relayed and accepted; a dispute goes to the project manager at once.
     row(para(CHANGE_ACCEPTED_WORDS, 15, C.body, "0 0 4px") + para(signoff, 14, C.muted, "0 0 36px"));
   const from = "emailFrom" in options ? options.emailFrom : emailFromFor(sender, copy.company.email, true);
-  // The quote itself is never attached (2026-10-27): it is on its page. Company files ticked on the Send card are
-  // (Albert, 2026-12-07: "Not seeing on send card", sending a change).
-  const attachments = options.files?.length ? { attachments: options.files.map((f) => f.url) } : {};
-  return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(from ? { emailFrom: from } : {}), ...attachments };
+  // Never an attachment (2026-10-27): the updated quote is on its page. Company files ticked on the Send card go as
+  // their own email (Albert, 2026-12-07).
+  return { type: "Email", contactId: to.contactId, subject, html: frame(copy, subject, preheader, body), ...(from ? { emailFrom: from } : {}) };
 }
 
 /** The text for a change: who, the new total, the link. GSM-7. */

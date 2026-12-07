@@ -313,7 +313,7 @@ export function SendQuote({
    * Settings list, with what stops it (the send's checks less email and text).
    */
   markSent?: { problems: string[] } | null;
-  /** Company files the email can carry (Albert, 2026-12-07), attached as PDFs; empty for a change. */
+  /** Company files that can follow the quote in their own email (Albert, 2026-12-07), as PDFs. */
   companyFiles?: PickDoc[];
 }) {
   const router = useRouter();
@@ -339,7 +339,7 @@ export function SendQuote({
   const exact = preliminary && !range;
   /** The quote page offers the PDF (Albert, 2026-10-27): off by default. Never attached to the email. */
   const [pdf, setPdf] = useState(false);
-  /** Company files attached to the email (2026-12-07): none unless ticked. */
+  /** Company files sent in a second email after the quote (2026-12-07): none unless ticked. */
   const [files, setFiles] = useState<string[]>([]);
   const [note, setNote] = useState("");
   /** Which options go to the customer (2026-10-24): all of them unless the sender unticks some; a Not offered one starts unticked (2026-10-30). */
@@ -524,7 +524,7 @@ export function SendQuote({
         {companyFiles.length > 0 && byEmail && !!email && !!from && (
           <details className="sq-files" open={files.length > 0}>
             <summary>
-              Attach company files <span className="faint">{files.length ? `${files.length} ticked, attached to the email as PDF${files.length === 1 ? "" : "s"}` : "none"}</span>
+              Attach company files <span className="faint">{files.length ? `${files.length} ticked, sent as PDF${files.length === 1 ? "" : "s"} in a separate email` : "none"}</span>
             </summary>
             <FilePicks docs={companyFiles} picked={files} onChange={setFiles} disabled={sending || asking} />
           </details>
@@ -647,7 +647,7 @@ export function SendQuote({
           <div className="ca sq-ask" role="group" aria-label="Confirm sending">
             <p>
               Send <b>{label}</b> to {firstName ?? "the customer"} by {channels.join(" and ")}
-              {byEmail && from && files.length > 0 ? `, with ${companyFiles.filter((d) => files.includes(d.kind)).map((d) => d.title).join(", ")} attached` : ""}?
+              {byEmail && from && files.length > 0 ? `, with ${companyFiles.filter((d) => files.includes(d.kind)).map((d) => d.title).join(", ")} in a separate email` : ""}?
               <span className="faint"> The version is locked once it is sent.</span>
             </p>
             <div className="ca-btns">

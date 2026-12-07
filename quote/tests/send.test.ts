@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, copyRange, copyState, customerCopy, discountLabel, discountRows, hstOf, hstRow, hstWord, leadPrice, isRange, longDate, offersPdf, parseCopy, pdfName, prelimNote, priceRange, rangeText, rangeWhy, serializeCopy, torontoToday, type CustomerCopy, type Letterhead } from "../src/lib/send/copy";
-import { noNumberWords, chooseOptions, chosenWords, customerLinks, e164, emailFromFor, fromTheirNumber, textFromFor, emailMessage, fromAttempts, greetingName, isToken, newToken, optionProblem, parseOptionIds, parseResend, resendEmailMessage, resendKind, resendProblems, resendSmsMessage, sendProblems, smsMessage, type SendInput } from "../src/lib/send/plan";
+import { companyFilesEmailMessage, noNumberWords, chooseOptions, chosenWords, customerLinks, e164, emailFromFor, fromTheirNumber, textFromFor, emailMessage, fromAttempts, greetingName, isToken, newToken, optionProblem, parseOptionIds, parseResend, resendEmailMessage, resendKind, resendProblems, resendSmsMessage, sendProblems, smsMessage, type SendInput } from "../src/lib/send/plan";
 import { encode, textWidth, wrap } from "../src/lib/send/pdfDoc";
 import { quotePdf } from "../src/lib/send/pdf";
 import { billingKind } from "../src/lib/billing/doc";
@@ -258,13 +258,16 @@ describe("the messages", () => {
     expect(m.html).toContain("November 14, 2026");
   });
 
-  it("attaches only the company files ticked on the Send card, and says so (Albert, 2026-12-07: \"PDFs\")", () => {
+  it("never attaches company files: ticked on the Send card they go as a second email with nothing about the quote (Albert, 2026-12-07: \"easy for clients to forward\")", () => {
+    expect("attachments" in emailMessage(copy, to)).toBe(false);
     const files = [{ title: "WSIB Clearance Certificate", url: "https://view.example.com/d/x/Titan-WSIB.pdf" }, { title: "Installation Labor Warranty", url: "https://view.example.com/d/y/Titan-Warranty.pdf" }];
-    const m = emailMessage(copy, to, null, { files });
+    const m = companyFilesEmailMessage(copy, files, { contactId: to.contactId, firstName: to.firstName }, null, { withQuote: true, quoteNumber: "Q-1" });
     if (m.type !== "Email") throw new Error();
     expect(m.attachments).toEqual(files.map((f) => f.url));
-    expect(m.html).toContain("Our WSIB Clearance Certificate and Installation Labor Warranty are attached.");
-    expect("attachments" in emailMessage(copy, to, null, { files: [] })).toBe(false);
+    expect(m.html).toContain("are our company documents.");
+    expect(m.html).not.toContain("you asked for");
+    expect(m.html).not.toContain("Q-1");
+    expect(m.html).not.toContain(to.link);
   });
 
   it("gives one option's price and sends them to the page for what it includes (Albert, 2026-10-31)", () => {
