@@ -13,6 +13,8 @@ import { isCustomerDeployment } from "@/lib/mode";
 const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|manifest\.webmanifest$)/;
 /** The only pages the customer deployment serves: customer links, and job photo galleries for installers (2026-11-25). */
 const CUSTOMER_PAGES = /^\/(c\/[A-Za-z0-9]+(\/[^/]+)?|g\/\d{1,15}-[0-9a-f]{32})$/;
+/** Company files sent by email (2026-12-07): a signed row and a PDF's name, nothing else. */
+const CUSTOMER_FILES = /^\/d\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\/[A-Za-z0-9-]{1,120}\.pdf$/;
 
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
 
@@ -24,8 +26,8 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: { "
  */
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (isCustomerDeployment()) return CUSTOMER_PAGES.test(path) ? NextResponse.next() : notFound();
-  if (path.startsWith("/c/") || path.startsWith("/g/")) return notFound();
+  if (isCustomerDeployment()) return CUSTOMER_PAGES.test(path) || CUSTOMER_FILES.test(path) ? NextResponse.next() : notFound();
+  if (path.startsWith("/c/") || path.startsWith("/g/") || path.startsWith("/d/")) return notFound();
   if (OPEN_ON_STAFF.test(path)) return NextResponse.next();
 
   let response = NextResponse.next({ request });

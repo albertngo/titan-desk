@@ -13,6 +13,8 @@ import type { Quote } from "@/lib/quotes/types";
 import { addDays, leadPrice, offersPdf, perStepStairs, priceRange, rangeText, stairsRange, torontoToday, VALID_DAYS, wordsOnly } from "@/lib/send/copy";
 import { optionProblem, sendProblems } from "@/lib/send/plan";
 import { settings } from "@/lib/settings/settings";
+import { pickable } from "@/lib/files/docs";
+import { companyDocs } from "@/lib/files/live";
 
 /**
  * What the Send card needs, worked out on the server (milestone 4; shared by the quote page and, since 2026-11-06,
@@ -82,6 +84,8 @@ export async function sendCardData(quote: Quote, customer: boolean) {
         lastSent,
         outside,
         markSent,
+        // Company files to attach to the email (Albert, 2026-12-07: "in the quote manual"): a quote's first send only, not a change.
+        companyFiles: draft ? pickable(await companyDocs()) : [],
       };
   return { props, link, sendAs, base };
 }

@@ -213,6 +213,11 @@ describe("sending a change", () => {
     expect(m.html).toContain(CHANGE_ACCEPTED_WORDS);
   });
 
+  it("never carries an attachment: company files go in their own email (Albert, 2026-12-07)", () => {
+    const m = changeEmailMessage(copy, to);
+    expect("attachments" in m).toBe(false);
+  });
+
   it("the text gives the new total and the link, in GSM-7", () => {
     const m = changeSmsMessage(copy, to, { email: "pat.quoter@example.com", firstName: "Pat" });
     if (m.type !== "SMS") throw new Error("expected a text");

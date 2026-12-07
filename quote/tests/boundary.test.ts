@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -296,7 +296,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
   });
 
   it("Address arrived fills only the contact in GHL and only the Quotes table in Airtable", () => {
@@ -355,7 +355,7 @@ describe("customer links (no sign-in, customer deployment only)", () => {
 
   it("the proxy serves customer links only on the customer deployment, and 404s them on the staff app", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toMatch(/export async function proxy\(request: NextRequest\) \{\s*const path = request\.nextUrl\.pathname;\s*if \(isCustomerDeployment\(\)\) return CUSTOMER_PAGES\.test\(path\) \? NextResponse\.next\(\) : notFound\(\);\s*if \(path\.startsWith\("\/c\/"\) \|\| path\.startsWith\("\/g\/"\)\) return notFound\(\);/);
+    expect(proxy).toMatch(/export async function proxy\(request: NextRequest\) \{\s*const path = request\.nextUrl\.pathname;\s*if \(isCustomerDeployment\(\)\) return CUSTOMER_PAGES\.test\(path\) \|\| CUSTOMER_FILES\.test\(path\) \? NextResponse\.next\(\) : notFound\(\);\s*if \(path\.startsWith\("\/c\/"\) \|\| path\.startsWith\("\/g\/"\) \|\| path\.startsWith\("\/d\/"\)\) return notFound\(\);/);
   });
 });
 
@@ -404,7 +404,9 @@ describe("acceptance (2026-10-27): the one write path from a customer link", () 
     expect(live).not.toMatch(/\b(createRecords?|updateRecords?)\(/);
     expect(all.filter((f) => /SETTINGS\.onlineAcceptance|TERMS\.pdf/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/accept/live.ts"]);
     // lib/files/live.ts (2026-11-23) offers the newest Project Expectations in Company files, on the staff app.
-    expect(importers("accept/live").sort()).toEqual(["lib/accept/record.ts", "lib/files/live.ts", "lib/quotes/customer.ts", "lib/quotes/send.ts"]);
+    // lib/files/serve.ts (2026-12-07) reads one Terms Versions row for an emailed Project Expectations link.
+    // (lib/files/attach.ts imports files' own "./live", which this pattern also matches.)
+    expect(importers("accept/live").sort()).toEqual(["lib/accept/record.ts", "lib/files/attach.ts", "lib/files/live.ts", "lib/files/serve.ts", "lib/quotes/customer.ts", "lib/quotes/send.ts"]);
     // Anything that can't be read reads as off.
     expect(live).toMatch(/acceptanceSwitchedOn\(\): Promise<boolean> \{\s*return remembered\([\s\S]*?,\s*false,\s*\);/);
     // Neither is ever written: Quote Settings and Terms Versions are not quote tables.
@@ -416,8 +418,12 @@ describe("acceptance (2026-10-27): the one write path from a customer link", () 
     const live = text("lib/files/live.ts");
     expect(live).not.toMatch(/\b(createRecords?|updateRecords?|write|uploadAttachment|createReviewRecord)\(/);
     expect(live).toMatch(/if \(isCustomerDeployment\(\)\) return \[\];/);
-    expect(all.filter((f) => /COMPANY_FILES_TABLE/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/airtable/fields.ts", "lib/files/live.ts"]);
-    expect(all.filter((f) => /from ["']@\/lib\/files\/live["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/files/[kind]/route.ts", "components/TopBar.tsx"]);
+    // 2026-12-07: serve.ts reads one row for an emailed file's link (customer deployment, signed refs only).
+    expect(all.filter((f) => /COMPANY_FILES_TABLE/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/airtable/fields.ts", "lib/files/live.ts", "lib/files/serve.ts"]);
+    // 2026-12-07: the attachments, the Send card and the customer's choices at Accept (names only, docChoices()).
+    expect(all.filter((f) => /from ["']@\/lib\/files\/live["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/files/[kind]/route.ts", "components/TopBar.tsx", "lib/quotes/companyFiles.ts", "lib/quotes/customer.ts", "lib/quotes/sendCard.ts"]);
+    expect(all.filter((f) => f.rel.startsWith("lib/files/") && /from ["']\.\/live["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/files/attach.ts"]);
+    expect(live).toMatch(/export async function docChoices\(\): Promise<\{ kind: string; title: string \}\[\]> \{\s*if \(!isCustomerDeployment\(\)\) return \[\];/);
     expect(WRITABLE_TABLES).not.toContain("tbl9eTGa4RM7DLUeB");
     const route = text("app/files/[kind]/route.ts");
     expect(route).toMatch(/if \(isCustomerDeployment\(\)\) return new NextResponse\("Not found", \{ status: 404 \}\);/);
@@ -549,7 +555,9 @@ describe("the PDF on the customer's page (2026-10-27: only when the sender offer
     const attaching = fns.filter((f) => /attachments\s*[:}]|\{ attachments \}/.test(f)).map((f) => f.match(/^\w+/)![0]);
     // And the invoice or receipt email (Albert, 2026-10-30: attach the PDF).
     // And the final payment request (Albert, 2026-11-27: the invoice attached to the request), only when it carries one.
-    expect(attaching.sort()).toEqual(["acceptedEmailMessage", "billingEmailMessage", "paymentRequestEmailMessage"]);
+    // And company files (Albert, 2026-12-07: "PDFs"): the acceptance email and their own email, which is also how the
+    // Send card sends them, after the quote's and apart from it ("easy for clients to forward").
+    expect(attaching.sort()).toEqual(["acceptedEmailMessage", "billingEmailMessage", "companyFilesEmailMessage", "paymentRequestEmailMessage"]);
   });
 });
 
@@ -847,10 +855,12 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
   });
 
   it("the key is read in one file, the loader is reached only from the gallery page, and the page reaches nothing else", () => {
-    expect(all.filter((f) => code(f.text).includes("QUOTE_GALLERY_KEY")).map((f) => f.rel)).toEqual([TOKEN]);
+    // lib/files/token.ts (2026-12-07) signs company file links with the same key, under its own "file:" prefix.
+    expect(all.filter((f) => code(f.text).includes("QUOTE_GALLERY_KEY")).map((f) => f.rel).sort()).toEqual(["lib/files/token.ts", TOKEN]);
     expect(all.filter((f) => /from ["']@\/lib\/gallery\/load["']/.test(f.text)).map((f) => f.rel)).toEqual(["app/g/[token]/page.tsx"]);
     // The staff app makes links (the Project Week run); only it imports the token file besides the loader.
-    expect(all.filter((f) => /from ["'](@\/lib\/gallery\/token|\.\/token)["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([LOAD, "lib/projectWeek/run.ts"]);
+    // (lib/files/ has its own token.ts since 2026-12-07; its "./token" imports are files', not the gallery's.)
+    expect(all.filter((f) => !f.rel.startsWith("lib/files/") && /from ["'](@\/lib\/gallery\/token|\.\/token)["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([LOAD, "lib/projectWeek/run.ts"]);
     for (const f of all.filter((x) => x.rel.startsWith("app/g/"))) {
       const lib = [...f.text.matchAll(/from ["']@\/lib\/([^"']+)["']/g)].map((m) => m[1]);
       expect(lib.filter((l) => !["gallery/load", "companycam/photos"].includes(l))).toEqual([]);
@@ -860,6 +870,50 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
   it("the proxy serves only a well-formed gallery link on the customer deployment", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
     expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}-[0-9a-f]{32})$/;");
+  });
+});
+
+describe("company files by email (2026-12-07: signed links on the customer deployment, attachments only)", () => {
+  const SERVE = "lib/files/serve.ts";
+  const ROUTE = "app/d/[token]/[file]/route.ts";
+  const SENDER = "lib/quotes/companyFiles.ts";
+
+  it("a file link answers only on the customer deployment and only for a signed ref, before reading Airtable", () => {
+    const serve = code(all.find((f) => f.rel === SERVE)!.text);
+    expect(all.find((f) => f.rel === SERVE)!.text).toMatch(/^import "server-only";/);
+    expect(serve).toMatch(/export async function filePdfUrl\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = fileRef\(token\);\s*if \(!ref\) return null;/);
+    expect(serve).not.toMatch(/\b(createRecords?|updateRecords?|uploadAttachment|createReviewRecord|write)\(/);
+    // A row ticked Hidden opens nothing, and only Airtable's file host is ever fetched.
+    expect(serve).toMatch(/if \(f\[COMPANY_FILES\.hidden\] === true\) return null;/);
+    expect(serve.match(/isAirtableFile\(/g)?.length).toBe(2);
+  });
+
+  it("the route reaches only the file reader and the token's name rule", () => {
+    const route = all.find((f) => f.rel === ROUTE)!.text;
+    expect([...route.matchAll(/from ["']@\/lib\/([^"']+)["']/g)].map((m) => m[1]).sort()).toEqual(["files/serve", "files/token"]);
+    expect(all.filter((f) => /from ["']@\/lib\/files\/serve["']/.test(f.text)).map((f) => f.rel)).toEqual([ROUTE]);
+  });
+
+  it("the proxy serves a file link only on the customer deployment, in one shape", () => {
+    const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
+    expect(proxy).toContain("const CUSTOMER_FILES = /^\\/d\\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\\/[A-Za-z0-9-]{1,120}\\.pdf$/;");
+  });
+
+  it("the standalone email is signed in, sends only an email and a contact note, and writes only the Edit Log", () => {
+    const text = code(all.find((f) => f.rel === SENDER)!.text);
+    expect(all.find((f) => f.rel === SENDER)!.text).toMatch(/^import "server-only";/);
+    for (const fn of text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoterPerson\(\);/g) ?? []) expect(fn).toBeTruthy();
+    expect((text.match(/export async function/g) ?? []).length).toBe((text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoterPerson\(\);/g) ?? []).length);
+    expect(text).toMatch(/import \{ addContactNote, makeConfigured, sendMessage \} from "@\/lib\/make\/client";/);
+    expect(text.match(/updateRecord\(T\.(\w+)/g)).toEqual(["updateRecord(T.versions"]);
+    expect(text).not.toMatch(/createRecords?\(|updateRecords\(/);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/companyFiles["']/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/actions.ts"]);
+  });
+
+  it("the signing key is read in one file for files, and a gallery signature can't open a file", () => {
+    const token = code(all.find((f) => f.rel === "lib/files/token.ts")!.text);
+    expect(token).toMatch(/update\(`file:\$\{ref\}`\)/);
+    expect(all.filter((f) => /from ["']@\/lib\/files\/token["']/.test(f.text) || (f.rel.startsWith("lib/files/") && /from ["']\.\/token["']/.test(f.text))).map((f) => f.rel).sort()).toEqual([ROUTE, "lib/files/attach.ts", SERVE]);
   });
 });
 

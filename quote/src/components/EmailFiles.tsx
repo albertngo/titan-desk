@@ -1,0 +1,99 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { companyFilesPickAction, emailCompanyFilesAction } from "@/app/q/[id]/actions";
+import { CC_MAX, NOTE_MAX } from "@/lib/files/emailPlan";
+import type { PickDoc } from "@/lib/files/docs";
+import { FilePicks } from "./FilePicks";
+
+/**
+ * Email company files (Albert, 2026-12-07: "outside on main edit screen (popup modal)"; vault
+ * `05_decisions/2026-12-07-quote-email-company-files`): tick the WSIB certificate, insurance, warranty or anything else
+ * in Company files' "Warranty, insurance & terms", and they go to the quote's contact as attached PDFs, from the
+ * person signed in. Opened from the editor's ⋯ menu, and on a phone from the Customer tab.
+ */
+export function EmailFiles({ versionId, onClose }: { versionId: string; onClose: () => void }) {
+  const [docs, setDocs] = useState<PickDoc[] | null>(null);
+  const [to, setTo] = useState<{ name: string | null; email: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [cc, setCc] = useState("");
+  const [note, setNote] = useState("");
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, start] = useTransition();
+
+  useEffect(() => {
+    let live = true;
+    companyFilesPickAction(versionId)
+      .then((r) => {
+        if (!live) return;
+        if (r.ok) {
+          setDocs(r.docs);
+          setTo(r.to);
+        } else setError(r.message);
+      })
+      .catch(() => live && setError("The files couldn't be read. Try again in a moment."));
+    return () => {
+      live = false;
+    };
+  }, [versionId]);
+
+  const done = result?.ok === true;
+  const close = () => !busy && onClose();
+  const go = () => {
+    if (busy || picked.length === 0 || !to?.email) return;
+    setResult(null);
+    start(async () => setResult(await emailCompanyFilesAction(versionId, { kinds: picked, cc, note }).catch(() => ({ ok: false, message: "That didn't go through. Try again in a moment." }))));
+  };
+
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Email company files" onClick={close} onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="modal-card ef" onClick={(e) => e.stopPropagation()}>
+        <div className="card-h">
+          Email company files
+          <button type="button" className="linkbtn right" onClick={close} disabled={busy}>
+            {done ? "Close" : "Cancel"}
+          </button>
+        </div>
+        <div className="card-b">
+          {error && <p className="note bad">{error}</p>}
+          {!error && !docs && <p className="sub">Reading the company files…</p>}
+          {docs && to && !done && (
+            <>
+              <p className="ef-to">
+                <span className="faint">To</span> <b>{to.name ?? "This contact"}</b> {to.email ? <span className="faint">{to.email}</span> : <span className="ef-bad">has no email address in GHL. Add one there first.</span>}
+              </p>
+              <label className="ef-field">
+                <span>
+                  Cc <span className="faint">optional, up to {CC_MAX}, e.g. the builder&apos;s office</span>
+                </span>
+                <input type="text" inputMode="email" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="name@company.ca" autoComplete="off" spellCheck={false} disabled={busy} />
+              </label>
+              <div className="ef-group">
+                <span className="ef-h">Warranty, insurance &amp; terms</span>
+                <FilePicks docs={docs} picked={picked} onChange={setPicked} disabled={busy} />
+              </div>
+              <label className="ef-field">
+                <span>
+                  Note <span className="faint">optional, shown in the email</span>
+                </span>
+                <textarea rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} />
+              </label>
+              <p className="sub">They get each file as a PDF attachment, from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
+              {result && !result.ok && <p className="note bad">{result.message}</p>}
+              <div className="hst-all-acts">
+                <button type="button" className="btn primary" disabled={busy || picked.length === 0 || !to.email} onClick={go}>
+                  {busy ? "Sending…" : picked.length === 0 ? "Tick a file to send" : `Send ${picked.length} file${picked.length === 1 ? "" : "s"}`}
+                </button>
+                <button type="button" className="btn" onClick={close} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {done && <p className="note">{result.message}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

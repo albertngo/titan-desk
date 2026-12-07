@@ -8,12 +8,13 @@ import { makeConfigured, sendMessage, sendToGhl } from "@/lib/make/client";
 import { appendLog, firstNameOf, logLine } from "@/lib/quotes/history";
 import { ids, str } from "@/lib/quotes/values";
 import { acceptedPdfName, copyState, parseCopy, torontoToday, type CopyState, type CustomerCopy } from "@/lib/send/copy";
-import { acceptedEmailMessage, acceptedFromAttempts, acceptedSmsMessage, customerLinks, fromTheirNumber, isToken, noNumberWords, noSenderWords, textFromFor, type Sender } from "@/lib/send/plan";
+import { acceptedEmailMessage, acceptedFromAttempts, companyFilesEmailMessage, officeFromAttempts, acceptedSmsMessage, customerLinks, fromTheirNumber, isToken, noNumberWords, noSenderWords, textFromFor, type Sender } from "@/lib/send/plan";
 import { acceptedWhen, parseAcceptance, picksOf, serializeAcceptance, type Acceptance, type Handoff } from "./plan";
 import { customerUrl, etransferEmail, staffQuoteLink } from "./settings";
 import { acceptTerms, type LiveTerms } from "./live";
 import { TERMS_PDF } from "./terms";
 import { syncPosCustomers } from "@/lib/quotes/pos";
+import { attachedFiles } from "@/lib/files/attach";
 
 /**
  * Carrying out an acceptance (Albert, 2026-10-27). Reached only from src/lib/accept/accept.ts (the
@@ -215,6 +216,10 @@ export async function handOff(versionId: string): Promise<Handoff> {
     // go by text along with the link, and "email is the same"), not only the channels the quote first went out by.
     // The version they agreed to, served by their own link (src/app/c/[token]/[file]/route.ts).
     const termsUrl = a.termsId ? `${links.link}/${TERMS_PDF}` : null;
+    // The company files they ticked at Accept (Albert, 2026-12-07), the newest of each, as PDFs in their own email from
+    // the office, the sender cc'd, after the acceptance email. One that can't be attached is left out; the acceptance
+    // never waits on it.
+    const asked = a.docs?.length ? await attachedFiles(a.docs).catch(() => ({ files: [], missing: [] })) : { files: [], missing: [] };
     if (t.quote?.email && !told.includes("Email")) {
       // From the person who sent the version and no one else (2026-11-05), so the address matches the name signing it.
       const attempts = acceptedFromAttempts(sender, t.copy.company.email);
@@ -230,6 +235,22 @@ export async function handOff(versionId: string): Promise<Handoff> {
         }
       }
       if (last) failed.push(`Email: ${why(last)}`);
+    }
+    if (t.quote?.email && told.includes("Email") && asked.files.length && !told.includes("Files")) {
+      const officeFrom = officeFromAttempts(t.copy.company.email);
+      const me = sender?.email.trim().toLowerCase() ?? null;
+      let last: unknown = officeFrom.length ? null : new Error("the office email isn't set, so the files they asked for couldn't go");
+      for (const emailFrom of officeFrom) {
+        try {
+          await sendMessage(companyFilesEmailMessage(t.copy, asked.files, { contactId, firstName: t.quote.firstName }, { emailFrom, cc: me && me !== officeFrom.at(-1) ? [me] : [] }));
+          told.push("Files");
+          last = null;
+          break;
+        } catch (e) {
+          last = e;
+        }
+      }
+      if (last) failed.push(`Files email: ${why(last)}`);
     }
     if (t.quote?.phone && !told.includes("Text")) {
       try {

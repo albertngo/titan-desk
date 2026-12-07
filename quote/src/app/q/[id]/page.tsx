@@ -1,3 +1,4 @@
+import { EmailFilesButton } from "@/components/EmailFilesButton";
 import { JobFilesButton } from "@/components/JobFilesButton";
 import { QuoteMore } from "@/components/QuoteMore";
 import { quoteMoreItems } from "@/lib/quotes/moreMenu";
@@ -300,6 +301,12 @@ export default async function QuotePage({
         {quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && (
           <div className="ph-job-f">
             <JobFilesButton versionId={quote.id} />
+          </div>
+        )}
+        {/* Email company files (2026-12-07): the phone's way to the ⋯ menu's popup. */}
+        {quote.link?.ghlContactId && (
+          <div className="ph-job-f">
+            <EmailFilesButton versionId={quote.id} />
           </div>
         )}
       </section>

@@ -36,12 +36,32 @@ export async function companyDocs(): Promise<LiveDoc[]> {
       listRecords(COMPANY_FILES_TABLE, { fields: [COMPANY_FILES.fileName, COMPANY_FILES.modifiedAt, COMPANY_FILES.pdf, COMPANY_FILES.hidden] }),
       newestTerms(),
     ]);
-    const expectations = terms?.pdfUrl ? { modifiedAt: `${terms.on}T12:00:00Z`, pdfUrl: terms.pdfUrl } : null;
+    const expectations = terms?.pdfUrl ? { id: terms.id, modifiedAt: `${terms.on}T12:00:00Z`, pdfUrl: terms.pdfUrl } : null;
     const docs = liveDocs(records.map(rowOf), expectations);
     memo = { at: Date.now(), docs };
     return docs;
   } catch {
     // Not remembered, so the next page tries again.
+    return [];
+  }
+}
+
+/**
+ * What a customer may ask for at Accept (Albert, 2026-12-07: "quote when accepting for the client to select"): the
+ * names of the live Warranty and Insurance documents, nothing else (no address, no row). Customer deployment only, for
+ * the customer page's loader; the Project Expectations aren't listed, since the acceptance email always attaches them.
+ * Kept for a minute; anything that can't be read reads as none, and the page simply offers nothing.
+ */
+let choicesMemo: { at: number; docs: { kind: string; title: string }[] } | null = null;
+export async function docChoices(): Promise<{ kind: string; title: string }[]> {
+  if (!isCustomerDeployment()) return [];
+  if (choicesMemo && Date.now() - choicesMemo.at < MINUTE) return choicesMemo.docs;
+  try {
+    const records = await listRecords(COMPANY_FILES_TABLE, { fields: [COMPANY_FILES.fileName, COMPANY_FILES.modifiedAt, COMPANY_FILES.pdf, COMPANY_FILES.hidden] });
+    const docs = liveDocs(records.map(rowOf), null).map((d) => ({ kind: d.kind, title: d.title }));
+    choicesMemo = { at: Date.now(), docs };
+    return docs;
+  } catch {
     return [];
   }
 }

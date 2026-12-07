@@ -4,6 +4,7 @@ import { parseAcceptance, type Acceptance } from "@/lib/accept/plan";
 import { listByIds, listRecords } from "@/lib/airtable/client";
 import { INVOICE, QUOTE, RECEIPT, T, VERSION } from "@/lib/airtable/fields";
 import { billingFile, parseSnapshot, type BillingSnapshot } from "@/lib/billing/doc";
+import { docChoices } from "@/lib/files/live";
 import { isCustomerDeployment } from "@/lib/mode";
 import { copyState, parseCopy, torontoToday, type CopyState, type CustomerCopy } from "@/lib/send/copy";
 import { isToken } from "@/lib/send/plan";
@@ -26,7 +27,7 @@ import { ids, num, str } from "./values";
  * `terms`: the Project Expectations this link shows: the version agreed to, once accepted; on an open
  * quote, today's, and only while Online Acceptance is switched on (null = no Accept button).
  */
-export type CustomerQuote = { copy: CustomerCopy; state: CopyState; today: string; newerToken: string | null; acceptance: Acceptance | null; terms: LiveTerms | null };
+export type CustomerQuote = { copy: CustomerCopy; state: CopyState; today: string; newerToken: string | null; acceptance: Acceptance | null; terms: LiveTerms | null; docs: { kind: string; title: string }[] };
 
 export async function customerQuote(token: string): Promise<CustomerQuote | null> {
   if (!isCustomerDeployment() || !isToken(token)) return null;
@@ -45,7 +46,9 @@ export async function customerQuote(token: string): Promise<CustomerQuote | null
   // An accepted quote changed since (2026-10-27): its page points at the change that is the contract now.
   const changedTo = acceptance ? await contractToken(ids(f[VERSION.quote])[0], found[0].id) : null;
   const terms = acceptance ? await termsById(acceptance.termsId) : state === "open" ? await acceptTerms() : null;
-  return { copy, state, today, newerToken: newerToken ?? changedTo, acceptance, terms };
+  // Company files they may ask for with Accept (2026-12-07): names only, and only while there is an Accept button.
+  const docs = state === "open" && terms && !copy.change ? await docChoices() : [];
+  return { copy, state, today, newerToken: newerToken ?? changedTo, acceptance, terms, docs };
 }
 
 /**

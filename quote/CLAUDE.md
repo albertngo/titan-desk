@@ -143,6 +143,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Flooring rates by basis (Albert, 2026-11-07: "On a preliminary; Material section: Rate + qty shown; Other sections: qty only shown. On a …
 - Company files (Albert, 2026-11-07: "an option to download the Site Sheets (Flooring, Stairs) and show the latest version… inside the What…
 - Company files live from OneDrive (Albert, 2026-11-23; vault `05_decisions/2026-11-23-company-files-live-from-onedrive`): warranty, insurance, WSIB and Project Expectations via Make 5062776 and the Company Files table.
+- Email company files (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-email-company-files`): the live Warranty, insurance & terms files as PDF attachments, from the ⋯ menu's popup, the Send card, or the customer's Accept; always their own email from the office, the sender cc'd (vault `05_decisions/2026-12-07-quote-company-files-from-office`); signed `/d/` links on the customer deployment.
 - Lightspeed job sales guide in Company files (Albert, 2026-12-07; vault `05_decisions/2026-12-07-ls-job-sales-guide-in-company-files`): `lightspeed-job-sales-guide-vN.pdf` under Staff guides, matching the Notion Data Entry Cheat Sheet's Lightspeed section.
 - Report a bug (2026-10-28).
 - Sand steps → painted risers and stringers only (Albert, 2026-11-06: "Logic to not allow for glue and stain stringers when sanding steps! …
@@ -209,7 +210,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `src/lib/quotes/refresh.ts`; never a site on the opportunity),
    `src/lib/quotes/activity.ts` (internal comments, and the one-off send notes as contact notes), `src/lib/projectWeek/run.ts` (Installer
    Project Week texts, 2f'), `src/lib/accept/record.ts` (acceptance: Won,
-   cancel, and the acceptance messages), `src/lib/quotes/billing.ts` (the invoice or receipt email), `src/lib/quotes/paymentRequest.ts` (a payment request's email
+   cancel, and the acceptance messages), `src/lib/quotes/billing.ts` (the invoice or receipt email), `src/lib/quotes/companyFiles.ts` (2026-12-07, Email company files: the email and a GHL contact note), `src/lib/quotes/paymentRequest.ts` (a payment request's email
    and text, 2026-11-27: as the office by default, the PM cc'd; to the sender's own GHL contact until Settings' "Payment
    requests go to customers" is on) and `src/lib/quotes/followup.ts`
    (Follow up's Lost, Postpone and comments; since 2026-11-09 a measured quote's follow-up text or email, see 2c''').
@@ -291,9 +292,13 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    acceptance, `src/lib/quotes/acceptClient.ts` and the pure rules it needs (accept plan, terms, settings,
    schedule). `tests/boundary.test.ts` pins all of this. **Job photos for installers (Albert, 2026-11-25):** the proxy also
    serves `/g/<project id>-<signature>` there (404 on the staff app). `src/lib/gallery/load.ts` answers only on the
-   customer deployment and only for a link `QUOTE_GALLERY_KEY` signed (`src/lib/gallery/token.ts`, the key's only reader;
+   customer deployment and only for a link `QUOTE_GALLERY_KEY` signed (`src/lib/gallery/token.ts`, the key's only reader besides `src/lib/files/token.ts`;
    the staff app's Project Week run signs), reads that one CompanyCam project and its photos and nothing else, and is
-   imported only by `src/app/g/`, which reaches nothing else.
+   imported only by `src/app/g/`, which reaches nothing else. **Company files by email (2026-12-07):** the proxy also serves
+   `/d/<c|t><record id>-<signature>/<name>.pdf` there (404 on the staff app). `src/lib/files/serve.ts` answers only on the
+   customer deployment and only for a ref `src/lib/files/token.ts` signed (QUOTE_GALLERY_KEY, `file:` prefix; the staff app
+   signs), reads that one Company Files or Terms Versions row, refuses one ticked Hidden, and is imported only by
+   `src/app/d/`.
 2e. **One file talks to Claude (2026-10-28):** `src/lib/anthropic/client.ts`, `server-only`, the only reader of
    `QUOTE_ANTHROPIC_KEY` (staff deployment only) and the only file naming `api.anthropic.com`; one request,
    called only from `src/lib/quotes/sitesheet.ts`, which writes the Quotes table only (the Site Sheet field and,

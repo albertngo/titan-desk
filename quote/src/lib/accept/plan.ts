@@ -5,6 +5,7 @@ import type { Part, Scope } from "@/lib/quotes/types";
 import { copyStage, hstOf, partOf, scopeOf, stagesOf, type CopyItem, type CopyStage, type CopyState, type CopyTotals, type CustomerCopy } from "@/lib/send/copy";
 import { contractView, fromAcceptance } from "@/lib/contract/model";
 import type { Terms } from "./terms";
+import { readKinds } from "@/lib/files/docs";
 
 /**
  * Accepting a quote (Albert, 2026-10-27). Pure, no I/O: what may be accepted, what an acceptance
@@ -67,6 +68,11 @@ export type Acceptance = {
   userAgent: string | null;
   handoff?: Handoff;
   cancelled?: { at: string; by: string; reason: string };
+  /**
+   * Company files the customer asked for at Accept (Albert, 2026-12-07: "quote when accepting for the client to
+   * select"), by kind ("wsib", "insurance"…): the acceptance email attaches the newest of each. Absent = none.
+   */
+  docs?: string[];
 };
 
 export type AcceptInput = {
@@ -79,6 +85,8 @@ export type AcceptInput = {
   termsId: string | null;
   signature: string | null;
   reason: string | null;
+  /** Company files asked for (2026-12-07), by kind; absent or empty for none. */
+  docs?: string[];
 };
 
 /* ---------- reading what was sent ---------- */
@@ -99,7 +107,7 @@ export function readAcceptInput(raw: unknown): AcceptInput | null {
     : [];
   const signature = typeof r.signature === "string" && r.signature.trim() ? r.signature.trim() : null;
   const termsId = typeof r.termsId === "string" && /^rec[A-Za-z0-9]{14}$/.test(r.termsId) ? r.termsId : null;
-  return { optionIndexes, addOns, name: text(r.name, 120), terms: r.terms === true, termsId, signature, reason: text(r.reason, 500) || null };
+  return { optionIndexes, addOns, name: text(r.name, 120), terms: r.terms === true, termsId, signature, reason: text(r.reason, 500) || null, docs: readKinds(r.docs) };
 }
 
 /** "1.2.3": the add-on at line 3 of section 2 of the copy's option 1. */
@@ -242,6 +250,7 @@ export function buildAcceptance(
     recordedBy: ctx.method === "link" ? null : ctx.recordedBy,
     reason: ctx.method === "staff" ? input.reason : null,
     userAgent: ctx.userAgent ? ctx.userAgent.slice(0, 300) : null,
+    ...(input.docs?.length ? { docs: input.docs } : {}),
   };
 }
 

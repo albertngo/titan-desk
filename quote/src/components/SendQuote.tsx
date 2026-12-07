@@ -9,6 +9,8 @@ import { draftKey, unsavedDraftAt } from "@/lib/editor/model";
 import type { QuoteActivity } from "@/lib/quotes/types";
 import { lastSentWords, MARKED_SENT, type LastSentWay } from "@/lib/send/sendAs";
 import { STAFF_NOTE_MAX } from "@/lib/quotes/staffNote";
+import type { PickDoc } from "@/lib/files/docs";
+import { FilePicks } from "./FilePicks";
 
 /**
  * Unsaved changes for this version on this device (Albert, 2026-11-05): the editor keeps them under
@@ -275,6 +277,7 @@ export function SendQuote({
   options,
   lastSent = null,
   markSent = null,
+  companyFiles = [],
 }: {
   versionId: string;
   label: string;
@@ -310,6 +313,8 @@ export function SendQuote({
    * Settings list, with what stops it (the send's checks less email and text).
    */
   markSent?: { problems: string[] } | null;
+  /** Company files that can follow the quote in their own email (Albert, 2026-12-07), as PDFs. */
+  companyFiles?: PickDoc[];
 }) {
   const router = useRouter();
   /** Unsaved changes for this version on this device (2026-11-05): nothing sends while there are. */
@@ -334,6 +339,8 @@ export function SendQuote({
   const exact = preliminary && !range;
   /** The quote page offers the PDF (Albert, 2026-10-27): off by default. Never attached to the email. */
   const [pdf, setPdf] = useState(false);
+  /** Company files sent in a second email after the quote (2026-12-07): none unless ticked. */
+  const [files, setFiles] = useState<string[]>([]);
   const [note, setNote] = useState("");
   /** Which options go to the customer (2026-10-24): all of them unless the sender unticks some; a Not offered one starts unticked (2026-10-30). */
   // Since 2026-10-31 a Not offered one can't be ticked at all (Albert: "as a safeguard, not even an option").
@@ -451,7 +458,7 @@ export function SendQuote({
   function send() {
     setError(null);
     startSend(async () => {
-      const r = await sendQuoteAction(versionId, { base, validUntil: undated ? null : until, channels: { email: byEmail && !!from, sms: bySms && !!textFrom }, itemised, pdf, optionIds, range: !exact, staffNote: note, ...(asOther ? { as: asEmail } : {}) });
+      const r = await sendQuoteAction(versionId, { base, validUntil: undated ? null : until, channels: { email: byEmail && !!from, sms: bySms && !!textFrom }, itemised, pdf, optionIds, range: !exact, staffNote: note, files: byEmail && from ? files : [], ...(asOther ? { as: asEmail } : {}) });
       setAsking(false);
       if (r.ok) {
         setDone(r);
@@ -512,6 +519,16 @@ export function SendQuote({
             <span className="sub">{pdf ? "The quote page has a Download PDF button; downloads are tracked." : "Off: no PDF on the quote page. Tick it for a client who needs the file."}</span>
           </span>
         </label>
+
+        {/* Company files (Albert, 2026-12-07: "in the quote manual"): ticked ones go with the email as PDFs. */}
+        {companyFiles.length > 0 && byEmail && !!email && !!from && (
+          <details className="sq-files" open={files.length > 0}>
+            <summary>
+              Attach company files <span className="faint">{files.length ? `${files.length} ticked, sent as PDF${files.length === 1 ? "" : "s"} in a separate email from the office` : "none"}</span>
+            </summary>
+            <FilePicks docs={companyFiles} picked={files} onChange={setFiles} disabled={sending || asking} />
+          </details>
+        )}
 
         {(options.length > 1 || notOffered > 0) && (
           <fieldset className="sq-opts" disabled={sending || asking}>
@@ -629,7 +646,8 @@ export function SendQuote({
         ) : asking ? (
           <div className="ca sq-ask" role="group" aria-label="Confirm sending">
             <p>
-              Send <b>{label}</b> to {firstName ?? "the customer"} by {channels.join(" and ")}?
+              Send <b>{label}</b> to {firstName ?? "the customer"} by {channels.join(" and ")}
+              {byEmail && from && files.length > 0 ? `, with ${companyFiles.filter((d) => files.includes(d.kind)).map((d) => d.title).join(", ")} in a separate email from the office` : ""}?
               <span className="faint"> The version is locked once it is sent.</span>
             </p>
             <div className="ca-btns">

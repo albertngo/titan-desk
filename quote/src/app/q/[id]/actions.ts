@@ -7,6 +7,7 @@ import { saveRooms } from "@/lib/quotes/rooms";
 import { savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
+import { companyFilesPick, emailCompanyFiles, type CompanyFilesPick, type CompanyFilesSent } from "@/lib/quotes/companyFiles";
 import { deletePreview, deleteQuote } from "@/lib/quotes/deleteQuote";
 import type { DeletePreviewResult, DeleteResult } from "@/lib/quotes/deletePlan";
 import { clearSheet, jobCamPhotos, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
@@ -132,4 +133,13 @@ export async function deletePreviewAction(versionId: string): Promise<DeletePrev
 
 export async function deleteQuoteAction(versionId: string, typed: string): Promise<DeleteResult> {
   return deleteQuote(String(versionId ?? ""), String(typed ?? ""));
+}
+
+/** Email company files (Albert, 2026-12-07): what the popup offers, then the send. Signed in, checked inside. */
+export async function companyFilesPickAction(versionId: string): Promise<CompanyFilesPick> {
+  return companyFilesPick(String(versionId ?? ""));
+}
+
+export async function emailCompanyFilesAction(versionId: string, input: unknown): Promise<CompanyFilesSent> {
+  return emailCompanyFiles(String(versionId ?? ""), input);
 }

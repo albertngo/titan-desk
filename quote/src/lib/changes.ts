@@ -22,6 +22,38 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
+    kind: "changed",
+    title: "Company files come from the office email",
+    details: [
+      "However company files go out (the ⋯ menu, the Send card, or a customer ticking them when they accept), they now come from the office email, signed by Titan Flooring, with the person who sent the quote cc'd. Replies from a condo board or property manager land in the office inbox.",
+      "Papers a customer ticks when they accept now come in their own email, separate from the acceptance email, so they're easy to forward.",
+    ],
+  },
+  {
+    date: "2026-12-07",
+    kind: "changed",
+    title: "Company files from the Send card go in their own email",
+    details: ["Files ticked under Attach company files on the Send card now go as a second email, right after the quote's, from the same address. It says nothing about the quote, so the customer can forward it to a builder or property manager as it is."],
+  },
+  {
+    date: "2026-12-07",
+    kind: "changed",
+    title: "Attach company files when sending a change",
+    details: ["The Send card's Attach company files now shows when you send a change too, not only a first quote. The files you tick go attached to the change email."],
+  },
+  {
+    date: "2026-12-07",
+    kind: "new",
+    title: "Email company files to a customer",
+    details: [
+      "On a quote, the ⋯ menu beside Discard has Email company files (on a phone, it's in the Job card). Tick the WSIB certificate, the insurance policy, the labour warranty, the Project Expectations or anything else under Warranty, insurance & terms, add a Cc or a short note if you like, and press Send. They go from your email address as PDF attachments, and a note goes on the GHL contact.",
+      "The Send card has Attach company files too: tick any to send them with the quote email.",
+      "When a customer accepts online, they can tick the papers they need, and those come attached to their acceptance email.",
+      "Anything new saved into the Warranty and Insurance folder in OneDrive shows up in these lists by itself. A WSIB certificate saved over 90 days ago is flagged, since it has probably expired.",
+    ],
+  },
+  {
+    date: "2026-12-07",
     kind: "new",
     title: "Company files: the Lightspeed job sales guide",
     details: [
