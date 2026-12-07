@@ -1,6 +1,7 @@
 /**
- * POS customers (Albert, 2026-11-23; vault 05_decisions/2026-11-23-quote-pos-customers): a won GHL contact is made a
- * customer in Lightspeed and in Hike. Pure: what is sent, what the quote's "POS Customers" cell holds, and which
+ * POS customers (Albert, 2026-11-23; vault 05_decisions/2026-11-23-quote-pos-customers): a quote's customer is made a
+ * customer in Lightspeed and in Hike, on every new quote and on acceptance (2026-12-07; vault
+ * 05_decisions/2026-12-07-hike-every-quote-with-ls-code), the Hike customer carrying Lightspeed's customer code. Pure: what is sent, what the quote's "POS Customers" cell holds, and which
  * systems still need doing. Tested in tests/pos.test.ts. The sending is src/lib/quotes/pos.ts.
  *
  * The matching happens here, not in Make (2026-11-23): Make only passes on a Lightspeed search, a page of Hike's customer
@@ -24,7 +25,8 @@ export type PosCustomer = {
   note: string;
 };
 
-export type PosEntry = { id: string; how: "created" | "linked"; at: string };
+/** `code` is Lightspeed's customer code (2026-12-07), copied onto a Hike customer when Hike creates one. */
+export type PosEntry = { id: string; how: "created" | "linked"; at: string; code?: string };
 export type PosState = Partial<Record<PosSystem, PosEntry>>;
 
 const clean = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim();
@@ -66,7 +68,9 @@ export function parseState(raw: unknown): PosState {
     const out: PosState = {};
     for (const s of SYSTEMS) {
       const e = o?.[s] as Partial<PosEntry> | undefined;
-      if (e && typeof e.id === "string" && e.id && (e.how === "created" || e.how === "linked")) out[s] = { id: e.id, how: e.how, at: String(e.at ?? "") };
+      if (e && typeof e.id === "string" && e.id && (e.how === "created" || e.how === "linked")) {
+        out[s] = { id: e.id, how: e.how, at: String(e.at ?? ""), ...(typeof e.code === "string" && e.code ? { code: e.code } : {}) };
+      }
     }
     return out;
   } catch {
@@ -78,15 +82,6 @@ export const serializeState = (s: PosState) => JSON.stringify(s);
 
 /** The systems that are switched on and that this quote has no customer in yet. */
 export const todo = (state: PosState, on: Record<PosSystem, boolean>): PosSystem[] => SYSTEMS.filter((s) => on[s] && !state[s]);
-
-/**
- * Which systems a newly created quote does (Albert, 2026-12-07: "When a quote is created; can we also ensure that LS
- * has that customer created?"). Lightspeed on every new quote; Hike still only for a contact who is already won.
- */
-export const onCreate = (systems: PosSystem[], won: boolean): PosSystem[] => systems.filter((s) => s === "lightspeed" || won);
-
-/** A GHL contact counts as won when any of its opportunities is won. */
-export const isWonContact = (opps: { status: string | null }[]) => opps.some((o) => (o.status ?? "").toLowerCase() === "won");
 
 /** The quote's log line for one run. */
 export function logWords(results: { system: PosSystem; ok: boolean; how?: "created" | "linked"; message?: string }[]): string {
@@ -119,11 +114,20 @@ export function lightspeedQueries(c: PosCustomer): string[] {
 
 const idOf = (v: unknown): string | null => (typeof v === "string" || typeof v === "number") && String(v) ? String(v) : null;
 
-/** The id of the first row that really matches (a search can be loose), or null. */
-export function firstMatch(rows: unknown, c: PosCustomer): string | null {
+/** The first row that really matches (a search can be loose), or null. */
+export function firstRow(rows: unknown, c: PosCustomer): Row | null {
   if (!Array.isArray(rows)) return null;
-  for (const r of rows) if (r && typeof r === "object" && sameCustomer(r as Row, c)) return idOf((r as Row).id);
+  for (const r of rows) if (r && typeof r === "object" && sameCustomer(r as Row, c) && idOf((r as Row).id)) return r as Row;
   return null;
+}
+
+/** The id of the first row that really matches, or null. */
+export const firstMatch = (rows: unknown, c: PosCustomer): string | null => idOf(firstRow(rows, c)?.id);
+
+/** A customer row's code (Lightspeed's `customer_code`), or null. */
+export function customerCode(row: unknown): string | null {
+  const v = row && typeof row === "object" ? (row as Row).customer_code : null;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 /** Lightspeed X-Series POST /api/2.0/customers. No id, ever. */
@@ -141,17 +145,25 @@ export function lightspeedBody(c: PosCustomer): Record<string, string> {
   return b;
 }
 
-/** Hike POST /api/v1/customers/createOrUpdate. No id, ever, so it can only create. */
-export function hikeBody(c: PosCustomer): Record<string, unknown> {
+/**
+ * Hike POST /api/v1/customers/createOrUpdate. No id, ever, so it can only create. `lsCode` is the Lightspeed customer's
+ * code, so one customer carries the same code in both (Albert, 2026-12-07).
+ */
+export function hikeBody(c: PosCustomer, lsCode?: string | null): Record<string, unknown> {
   const b: Record<string, unknown> = { first_name: c.firstName, last_name: c.lastName, notes: c.note };
+  if (lsCode) b.customer_code = lsCode;
   if (c.email) b.email = c.email;
   if (c.phone) b.phone = c.phone;
   if (c.address) b.billing_address = { address1: c.address, city: c.city, state: "Ontario", country_code: "ca", country_name: "Canada", postcode: c.postalCode };
   return b;
 }
 
-/** The new customer's id in whatever shape the POS answered. */
-export function createdId(data: unknown): string | null {
+/** The new customer's row in whatever shape the POS answered. */
+export function createdRow(data: unknown): Row | null {
   const d = (data ?? {}) as Row;
-  return idOf(d.id) ?? idOf((d.data as Row | undefined)?.id) ?? idOf((d.result as Row | undefined)?.id);
+  for (const r of [d, d.data, d.result]) if (r && typeof r === "object" && idOf((r as Row).id)) return r as Row;
+  return null;
 }
+
+/** The new customer's id in whatever shape the POS answered. */
+export const createdId = (data: unknown): string | null => idOf(createdRow(data)?.id);

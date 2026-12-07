@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCustomer, createdId, firstMatch, hikeBody, isWonContact, lightspeedBody, onCreate, lightspeedQueries, logWords, parseState, serializeState, todo } from "../src/lib/pos/plan";
+import { buildCustomer, createdId, createdRow, customerCode, firstMatch, hikeBody, lightspeedBody, lightspeedQueries, logWords, parseState, serializeState, todo } from "../src/lib/pos/plan";
 
 const base = { firstName: "Test", lastName: "Person", email: " Test@Example.com ", phone: "(555) 010-0000", address: "1 Sample St", city: "Sampleville", postalCode: "a1a 1a1", contactId: "abc123", quoteNumber: "Q-1" };
 
@@ -21,17 +21,19 @@ describe("POS customers", () => {
     expect(todo(s, { lightspeed: true, hike: false })).toEqual([]);
     expect(parseState("nonsense")).toEqual({});
   });
-  it("puts every new quote in Lightspeed, and in Hike only when already won", () => {
-    expect(onCreate(["lightspeed", "hike"], false)).toEqual(["lightspeed"]);
-    expect(onCreate(["lightspeed", "hike"], true)).toEqual(["lightspeed", "hike"]);
-    expect(onCreate(["hike"], false)).toEqual([]);
+  it("keeps Lightspeed's customer code and gives it to a new Hike customer", () => {
+    expect(customerCode({ id: "1", customer_code: " Test-37YP " })).toBe("Test-37YP");
+    expect(customerCode({ id: "1", customer_code: "" })).toBeNull();
+    expect(customerCode(createdRow({ data: { id: "a", customer_code: "C-1" } }))).toBe("C-1");
+    const st = parseState(serializeState({ lightspeed: { id: "1", how: "created", at: "x", code: "C-1" } }));
+    expect(st.lightspeed?.code).toBe("C-1");
+    const c = buildCustomer(base)!;
+    expect(hikeBody(c, "C-1").customer_code).toBe("C-1");
+    expect(hikeBody(c)).not.toHaveProperty("customer_code");
+    expect(JSON.stringify(hikeBody(c, "C-1"))).not.toContain('"id"');
   });
   it("leaves the GHL contact out of the note when there isn't one yet", () => {
     expect(buildCustomer({ ...base, contactId: null })!.note).toBe("Quote Q-1");
-  });
-  it("reads won from any opportunity", () => {
-    expect(isWonContact([{ status: "open" }, { status: "won" }])).toBe(true);
-    expect(isWonContact([{ status: "lost" }])).toBe(false);
   });
   it("logs in plain words", () => {
     expect(logWords([{ system: "lightspeed", ok: true, how: "created" }, { system: "hike", ok: false, message: "down" }])).toBe("POS customers: Lightspeed created; Hike failed (down)");
