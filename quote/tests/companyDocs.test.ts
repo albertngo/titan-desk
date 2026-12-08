@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docsFor, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
+import { CONTENT_TYPE, docsFor, formatOf, formatOfName, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
 
 const AT = "https://v5.airtableusercontent.com/x/";
 const NOW = Date.parse("2026-11-24T15:00:00Z");
@@ -103,7 +103,7 @@ describe("emailing company files (2026-12-07)", () => {
     ]);
     expect(pickable(docs, Date.parse("2026-09-01T12:00:00Z")).find((d) => d.kind === "wsib")?.stale).toBe(false);
     // No address and no row reaches a picker.
-    expect(Object.keys(pickable(docs, NOW)[0]).sort()).toEqual(["chip", "kind", "note", "stale", "title"]);
+    expect(Object.keys(pickable(docs, NOW)[0]).sort()).toEqual(["chip", "group", "kind", "note", "stale", "title"]);
   });
 
   it("trusts only well-formed kinds, once each, and drops a kind no longer offered", () => {
@@ -116,5 +116,49 @@ describe("emailing company files (2026-12-07)", () => {
     expect(titlesList(["A"])).toBe("A");
     expect(titlesList(["A", "B"])).toBe("A and B");
     expect(titlesList(["A", "B", "C"])).toBe("A, B and C");
+  });
+});
+
+describe("Product specs (2026-12-07)", () => {
+  const SPECS = { folder: "Product Specs" };
+  const docs = liveDocs(
+    [
+      row("Vinyl Test Reports - Floorway.pdf", "2026-12-08T02:09:26.000Z", SPECS),
+      row("Underpad Specs IIC72.jpg", "2026-12-08T02:09:36.000Z", { ...SPECS, format: "jpg" }),
+      row("Underpad Specs IIC72.jpg", "2026-07-01T12:00:00.000Z", { ...SPECS, format: "jpg" }),
+      row("Titan_Flooring_Labor_Warranty.docx", "2026-11-23T04:52:26.000Z"),
+    ],
+    { id: "recTERMS000000001", modifiedAt: "2026-11-23T12:00:00Z", pdfUrl: `${AT}terms` },
+    NOW,
+  );
+
+  it("come after the warranty, insurance and terms, under their own heading, newest save of each, by name", () => {
+    expect(docs.map((d) => [d.kind, d.group])).toEqual([
+      ["expectations", "Warranty, insurance & terms"],
+      ["warranty", "Warranty, insurance & terms"],
+      ["spec-underpad-specs-iic72", "Product specs"],
+      ["spec-vinyl-test-reports-floorway", "Product specs"],
+    ]);
+    const pad = docs.find((d) => d.kind === "spec-underpad-specs-iic72")!;
+    expect([pad.title, pad.format, pad.downloadName, pad.chip, pad.note]).toEqual(["Underpad Specs IIC72", "jpg", "Titan-Underpad-Specs-IIC72-2026-12-07.jpg", "Dec 7", "From the Product Specs folder"]);
+    expect(docs.find((d) => d.kind === "spec-vinyl-test-reports-floorway")?.downloadName).toBe("Titan-Vinyl-Test-Reports-Floorway-2026-12-07.pdf");
+    expect(pickable(docs, NOW).map((d) => d.group)).toEqual(["Warranty, insurance & terms", "Warranty, insurance & terms", "Product specs", "Product specs"]);
+  });
+
+  it("never takes a warranty or insurance name, so a spec sheet can't replace Titan's own documents", () => {
+    expect(kindOf("Floorway Warranty.pdf", "Product Specs")).toBe("spec-floorway-warranty");
+    expect(kindOf("Floorway Warranty.pdf")).toBe("warranty");
+    const got = liveDocs([row("Floorway Warranty.pdf", "2026-12-01T12:00:00.000Z", SPECS), row("Titan_Flooring_Labor_Warranty.docx", "2026-11-01T12:00:00.000Z")], null, NOW);
+    expect(got.map((d) => [d.kind, d.title])).toEqual([
+      ["warranty", "Installation Labor Warranty"],
+      ["spec-floorway-warranty", "Floorway Warranty"],
+    ]);
+  });
+
+  it("offers a picture from Product Specs only, and serves each format as itself", () => {
+    expect(liveDocs([row("photo.jpg", "2026-12-01T12:00:00.000Z", { format: "jpg" })], null, NOW)).toEqual([]);
+    expect([formatOf("application/pdf"), formatOf("image/jpeg"), formatOf("image/png"), formatOf("image/gif"), formatOf(undefined)]).toEqual(["pdf", "jpg", "png", null, null]);
+    expect([formatOfName("a.pdf"), formatOfName("a.jpg"), formatOfName("a.png"), formatOfName("a.exe")]).toEqual(["pdf", "jpg", "png", null]);
+    expect(CONTENT_TYPE).toEqual({ pdf: "application/pdf", jpg: "image/jpeg", png: "image/png" });
   });
 });

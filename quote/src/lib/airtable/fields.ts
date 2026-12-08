@@ -360,6 +360,8 @@ export const COMPANY_FILES = {
   sourceFileId: "fldu1JdyUDbdNryE4",
   pdf: "fldfVbYxhHWv0b9O5",
   hidden: "fldBZKqShvJT50Rb6",
+  /** The OneDrive folder (2026-12-07): blank = Warranty and Insurance, "Product Specs" = spec sheets (Make 5091983). */
+  folder: "fldoYTLOasYsF4EgV",
 } as const;
 
 export const RATE_TABLE = "tblGBGezZfBWhEgmu";

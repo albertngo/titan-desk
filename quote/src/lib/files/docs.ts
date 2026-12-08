@@ -12,7 +12,38 @@ import type { FileGroup } from "./sheets";
  * attaches it a moment after making the row), is never offered.
  */
 
-export type DocRow = { id: string; fileName: string; modifiedAt: string; pdfUrl: string | null; hidden: boolean };
+export type DocRow = {
+  id: string;
+  fileName: string;
+  modifiedAt: string;
+  /** The file's address on Airtable: a PDF, or (Product Specs, 2026-12-07) a JPG or PNG picture. */
+  pdfUrl: string | null;
+  hidden: boolean;
+  /** Its OneDrive folder (Company Files → Folder, 2026-12-07): blank for Warranty and Insurance, "Product Specs" for spec sheets. */
+  folder?: string;
+  /** What the attachment is, from Airtable's own type: "pdf", "jpg" or "png". Anything else is never offered. */
+  format?: DocFormat;
+};
+
+/** What a live document is (2026-12-07): a PDF, or a picture saved as it is in the Product Specs folder. */
+export type DocFormat = "pdf" | "jpg" | "png";
+
+/** Airtable's attachment type as a format, or null for one the app won't serve. */
+export function formatOf(type: unknown): DocFormat | null {
+  if (type === "application/pdf") return "pdf";
+  if (type === "image/jpeg") return "jpg";
+  if (type === "image/png") return "png";
+  return null;
+}
+
+/** What each format is served as: fixed here, never taken from upstream. */
+export const CONTENT_TYPE: Record<DocFormat, string> = { pdf: "application/pdf", jpg: "image/jpeg", png: "image/png" };
+
+/** A served file name's format, from its extension, or null. */
+export function formatOfName(name: string): DocFormat | null {
+  const m = /\.(pdf|jpg|png)$/.exec(name);
+  return m ? (m[1] as DocFormat) : null;
+}
 
 export type LiveDoc = {
   /** Its address, `/files/<kind>`: a known kind, or `doc-<file name>` for any other file. */
@@ -23,8 +54,10 @@ export type LiveDoc = {
   /** When it was last saved, "Nov 23" this year or "Mar 2025" before: what the menu shows in place of a version. */
   chip: string;
   downloadName: string;
-  /** Airtable's address for the PDF: expires within hours, fetched only by our server. */
+  /** Airtable's address for the file: expires within hours, fetched only by our server. */
   pdfUrl: string;
+  /** A PDF, or a picture (Product Specs, 2026-12-07). */
+  format: DocFormat;
   /**
    * The row it came from (2026-12-07, for emailing it): `c` and a Company Files row id, or `t` and a Terms Versions row
    * id for the Project Expectations. A signed file link names this, never the document's address.
@@ -35,7 +68,7 @@ export type LiveDoc = {
 };
 
 /** A document as the pickers show it (2026-12-07): no address, nothing to sign. */
-export type PickDoc = { kind: string; title: string; note: string; chip: string; stale: boolean };
+export type PickDoc = { kind: string; title: string; note: string; chip: string; stale: boolean; group?: FileGroup };
 
 /** A WSIB clearance certificate lasts about 90 days, so one saved longer ago than this is flagged before it goes out. */
 export const WSIB_FRESH_DAYS = 90;
@@ -48,6 +81,7 @@ export function pickable(docs: readonly LiveDoc[], now: number = Date.now()): Pi
     note: d.note,
     chip: d.chip,
     stale: d.kind === "wsib" && now - new Date(d.savedAt).getTime() > WSIB_FRESH_DAYS * 86_400_000,
+    group: d.group,
   }));
 }
 
@@ -69,6 +103,18 @@ export function titlesList(titles: readonly string[]): string {
 
 export const LIVE_GROUP: FileGroup = "Warranty, insurance & terms";
 
+/**
+ * Product specs (Albert, 2026-12-07: "add this folder route... for the underpad specs; and the Floorway vinyl test
+ * reports to be available in the company files sending as well"; vault `05_decisions/2026-12-07-quote-company-files-product-specs`).
+ * Make 5091983 saves OneDrive `TITAN FILES/Product Specs` onto the same Company Files table with Folder = "Product Specs".
+ * Each file is its own document under its own name: never matched against the warranty and insurance names, so a
+ * spec sheet with "warranty" in its name never replaces Titan's warranty.
+ */
+export const SPECS_GROUP: FileGroup = "Product specs";
+export const SPECS_FOLDER = "Product Specs";
+
+const isSpecs = (r: Pick<DocRow, "folder">) => (r.folder ?? "").trim().toLowerCase() === SPECS_FOLDER.toLowerCase();
+
 /** The known documents, in menu order, each with the words its file name carries. */
 const KNOWN: { kind: string; match: RegExp; title: string; note: string }[] = [
   { kind: "warranty", match: /warrant/i, title: "Installation Labor Warranty", note: "Our 12-month workmanship warranty" },
@@ -84,12 +130,14 @@ const ORDER = [EXPECTATIONS.kind, ...KNOWN.map((k) => k.kind)];
 /** The file name without its extension. */
 const bare = (name: string) => name.replace(/\.[A-Za-z0-9]+$/, "").trim();
 
-/** Which document a file is: its known kind, or `doc-<its name>` (letters, digits and dashes only). */
-export function kindOf(fileName: string): string {
+const slugOf = (fileName: string) => bare(fileName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "file";
+
+/** Which document a file is: its known kind, or `doc-<its name>` (letters, digits and dashes only); a Product Specs file is `spec-<its name>`. */
+export function kindOf(fileName: string, folder?: string): string {
+  if (isSpecs({ folder })) return `spec-${slugOf(fileName)}`;
   const known = KNOWN.find((k) => k.match.test(fileName));
   if (known) return known.kind;
-  const slug = bare(fileName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return `doc-${slug || "file"}`;
+  return `doc-${slugOf(fileName)}`;
 }
 
 /** "Nov 23" when saved this year, "Mar 2025" before, in Toronto: short enough for the chip. Null for anything that isn't a date. */
@@ -105,31 +153,40 @@ export function savedOn(iso: string, now: number = Date.now()): string | null {
 const torontoDay = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
-function entry(kind: string, title: string, note: string, modifiedAt: string, pdfUrl: string, ref: string, now: number): LiveDoc | null {
+function entry(kind: string, title: string, note: string, group: FileGroup, format: DocFormat, modifiedAt: string, pdfUrl: string, ref: string, now: number): LiveDoc | null {
   const chip = savedOn(modifiedAt, now);
   if (!chip) return null;
-  return { kind, title, note, group: LIVE_GROUP, chip, pdfUrl, ref, savedAt: modifiedAt, downloadName: `Titan-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "")}-${torontoDay(modifiedAt)}.pdf` };
+  const name = title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
+  return { kind, title, note, group, format, chip, pdfUrl, ref, savedAt: modifiedAt, downloadName: `Titan-${name}-${torontoDay(modifiedAt)}.${format}` };
 }
 
-/** The newest offerable row of each document, the Project Expectations first, then the known ones, then the rest by name. */
+/** The groups in menu order: warranty and insurance first, then product specs. */
+const GROUPS: FileGroup[] = [LIVE_GROUP, SPECS_GROUP];
+
+/** The newest offerable row of each document: Warranty, insurance & terms (the Project Expectations first, then the known ones, then the rest by name), then Product specs by name. */
 export function liveDocs(rows: readonly DocRow[], expectations: { id: string; modifiedAt: string; pdfUrl: string } | null, now: number = Date.now()): LiveDoc[] {
   const best = new Map<string, DocRow>();
   for (const r of rows) {
     if (r.hidden || !r.pdfUrl || !savedOn(r.modifiedAt)) continue;
-    const kind = kindOf(r.fileName);
+    // A picture is offered from Product Specs only; the warranty and insurance stay PDFs.
+    const format = r.format ?? "pdf";
+    if (format !== "pdf" && !isSpecs(r)) continue;
+    const kind = kindOf(r.fileName, r.folder);
     const now = best.get(kind);
     if (!now || r.modifiedAt > now.modifiedAt) best.set(kind, r);
   }
   const out: LiveDoc[] = [];
   if (expectations) {
-    const e = entry(EXPECTATIONS.kind, EXPECTATIONS.title, EXPECTATIONS.note, expectations.modifiedAt, expectations.pdfUrl, `t${expectations.id}`, now);
+    const e = entry(EXPECTATIONS.kind, EXPECTATIONS.title, EXPECTATIONS.note, LIVE_GROUP, "pdf", expectations.modifiedAt, expectations.pdfUrl, `t${expectations.id}`, now);
     if (e) out.push(e);
   }
   for (const [kind, r] of best) {
-    const known = KNOWN.find((k) => k.kind === kind);
-    const e = entry(kind, known?.title ?? bare(r.fileName), known?.note ?? "From the Warranty and Insurance folder", r.modifiedAt, r.pdfUrl as string, `c${r.id}`, now);
+    const specs = isSpecs(r);
+    const known = specs ? undefined : KNOWN.find((k) => k.kind === kind);
+    const note = specs ? "From the Product Specs folder" : (known?.note ?? "From the Warranty and Insurance folder");
+    const e = entry(kind, known?.title ?? bare(r.fileName), note, specs ? SPECS_GROUP : LIVE_GROUP, r.format ?? "pdf", r.modifiedAt, r.pdfUrl as string, `c${r.id}`, now);
     if (e) out.push(e);
   }
   const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);
-  return out.sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
+  return out.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
 }
