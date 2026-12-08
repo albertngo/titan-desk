@@ -36,7 +36,7 @@ export async function listQuoteGroups(): Promise<QuoteGroup[]> {
       fields: [VERSION.label, VERSION.version, VERSION.status, VERSION.basis, VERSION.quote, VERSION.options, VERSION.openedCount, VERSION.lastOpenedAt, VERSION.trackActivity, VERSION.supersedes, VERSION.changeNo, VERSION.sentAt, VERSION.validUntil, VERSION.acceptedOption, VERSION.acceptedAt],
     }),
     listRecords(T.quotes, {
-      fields: [QUOTE.customerName, QUOTE.lastName, QUOTE.firstName, QUOTE.siteCity, QUOTE.quoteNumber, QUOTE.linkStatus, QUOTE.addressStatus, QUOTE.phone, QUOTE.email, QUOTE.projectNumber, QUOTE.description, QUOTE.contract, QUOTE.followUp],
+      fields: [QUOTE.customerName, QUOTE.lastName, QUOTE.firstName, QUOTE.siteCity, QUOTE.quoteNumber, QUOTE.linkStatus, QUOTE.addressStatus, QUOTE.phone, QUOTE.email, QUOTE.projectNumber, QUOTE.description, QUOTE.contract, QUOTE.followUp, QUOTE.ghlContactId],
     }),
     // The Value column and the strip (2026-11-07): each option's customer total, never its cost or margin.
     listRecords(T.options, {
@@ -74,6 +74,8 @@ export async function listQuoteGroups(): Promise<QuoteGroup[]> {
         linkStatus: str(q.fields[QUOTE.linkStatus]),
         addressStatus: str(q.fields[QUOTE.addressStatus]),
         description: str(q.fields[QUOTE.description]),
+        // The row's Conversation button (2026-12-07): the GHL contact whose thread it opens.
+        ghlContactId: str(q.fields[QUOTE.ghlContactId]),
         ...(() => {
           const c = parseContract(str(q.fields[QUOTE.contract]));
           return { contractTotal: c?.totals.total ?? null, contractStages: (c?.stages ?? []).map((st) => ({ label: st.label, when: st.when, pay: st.pay, amount: st.amount, kind: st.kind })) };

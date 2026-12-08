@@ -12,6 +12,7 @@ import type { QuoteApptsResult } from "@/lib/quotes/appointments";
 import { projectEndsAction, projectStatusesAction } from "@/app/actions/projects";
 import { isFinished, projectPlan, secondPaymentDue, type ProjectsResult, type ProjectStatus } from "@/lib/projects/status";
 import { nextStep, type NextTag } from "@/lib/projects/next";
+import { ConversationDrawer } from "./Conversation";
 import { Info } from "./Info";
 import { DealTag, ProjectLine } from "./ProjectBits";
 import { ProjectChanges } from "./ProjectChanges";
@@ -387,6 +388,26 @@ function Pulse({ groups, now, filter, onFilter, unit, back, onPeriod, scope, onS
   );
 }
 
+/** A row's Conversation button (2026-12-07): opens the customer's GHL thread in the side panel, as Follow up does. */
+function ConvButton({ g, onOpen, label }: { g: QuoteGroup; onOpen: (g: QuoteGroup) => void; label?: string }) {
+  if (!g.ghlContactId) return null;
+  return (
+    <button
+      type="button"
+      className={label ? "btn small" : "ql-conv"}
+      title="Conversation from GHL"
+      aria-label={`Conversation with ${g.customerName ?? "this customer"}`}
+      onClick={() => onOpen(g)}
+    >
+      {label ?? (
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+          <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 function Chevron() {
   return (
     <svg className="chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden>
@@ -423,6 +444,9 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
   const [appts, setAppts] = useState<QuoteApptsResult | null>(null);
   const [apptFilter, setApptFilter] = useState<ApptFilter>("any");
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  /** The customer whose conversation the side panel shows (2026-12-07); each press bumps signal so the panel opens. */
+  const [conv, setConv] = useState<{ contactId: string; name: string | null; signal: number } | null>(null);
+  const openConv = (g: QuoteGroup) => g.ghlContactId && setConv((c) => ({ contactId: g.ghlContactId as string, name: g.customerName, signal: (c?.signal ?? 0) + 1 }));
   const sortRaw = useSyncExternalStore(sortStore.subscribe, sortStore.read, sortStore.server);
   const sort = useMemo(() => parseSort(sortRaw), [sortRaw]);
   const sortBy = (k: QuoteSortKey) => sortStore.write(nextSort(sort, k));
@@ -783,6 +807,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                     v{it.g.versions[0].version ?? "?"} <Status status={it.g.versions[0].status} />
                   </span>
                   <LastOpened versions={it.g.versions} now={now} />
+                  <ConvButton g={it.g} onOpen={openConv} label="Conversation" />
                 </div>
                 <ProjectVersions id={`v-${it.k}`} g={it.g} now={now} />
                 {it.g.projectNumber && it.g.quoteRecordId && <ProjectChanges id={`c-${it.k}`} quoteRecordId={it.g.quoteRecordId} />}
@@ -832,6 +857,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                       <Link className="cust" href={`/q/${latest.id}`}>{g.customerName ?? "No customer"}</Link>
                       {/* Invoice or Cash (2026-11-27): Notion's Type of Deal, beside the name, plain grey. */}
                       {proj && <DealTag deal={proj.deal} />}
+                      <ConvButton g={g} onOpen={openConv} />
                     </span>
                     {/* Quote Description (2026-11-03): tells apart several quotes for one customer at one address. */}
                     {g.description && <span className="ql-desc" title={g.description}>{g.description}</span>}
@@ -883,6 +909,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
         </>
       )}
     </section>
+    {conv && <ConversationDrawer contactId={conv.contactId} title={conv.name} openSignal={conv.signal} />}
     </>
   );
 }

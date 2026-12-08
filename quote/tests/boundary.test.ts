@@ -283,7 +283,9 @@ describe("GHL boundary", () => {
     expect(quotePage.match(/<ConversationDrawer/g)?.length).toBe(1);
     expect(all.find((f) => f.rel === "app/new/page.tsx")!.text).toMatch(/conversation=\{!customer\}/);
     const importers = all.filter((f) => /from ["'](@\/app\/actions\/conversation|@\/lib\/quotes\/conversation|@\/components\/Conversation|\.\/Conversation)["']/.test(f.text)).map((f) => f.rel).sort();
-    expect(importers).toEqual(["app/actions/conversation.ts", "app/q/[id]/page.tsx", "components/Conversation.tsx", "components/FollowUpList.tsx", "components/NewQuote.tsx"]);
+    // All quotes (2026-12-07): a row's Conversation button opens the same drawer. The staff home page only (requireQuoter);
+    // All quotes has no Customer view, and the customer deployment serves /c/ alone.
+    expect(importers).toEqual(["app/actions/conversation.ts", "app/q/[id]/page.tsx", "components/Conversation.tsx", "components/FollowUpList.tsx", "components/NewQuote.tsx", "components/QuoteList.tsx"]);
   });
 });
 

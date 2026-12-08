@@ -64,6 +64,8 @@ export type QuoteHead = {
   outside?: string | null;
   /** Quotes → Quote Description (2026-11-03): staff's short label for this quote, e.g. "Unit 1204 · kitchen + hall". */
   description?: string | null;
+  /** Quotes → GHL Contact ID (2026-12-07): the row's Conversation button opens this contact's thread. Absent reads as not linked. */
+  ghlContactId?: string | null;
   /** Quotes → Contract's total with HST, when the quote has a contract (2026-11-07, the Value column). */
   contractTotal?: number | null;
   /** The contract's payment plan, in dollars (2026-11-27, the Won and Complete views): each stage's label, when, how and amount. */

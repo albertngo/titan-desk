@@ -3156,6 +3156,10 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 /* Won and finished projects on All quotes (2026-11-27): the Invoice / Cash tag, the project line under a row, the
    section headings, the payment plan popout and the strip over the Won and Complete views. */
 .ql-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* The row's Conversation button (2026-12-07): above the row-wide quote link, like the version toggle. */
+.ql-conv { position: relative; z-index: 1; flex: none; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg-faint); cursor: pointer; }
+.ql-conv:hover, .ql-conv:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.ql-conv:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pj-deal { flex: none; font-size: 11px; font-weight: 600; line-height: 1.3; padding: 1px 7px; border-radius: 5px; background: var(--card-2); color: var(--fg-dim); border: 1px solid var(--line); }
 .pj-sec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 20px 16px 10px; background: var(--card-2); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
 .ql > .pj-sec:first-child { border-top: 0; }
