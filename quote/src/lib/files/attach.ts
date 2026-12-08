@@ -16,7 +16,7 @@ export async function attachedFiles(kinds: readonly string[]): Promise<{ files: 
   const missing: string[] = [];
   for (const d of docsFor(await companyDocs(), kinds)) {
     const url = fileLink(d);
-    if (url) files.push({ title: d.title, url });
+    if (url) files.push({ title: d.title, url, ...(d.format !== "pdf" ? { picture: true } : {}) });
     else missing.push(d.title);
   }
   return { files, missing };

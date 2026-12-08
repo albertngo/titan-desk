@@ -9,8 +9,8 @@ import { FilePicks } from "./FilePicks";
 /**
  * Email company files (Albert, 2026-12-07: "outside on main edit screen (popup modal)"; vault
  * `05_decisions/2026-12-07-quote-email-company-files`): tick the WSIB certificate, insurance, warranty or anything else
- * in Company files' "Warranty, insurance & terms", and they go to the quote's contact as attached PDFs, from the
- * person signed in. Opened from the editor's ⋯ menu, and on a phone from the Customer tab.
+ * in Company files' "Warranty, insurance & terms" (and since 2026-12-07 "Product specs"), and they go to the quote's
+ * contact as attachments, from the office. Opened from the editor's ⋯ menu, and on a phone from the Customer tab.
  */
 export function EmailFiles({ versionId, onClose }: { versionId: string; onClose: () => void }) {
   const [docs, setDocs] = useState<PickDoc[] | null>(null);
@@ -70,7 +70,7 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
                 <input type="text" inputMode="email" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="name@company.ca" autoComplete="off" spellCheck={false} disabled={busy} />
               </label>
               <div className="ef-group">
-                <span className="ef-h">Warranty, insurance &amp; terms</span>
+                <span className="ef-h">{docs.some((d) => d.group === "Product specs") ? "Company files" : "Warranty, insurance & terms"}</span>
                 <FilePicks docs={docs} picked={picked} onChange={setPicked} disabled={busy} />
               </div>
               <label className="ef-field">
@@ -79,7 +79,7 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
                 </span>
                 <textarea rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} />
               </label>
-              <p className="sub">They get each file as a PDF attachment, from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
+              <p className="sub">They get each file as an attachment (a PDF, or a picture for a spec sheet saved as one), from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
               {result && !result.ok && <p className="note bad">{result.message}</p>}
               <div className="hst-all-acts">
                 <button type="button" className="btn primary" disabled={busy || picked.length === 0 || !to.email} onClick={go}>

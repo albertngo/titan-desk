@@ -15,13 +15,14 @@
 export type SheetKind = "flooring" | "stair" | "followup" | "lsjobs";
 
 /** The menu's groups: printable site sheets, guides for staff, and the live documents from OneDrive (2026-11-23). */
-export type FileGroup = "Site sheets" | "Staff guides" | "Warranty, insurance & terms";
+export type FileGroup = "Site sheets" | "Staff guides" | "Warranty, insurance & terms" | "Product specs";
 
 /** The line under each group's heading. */
 export const GROUP_NOTE: Record<FileGroup, string> = {
   "Site sheets": "Latest versions. Print on Letter.",
   "Staff guides": "Latest versions, for training.",
   "Warranty, insurance & terms": "Latest from OneDrive, to send a customer or builder.",
+  "Product specs": "Spec sheets and test reports from OneDrive, to send a customer or builder.",
 };
 
 export const SHEET_KINDS: { kind: SheetKind; title: string; note: string; group: FileGroup; base: string }[] = [

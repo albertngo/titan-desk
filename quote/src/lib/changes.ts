@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
+    kind: "new",
+    title: "Company files: Product specs (underpad specs, Floorway vinyl test reports)",
+    details: [
+      "Company files has a new heading, Product specs, with the underpad spec sheet and the Floorway vinyl test reports. They come live from the Product Specs folder in OneDrive, so anything saved there later shows up by itself within the hour.",
+      "You can send them the same way as the warranty and insurance: Email company files in the ⋯ menu, or Attach company files on the Send card. A spec sheet saved as a picture goes as a picture. Customers aren't offered them when they accept.",
+    ],
+  },
+  {
+    date: "2026-12-07",
     kind: "changed",
     title: "Company files: the Installation Labor Warranty is now v1.2",
     details: [

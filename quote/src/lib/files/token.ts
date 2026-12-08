@@ -11,10 +11,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * document until the key changes or the row is ticked Hidden.
  */
 
+/** What a served file is, from its extension (2026-12-07): the file route's one way to the format rule. */
+export { CONTENT_TYPE, formatOfName } from "./docs";
+
 const LENGTH = 32;
 export const FILE_TOKEN = /^([ct]rec[A-Za-z0-9]{14})-([0-9a-f]{32})$/;
-/** The file name at the end of the link: what the attachment is called. Letters, digits and dashes, then .pdf. */
-export const FILE_NAME = /^[A-Za-z0-9-]{1,120}\.pdf$/;
+/** The file name at the end of the link: what the attachment is called. Letters, digits and dashes, then .pdf (or, for a Product Specs picture, 2026-12-07, .jpg or .png). */
+export const FILE_NAME = /^[A-Za-z0-9-]{1,120}\.(pdf|jpg|png)$/;
 
 const key = () => process.env.QUOTE_GALLERY_KEY?.trim() || null;
 const sign = (k: string, ref: string) => createHmac("sha256", k).update(`file:${ref}`).digest("hex").slice(0, LENGTH);

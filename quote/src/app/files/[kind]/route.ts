@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isQuoter, quoterAllowlist } from "@/lib/access";
 import { signedInEmail } from "@/lib/auth";
 import { isAirtableFile } from "@/lib/accept/terms";
+import { CONTENT_TYPE } from "@/lib/files/docs";
 import { companyDocFor } from "@/lib/files/live";
 import { sheetFor } from "@/lib/files/sheets";
 import { isCustomerDeployment } from "@/lib/mode";
@@ -49,7 +50,7 @@ async function liveDoc(kind: string): Promise<Response> {
   if (!res?.ok || !res.body) return new NextResponse("That file can't be opened right now. Try again in a minute.", { status: 502 });
   return new NextResponse(res.body, {
     headers: {
-      "Content-Type": "application/pdf",
+      "Content-Type": CONTENT_TYPE[doc.format],
       "Content-Disposition": `attachment; filename="${doc.downloadName}"`,
       "Cache-Control": "private, no-store",
     },
