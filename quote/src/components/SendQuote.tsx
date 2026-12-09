@@ -524,7 +524,7 @@ export function SendQuote({
         {companyFiles.length > 0 && byEmail && !!email && !!from && (
           <details className="sq-files" open={files.length > 0}>
             <summary>
-              Attach company files <span className="faint">{files.length ? `${files.length} ticked, sent as PDF${files.length === 1 ? "" : "s"} in a separate email from the office` : "none"}</span>
+              Attach company files <span className="faint">{files.length ? `${files.length} ticked, sent in a separate email from the office` : "none"}</span>
             </summary>
             <FilePicks docs={companyFiles} picked={files} onChange={setFiles} disabled={sending || asking} />
           </details>

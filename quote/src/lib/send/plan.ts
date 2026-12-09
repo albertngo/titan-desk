@@ -641,8 +641,11 @@ export function emailMessage(
   };
 }
 
-/** A company file on its way (2026-12-07): its title, and the lasting address the attachment is fetched from. */
-export type AttachedFile = { title: string; url: string };
+/**
+ * A company file on its way (2026-12-07): its title, and the lasting address the attachment is fetched from. A Product
+ * Specs picture (2026-12-07) says so, so the email never calls it a PDF; no format means a PDF.
+ */
+export type AttachedFile = { title: string; url: string; picture?: boolean };
 
 /**
  * Company files on their own (Albert, 2026-12-07: "a button that will email out to the contact selected files";
@@ -665,9 +668,11 @@ export function companyFilesEmailMessage(
   // the email without the quote information"): nobody asked, so "our documents"; and no quote number, nothing about the quote.
   const asked = !options.withQuote;
   const subject = titles.length > 2 ? `${company.name}: ${asked ? "the documents you asked for" : "our documents"} (${titles.length})` : `${company.name}: ${titles.join(" and ")}`;
-  const preheader = `${titles.length > 2 ? `${titles.length} documents` : titles.join(" and ")}, attached as PDF${titles.length > 1 ? "s" : ""}.`;
+  // All PDFs reads as before; once a picture is among them (a Product Specs JPG, 2026-12-07), just "attached".
+  const allPdf = files.every((f) => !f.picture);
+  const preheader = `${titles.length > 2 ? `${titles.length} documents` : titles.join(" and ")}, attached${allPdf ? ` as PDF${titles.length > 1 ? "s" : ""}` : ""}.`;
   const list = files
-    .map((f) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};font-weight:600;">${esc(f.title)}</td><td align="right" style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:13px;color:${C.muted};white-space:nowrap;">PDF attached</td></tr>`)
+    .map((f) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};font-weight:600;">${esc(f.title)}</td><td align="right" style="padding:9px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:13px;color:${C.muted};white-space:nowrap;">${f.picture ? "Picture" : "PDF"} attached</td></tr>`)
     .join("");
   const note = options.note?.trim();
   const signoff = `The ${esc(company.name)} team`;
@@ -676,7 +681,7 @@ export function companyFilesEmailMessage(
     row(
       eyebrow(`Documents${asked && options.quoteNumber ? ` &middot; ${esc(options.quoteNumber)}` : ""}`) +
         `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};letter-spacing:-.01em;">${hi ? `Hi ${esc(hi)}, here` : "Here"} ${asked ? `${titles.length > 1 ? "are the documents" : "is the document"} you asked for` : `${titles.length > 1 ? "are our company documents" : "is our company document"}`}.</h1>` +
-        para(`${titles.length > 1 ? "They&rsquo;re" : "It&rsquo;s"} attached to this email as ${titles.length > 1 ? "PDFs" : "a PDF"}.`),
+        para(`${titles.length > 1 ? "They&rsquo;re" : "It&rsquo;s"} attached to this email${allPdf ? ` as ${titles.length > 1 ? "PDFs" : "a PDF"}` : ""}.`),
       "40px 40px 16px",
     ) +
     row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${list}</table>`, "0 40px 20px") +

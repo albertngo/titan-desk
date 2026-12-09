@@ -893,7 +893,7 @@ describe("company files by email (2026-12-07: signed links on the customer deplo
   it("a file link answers only on the customer deployment and only for a signed ref, before reading Airtable", () => {
     const serve = code(all.find((f) => f.rel === SERVE)!.text);
     expect(all.find((f) => f.rel === SERVE)!.text).toMatch(/^import "server-only";/);
-    expect(serve).toMatch(/export async function filePdfUrl\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = fileRef\(token\);\s*if \(!ref\) return null;/);
+    expect(serve).toMatch(/export async function filePdfUrl\(token: string, format: DocFormat = "pdf"\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = fileRef\(token\);\s*if \(!ref\) return null;/);
     expect(serve).not.toMatch(/\b(createRecords?|updateRecords?|uploadAttachment|createReviewRecord|write)\(/);
     // A row ticked Hidden opens nothing, and only Airtable's file host is ever fetched.
     expect(serve).toMatch(/if \(f\[COMPANY_FILES\.hidden\] === true\) return null;/);
@@ -908,7 +908,7 @@ describe("company files by email (2026-12-07: signed links on the customer deplo
 
   it("the proxy serves a file link only on the customer deployment, in one shape", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toContain("const CUSTOMER_FILES = /^\\/d\\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\\/[A-Za-z0-9-]{1,120}\\.pdf$/;");
+    expect(proxy).toContain("const CUSTOMER_FILES = /^\\/d\\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\\/[A-Za-z0-9-]{1,120}\\.(pdf|jpg|png)$/;");
   });
 
   it("the standalone email is signed in, sends only an email and a contact note, and writes only the Edit Log", () => {

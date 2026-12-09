@@ -2276,6 +2276,21 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   deployments). `filePdfUrl()` in `src/lib/files/serve.ts` checks the signature, refuses a row ticked Hidden, and the
   route streams the PDF fresh from Airtable's file host. Without the key or `QUOTE_CUSTOMER_URL` nothing is sent and the
   sender is told. This is the stated exception to "never an attachment" (2026-10-27) for company files.
+- **Product specs in Company files (Albert, 2026-12-07: "Can we add this folder route... for the underpad specs; and the
+  Floorway vinyl test reports to be available in the company files sending as well?"; vault
+  `05_decisions/2026-12-07-quote-company-files-product-specs`).** A fourth heading, **Product specs**, offers OneDrive
+  `TITAN FILES/Product Specs` live, the same way as the warranty and insurance: Make "Product Specs -> Company Files"
+  (5091983, hourly 8 am to midnight, a copy of 5062776 watching that folder) adds a row per save to the same **Company
+  Files** table with **Folder** = `Product Specs` (blank Folder = Warranty and Insurance). A PDF goes as it is, a Word doc
+  as a PDF, and a JPG or PNG **as the picture** (the underpad spec sheet is a JPG; Graph can't turn a picture into a PDF).
+  Its dedupe check counts only a row that has its file, so a save whose upload failed is tried again (its empty row is
+  never offered). In the app (`liveDocs()` in `src/lib/files/docs.ts`) a Product Specs file is `spec-<its name>`, never
+  matched against the warranty and insurance names (a spec sheet named "warranty" can't replace Titan's warranty), titled
+  by its file name, grouped after Warranty, insurance & terms. A picture is offered from Product Specs only. The email
+  popup and the Send card offer them under their own heading (`FilePicks` groups by `PickDoc.group`); the email says
+  "Picture attached" for a picture. The customer's Accept still offers the warranty and insurance only (`docChoices()`).
+  Signed links (`/d/...`) and `/files/<kind>` serve `.pdf`, `.jpg` or `.png`, the content type fixed by the extension
+  (`CONTENT_TYPE`), and `filePdfUrl()` serves only the row's file of that format.
 - **Lightspeed job sales guide in Company files (Albert, 2026-12-07: "add this file to the Company Files in the app";
   vault `05_decisions/2026-12-07-ls-job-sales-guide-in-company-files`).** Staff guides also offers the newest
   `lightspeed-job-sales-guide-vN.pdf` from `quote/sheets/`, at `/files/lsjobs`, the same way as the Follow up guide
