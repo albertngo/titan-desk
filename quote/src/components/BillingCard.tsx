@@ -8,7 +8,7 @@ import { SendAsPicker, type SendAsList } from "./SendQuote";
 
 /**
  * The project's invoice or receipt (Albert, 2026-10-30), on its contract version. An invoice when HST is on every
- * line (INV-82571…), a receipt otherwise (R-10245…). The number is issued the first time it is exported and kept
+ * line (INV-82571…), a receipt otherwise (REC-…; R- before 2026-12-09). The number is issued the first time it is exported and kept
  * after; each export reads the payments again. Staff only.
  *
  * 2026-10-31: invoice and receipt switch back and forth with the contract's HST, each keeping its number on file;
@@ -53,7 +53,7 @@ export function BillingCard({ versionId, s, sendAs = null }: { versionId: string
         {s.number && <span className="right">{s.number}</span>}
       </div>
       <div className="card-b">
-        <p className="faint bill-why">{s.reason} {s.number ? `Issued ${day(s.issuedAt)}.` : `The number is issued the first time it's exported (${s.kind === "invoice" ? "INV-" : "R-"}…).`}{s.kind === "receipt" ? " Called a statement while a balance is owing, a receipt once paid in full." : ""}</p>
+        <p className="faint bill-why">{s.reason} {s.number ? `Issued ${day(s.issuedAt)}.` : `The number is issued the first time it's exported (${s.kind === "invoice" ? "INV-" : "REC-"}…).`}{s.kind === "receipt" ? " Called a statement while a balance is owing, a receipt once paid in full." : ""}</p>
         {s.willVoid.length > 0 && (
           <p className="sq-msg warn">
             The customer was emailed {s.willVoid.join(", ")}, but the contract now makes it {article}. {s.number ? "Updating" : "Creating"} the {word} marks {s.willVoid.length === 1 ? "it" : "them"} void: the old PDF says so and the {word} says what it replaces.

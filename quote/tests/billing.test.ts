@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingFile, billingKind, docTitle, billingLogWhat, billingPlan, billingTotals, BILLING_FILE, cleanPayments, contractCopy, isBillingNumber, parseSnapshot, serializeSnapshot, shownTotals, unvoidLogWhat, voidLogWhat, type BillingSnapshot } from "../src/lib/billing/doc";
+import { billingFile, billingKind, docTitle, billingLogWhat, billingPlan, billingTotals, BILLING_FILE, cleanPayments, contractCopy, isBillingNumber, numberKind, parseSnapshot, serializeSnapshot, shownTotals, unvoidLogWhat, voidLogWhat, type BillingSnapshot } from "../src/lib/billing/doc";
 import { billingPdf } from "../src/lib/billing/pdf";
 import { optionTotals } from "../src/lib/calc";
 import { notionPageId, paymentOf } from "../src/lib/notion/rows";
@@ -129,6 +129,17 @@ describe("invoice or receipt", () => {
     expect(billingFile("invoice", "INV-82571")).toBe("Invoice-INV-82571.pdf");
     expect(BILLING_FILE.test("Receipt-R-10245.pdf")).toBe(true);
     expect(BILLING_FILE.test("Receipt-R-10245.pdf.exe")).toBe(false);
+    // REC- from 2026-12-09; R- still read for receipts already issued.
+    expect(isBillingNumber("receipt", "REC-10260")).toBe(true);
+    expect(isBillingNumber("invoice", "REC-10260")).toBe(false);
+    expect(isBillingNumber("receipt", "REC-")).toBe(false);
+    expect(isBillingNumber("receipt", "RE-10260")).toBe(false);
+    expect(billingFile("receipt", "REC-10260")).toBe("Receipt-REC-10260.pdf");
+    expect(BILLING_FILE.test("Receipt-REC-10260.pdf")).toBe(true);
+    expect(BILLING_FILE.test("Invoice-REC-10260.pdf")).toBe(false);
+    expect(numberKind("REC-10260")).toBe("receipt");
+    expect(numberKind("R-10245")).toBe("receipt");
+    expect(numberKind("INV-82571")).toBe("invoice");
   });
 
   it("drops the change box and keeps one option", () => {
@@ -277,6 +288,9 @@ describe("invoice or receipt", () => {
     expect(freshText).toContain("Replaces");
     expect(freshText).toMatch(/INV-82571 \\?\(void\\?\)/);
     expect(voidLogWhat("invoice", "INV-82571", "R-10250")).toBe("invoice INV-82571 void: the contract's HST changed, so it is replaced by receipt R-10250");
+    expect(voidLogWhat("invoice", "INV-82571", "REC-10260")).toBe("invoice INV-82571 void: the contract's HST changed, so it is replaced by receipt REC-10260");
+    const recText = new TextDecoder("latin1").decode(billingPdf(snap({ voided: { on: "2026-12-10", by: "sam@example.com", replacedBy: "REC-10260" } })));
+    expect(recText).toContain("Replaced by receipt REC-10260");
     expect(unvoidLogWhat("invoice", "INV-82571")).toBe("invoice INV-82571 current again: the contract's HST changed back");
     expect(billingLogWhat(fresh, "exported", ["INV-82571"])).toBe("receipt R-10250 exported, 1 payment; INV-82571 void, replaced by it");
   });
