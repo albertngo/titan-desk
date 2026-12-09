@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
     kind: "new",
+    title: "Open a customer's GHL conversation from All quotes",
+    details: [
+      "Each row on All quotes now has a small speech-bubble button beside the customer's name. Press it to open their GHL conversation in the side panel, the same one the quote screen and Follow up show: texts, emails, our replies and their photos, with Reply in GHL at the top.",
+      "On the Won and Complete views it's the Conversation button when you open a job. A quote not linked to a GHL contact has no button.",
+    ],
+  },
+  {
+    date: "2026-12-07",
+    kind: "new",
     title: "Company files: Product specs (underpad specs, Floorway vinyl test reports)",
     details: [
       "Company files has a new heading, Product specs, with the underpad spec sheet and the Floorway vinyl test reports. They come live from the Product Specs folder in OneDrive, so anything saved there later shows up by itself within the hour.",

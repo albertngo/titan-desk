@@ -1055,6 +1055,7 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   to the next with the arrow keys, the on-screen arrows or a swipe. Staff only: the pages leave the card out in Customer
   view, and the customer deployment never has it. Pictures are shown straight from GHL's URLs; one
   the browser cannot load falls back to a link.
+  **On All quotes (Albert, 2026-12-07: "On the main app screen. I want to be able to pull up conversation from GHL, similar to the edit app screen"):** a speech-bubble button beside each linked row's name (a Conversation button in an open Won or Complete job) opens the same `ConversationDrawer`, as Follow up's rows do; the list reads Quotes → GHL Contact ID for it, and a row with none has no button.
 - **Lump sum is the default, always (Albert, 2026-10-22).** The customer sees what the work includes
   and one price for the project, **no line price or breakdown**: counted lines keep their words and
   lose unit price and amount; **every line keeps its quantity** (Albert, 2026-11-04: "For all the PDFs quotes
