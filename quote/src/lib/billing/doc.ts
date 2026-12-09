@@ -5,7 +5,7 @@ import { hstOf, type CustomerCopy } from "@/lib/send/copy";
  * Invoices and receipts (Albert, 2026-10-30). One numbered document per won project, for the customer:
  *
  * - an **invoice** (INV-82571, INV-82572…) when the contract charges HST on every line;
- * - a **receipt** (R-10245, R-10246…) when it charges HST on part of it (the floor material) or on none.
+ * - a **receipt** (REC-10260, REC-10261…; R- before 2026-12-09) when it charges HST on part of it (the floor material) or on none.
  *
  * Both show the contract as accepted (or as last changed), HST as charged, every payment received so far from
  * Notion's Master Payments Log, and the balance owing. Exporting again keeps the number and shows newer payments.
@@ -82,12 +82,19 @@ export type DocTitle = "Invoice" | "Statement" | "Receipt";
  */
 export const docTitle = (k: BillingKind, balance: number | null): DocTitle => (k === "invoice" ? "Invoice" : balance !== null && balance <= 0 ? "Receipt" : "Statement");
 
-/** The number as Airtable's formula makes it: INV-82571, R-10245. Anything else is refused. */
-export const isBillingNumber = (k: BillingKind, n: unknown): n is string => typeof n === "string" && (k === "invoice" ? /^INV-\d{3,9}$/ : /^R-\d{3,9}$/).test(n);
+/**
+ * The number as Airtable's formula makes it: INV-82571, REC-10260. Anything else is refused.
+ * Receipts were R- until 2026-12-09 (Albert: "R- is for LS and it can get confusing"; vault
+ * 05_decisions/2026-12-09-quote-receipt-prefix-rec). The formula keeps R- on the rows already issued, so both are read.
+ */
+export const isBillingNumber = (k: BillingKind, n: unknown): n is string => typeof n === "string" && (k === "invoice" ? /^INV-\d{3,9}$/ : /^(REC|R)-\d{3,9}$/).test(n);
 
-/** The file name: Invoice-INV-82571.pdf, Receipt-R-10245.pdf. */
+/** Which kind a number is, from its prefix: a receipt's REC- (or an older R-), else an invoice. */
+export const numberKind = (number: string): BillingKind => (/^(REC|R)-/.test(number) ? "receipt" : "invoice");
+
+/** The file name: Invoice-INV-82571.pdf, Receipt-REC-10260.pdf (Receipt-R-10245.pdf before 2026-12-09). */
 export const billingFile = (k: BillingKind, number: string) => `${kindTitle(k)}-${number}.pdf`;
-export const BILLING_FILE = /^(Invoice-INV-\d{3,9}|Receipt-R-\d{3,9})\.pdf$/;
+export const BILLING_FILE = /^(Invoice-INV-\d{3,9}|Receipt-(REC|R)-\d{3,9})\.pdf$/;
 
 /**
  * The contract the document is for, from the contract's joined copy (src/lib/contract/model.ts: the picks joined,
@@ -174,4 +181,4 @@ export const billingLogWhat = (s: Pick<BillingSnapshot, "kind" | "number" | "pay
 export const unvoidLogWhat = (k: BillingKind, number: string) => `${k} ${number} current again: the contract's HST changed back`;
 
 export const voidLogWhat = (k: BillingKind, number: string, replacedBy: string) =>
-  `${k} ${number} void: the contract's HST changed, so it is replaced by ${replacedBy.startsWith("R-") ? "receipt" : "invoice"} ${replacedBy}`;
+  `${k} ${number} void: the contract's HST changed, so it is replaced by ${numberKind(replacedBy)} ${replacedBy}`;

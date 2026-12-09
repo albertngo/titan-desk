@@ -2,7 +2,7 @@ import { shownStage } from "@/lib/pricing/schedule";
 import { parseSignature, type Acceptance } from "@/lib/accept/plan";
 import { termsLabel } from "@/lib/accept/terms";
 import { changeWords, paidLeft, signedMoney } from "@/lib/change/diff";
-import type { Payment } from "@/lib/billing/doc";
+import { numberKind, type Payment } from "@/lib/billing/doc";
 import { round2 } from "@/lib/calc";
 import { PAGE, PdfDoc, textWidth, wrap, type Rgb } from "./pdfDoc";
 import { bundleNote } from "@/lib/pricing/bundle";
@@ -142,7 +142,7 @@ export function quotePdf(copy: CustomerCopy, stamp: AcceptedStamp | null = null,
   /* ---------- a void document (2026-10-31): said at the top, before anything else is read ---------- */
   if (bill?.voided) {
     const v = bill.voided;
-    const words = `VOID. Replaced by ${v.replacedBy.startsWith("R-") ? "receipt" : "invoice"} ${v.replacedBy} on ${longDate(v.on)}. Please keep that one instead.`;
+    const words = `VOID. Replaced by ${numberKind(v.replacedBy)} ${v.replacedBy} on ${longDate(v.on)}. Please keep that one instead.`;
     doc.rect(M, y - 8, RIGHT - M, 24, INK);
     doc.text(M + 10, y, words, { font: "B", size: 10, color: WHITE });
     y -= 34;

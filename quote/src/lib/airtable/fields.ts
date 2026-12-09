@@ -531,7 +531,7 @@ export const CAT = {
 
 /**
  * Invoices and Receipts (Albert, 2026-10-30): the same fields in each table. `seq` is Airtable's autonumber and
- * `number` its formula (INV- & 82570 + Seq; R- & 10244 + Seq), so a number is never chosen by the app and never
+ * `number` its formula (INV- & 82570 + Seq; R- & 10244 + Seq, REC- after the cut-off of 2026-12-09), so a number is never chosen by the app and never
  * reused. The app writes the rest; nobody deletes a row.
  */
 export const INVOICE = {

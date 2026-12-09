@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-09",
+    kind: "changed",
+    title: "Receipts are numbered REC- instead of R-",
+    details: [
+      "New receipts and statements start with REC- (for example REC-10260) so they aren't mixed up with Lightspeed's R- numbers. The numbers carry on from where the R- ones stopped. Invoices stay INV-.",
+      "Receipts already sent keep their R- number, and the PDF and link the customer has still work.",
+    ],
+  },
+  {
     date: "2026-12-07",
     kind: "new",
     title: "Open a customer's GHL conversation from All quotes",
