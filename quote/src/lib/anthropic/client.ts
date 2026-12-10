@@ -8,7 +8,8 @@ import { jsonFromText, keyProblem } from "./key";
  * One request: images plus instructions in, one JSON object out, read from the answer's text by
  * jsonFromText(). 2026-10-28: the model refuses a forced tool call, and the structured-output setting refused
  * the sheet's schema, so the schema rides in the prompt and the caller's cleaner checks the answer. Nothing is stored
- * here; the caller cleans the answer before anything uses it. Called only from src/lib/quotes/sitesheet.ts
+ * here; the caller cleans the answer before anything uses it. Called only from src/lib/quotes/sitesheet.ts,
+ * src/lib/quotes/followup.ts (briefs) and, since 2026-12-10, src/lib/crew/translate.ts (crew pages, free text only)
  * (tests/boundary.test.ts).
  */
 
@@ -48,6 +49,21 @@ export async function writeJson(prompt: string): Promise<unknown> {
     effort: "low",
     timeoutMs: 60_000,
     what: { off: "Briefs aren't set up here (QUOTE_ANTHROPIC_KEY).", slow: "Claude took too long writing the brief. Try again.", refused: "Claude declined to write this brief.", long: "Claude ran out of room writing the brief. Try again.", empty: "Claude didn't return a brief. Try again." },
+  });
+}
+
+/**
+ * Crew page translation (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`: "Claude does the
+ * translating"): text in, one JSON object out, the same single request. Only free text from a crew page is ever sent
+ * (work lines, instructions, photo notes), never a name, address or phone. Called only from src/lib/crew/translate.ts.
+ */
+export async function translateJson(prompt: string): Promise<unknown> {
+  return ask([{ type: "text", text: prompt }], {
+    model: BRIEF_MODEL,
+    maxTokens: 8000,
+    effort: "low",
+    timeoutMs: 60_000,
+    what: { off: "Crew page translation isn't set up here (QUOTE_ANTHROPIC_KEY).", slow: "Claude took too long translating.", refused: "Claude declined to translate this.", long: "Claude ran out of room translating.", empty: "Claude didn't return a translation." },
   });
 }
 

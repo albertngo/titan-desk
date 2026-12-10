@@ -19,6 +19,7 @@
  *   to be paid stays on the project's end date ("After the whole project ends").
  */
 
+import { instructionsFor, type Instructions, type JobInstructions, type PhotoLike, type ScopeLine } from "@/lib/instructions/model";
 import { mergeWork, parseWork, workKind, workLines, type Work } from "./work";
 
 export type Member = {
@@ -44,6 +45,8 @@ export type Member = {
   userIds?: string[];
   /** Titan Team → Project Week Status as read at the start of a run. */
   sendStatus?: string | null;
+  /** Titan Team → Crew Language (2026-12-10): the language of this installer's crew links. Empty is English. */
+  crewLanguage?: string | null;
 };
 
 export type Job = {
@@ -73,6 +76,11 @@ export type Job = {
   deal?: string | null;
   /** Crew Schedule rows on this project (2026-12-02): a contractor's own dates when they differ from the project's. */
   crew?: CrewDates[];
+  /**
+   * Special Instructions (2026-12-10): the quote's stored instructions, the accepted scope's lines and the CompanyCam
+   * photos they can pin. Filtered per installer in buildBoard.
+   */
+  instructions?: { data: Pick<Instructions, "lines" | "manual" | "pins">; scope: ScopeLine[]; photos: PhotoLike[] } | null;
 };
 
 /** One Crew Schedule row, as Project Week reads it. */
@@ -97,7 +105,24 @@ export type OpenWorkOrder = { projectId: string; contractorIds: string[] };
 
 export type Payout = { kind: "final"; amount: number } | { kind: "partial"; amount: number } | { kind: "pending" };
 
-export type BoardJob = { job: Job; payout: Payout; cardLineIds: string[]; work: Work | null };
+export type BoardJob = {
+  job: Job;
+  payout: Payout;
+  cardLineIds: string[];
+  work: Work | null;
+  instructions?: JobInstructions | null;
+  /**
+   * The app gallery signed with this installer's pins (2026-12-10, "App gallery when pinned"), set by the run when they
+   * have photos to read first. It replaces a pasted CCAM Share Link as Scope photos, since only the app's gallery can
+   * put those photos at the top.
+   */
+  photoLink?: string | null;
+  /**
+   * The crew link for this job (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`): this job's
+   * own page for the crew, no pay. Set by the run once the page is saved; without one the line is left off.
+   */
+  crewLink?: string | null;
+};
 export type ReadyLine = { lineId: string; projectId: string; label: string; ended: string; amount: number; held: boolean };
 
 export type Board = {
@@ -253,6 +278,8 @@ export function buildBoard(input: { member: Member; week: Week; today: string; j
       cardLineIds: lines.filter((l) => l.projectId === job.id && l.fromCard && !l.paid).map((l) => l.id),
       // Albert, 2026-11-25 ("Card, else quote"): the installer's own card work once final, else the accepted quote's scope.
       work: lines.filter((l) => l.projectId === job.id && !l.paid).reduce<Work | null>((acc, l) => mergeWork(acc, parseWork(l.work)), null) ?? job.quoteScope ?? null,
+      // Special Instructions (2026-12-10): shared items, and only the ones targeted to this installer.
+      instructions: job.instructions ? instructionsFor(job.instructions.data, job.instructions.scope, job.instructions.photos, member.id) : null,
     }));
   const ready: ReadyLine[] = [];
   for (const l of lines) {
@@ -301,9 +328,12 @@ export function messageText(b: Board, link: string): string {
   if (b.pending) parts.push(`${b.pending} payout${b.pending === 1 ? "" : "s"} still pending`);
   const changes = b.changes == null ? "" : b.changes.length ? ` What's new: ${b.changes.join(", ")}.` : " No changes since your last update.";
   const ready = b.readyTotal > 0 && !(b.changes ?? []).includes("Payment on the way") ? `\n\nYour finished jobs are done and payment is on the way.` : "";
+  // Special Instructions (Albert, 2026-12-09: "Flag only"): a count here, the instructions themselves on the page.
+  const flagged = b.jobs.filter((j) => (j.instructions?.count ?? 0) > 0).length;
+  const instr = flagged ? `\n\n${flagged === 1 ? "1 job has" : `${flagged} jobs have`} special instructions. Check your page.` : "";
   return (
     `[Automated] Hello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
-    `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}\n\n` +
+    `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}${instr}\n\n` +
     `Your schedule, scope photos and payouts: ${link}`
   );
 }
@@ -357,6 +387,35 @@ const toggle = (label: string, value: string, children: object[]) => ({
 });
 const divider = () => ({ object: "block", type: "divider", divider: {} });
 const image = (uploadId: string) => ({ object: "block", type: "image", image: { type: "file_upload", file_upload: { id: uploadId } } });
+const plainBullet = (content: string, link?: string | null) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content, link) } });
+const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
+
+/** The crew line's label (Albert, 2026-12-10: "For your crew (no pay): <link>"). */
+export const CREW_LINE = "For your crew (no pay)";
+
+/** "3 photos to read first, at the top of your job photos" (Albert, 2026-12-10: "One pointer line"). */
+export const photoPointer = (n: number) => `${n === 1 ? "1 photo" : `${n} photos`} to read first, at the top of your job photos`;
+
+/**
+ * The Special instructions toggle (Albert, 2026-12-09: "Toggle after Work", "Count in toggle label", "Verbatim, grouped"):
+ * closed until tapped, Quote / Photos / Manual, each word for word, no author or date. Photos are one line pointing at
+ * the job's gallery, where they sit first with their notes (2026-12-10, "First in the gallery"); they count as one.
+ * None: no toggle at all. Pure.
+ */
+export function instructionBlocks(ins: JobInstructions | null | undefined, photoLink: string | null = null): object[] {
+  if (!ins || !ins.count) return [];
+  const children: object[] = [];
+  if (ins.quote.length) children.push(groupHeading("Quote"), ...ins.quote.map((q) => plainBullet(`${q.label}: ${q.text}`)));
+  if (ins.photos.length) children.push(groupHeading("Photos"), plainBullet(photoPointer(ins.photos.length), photoLink));
+  if (ins.manual.length) children.push(groupHeading("Manual"), ...ins.manual.map((m) => plainBullet(m)));
+  return [
+    {
+      object: "block",
+      type: "toggle",
+      toggle: { rich_text: [{ type: "text", text: { content: `Special instructions (${ins.count})` }, annotations: { bold: true } }], children },
+    },
+  ];
+}
 
 /**
  * The page's content, rebuilt whole each time. `images` maps a job's id to the card pictures already uploaded for this
@@ -384,7 +443,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
   // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
   let lastWeek: string | null = null;
-  b.jobs.forEach(({ job, payout, work }, n) => {
+  b.jobs.forEach(({ job, payout, work, instructions, photoLink, crewLink }, n) => {
     const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
     if (wk !== null && wk !== lastWeek) {
       out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
@@ -396,12 +455,16 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     if (job.phone) out.push(bullet("Customer phone", job.phone));
     if (job.type && !work) out.push(bullet("Type", job.type));
     if (work) out.push(bulletWith("Work", workKind(work, job.type), workLines(work).map((w) => bullet(w.label, w.text))));
+    const scopeLink = photoLink ?? job.shareLink;
+    out.push(...instructionBlocks(instructions, scopeLink));
     out.push(bullet("Payment type", paymentTypeWords(job.deal)));
-    out.push(job.shareLink ? bullet("Scope photos", "Open the job photos", job.shareLink) : bullet("Scope photos", "Scope link coming"));
+    out.push(scopeLink ? bullet("Scope photos", "Open the job photos", scopeLink) : bullet("Scope photos", "Scope link coming"));
     // The card pictures fold under the payout line (Albert, 2026-11-25: "make the card picture a dropdown from the
     // your payout line"): a toggle, closed until tapped. No picture yet: a plain line.
     const pics = (images.get(job.id) ?? []).map(image);
     out.push(pics.length ? toggle("Your payout", payoutWords(payout), pics) : bullet("Your payout", payoutWords(payout)));
+    // The crew link (2026-12-10): the address itself, so it can be copied and pasted to the crew.
+    if (crewLink) out.push(bullet(CREW_LINE, crewLink, crewLink));
   });
   if (b.jobs.length) out.push(para(`${openEnded(b.week) ? "Total" : "Week total"}, confirmed: ${money(b.weekTotal)}${b.pending ? ` (plus ${b.pending} pending)` : ""}.`));
   out.push(divider(), heading(2, "Ready to be paid"));

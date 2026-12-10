@@ -17,6 +17,7 @@ import { roomsRaw } from "@/lib/rooms/log";
 import { floorSheetRaw } from "@/lib/floorsheet/sheet";
 import { sheetRaw } from "@/lib/sitesheet/sheet";
 import { payoutsRaw } from "@/lib/payout/cards";
+import { instructionsRaw } from "@/lib/instructions/model";
 import { partValue, scopeValue } from "./scope";
 import { measuredOut, workingDraft } from "./savePlan";
 import { bool, ids, num, str } from "./values";
@@ -190,6 +191,7 @@ function toLine(r: AirtableRecord): QuoteLine {
     materialPrice: num(f[LINE.materialPrice]),
     materialCost: num(f[LINE.materialCost]),
     costSource: str(f[LINE.typedCostSource]),
+    installerNote: str(f[LINE.installerNote]),
     stairCategory: lookupText(f[LINE.stairCategory]),
     customerWording: lookupText(f[LINE.stairWording]),
     clientNote: str(f[LINE.clientNote]),
@@ -272,6 +274,7 @@ function linkOf(r: AirtableRecord): QuoteLink {
     floorSheet: floorSheetRaw(f[QUOTE.floorSheet]),
     floorSheetPhotos: photosOf(f[QUOTE.floorSheetPhotos]),
     payouts: payoutsRaw(f[QUOTE.payouts]),
+    installerInstructions: instructionsRaw(f[QUOTE.installerInstructions]),
   };
 }
 

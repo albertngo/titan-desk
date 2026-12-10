@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts", "lib/crew/store.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -54,7 +54,8 @@ describe("Airtable boundary", () => {
 
   it("writes to the four quote tables and Invoices / Receipts (2026-10-30) only, never the catalogue, Rate Card or Stair Items", () => {
     // App Settings (2026-11-10): the Settings page's one table, written only by lib/settings/settings.ts.
-    expect([...WRITABLE_TABLES].sort()).toEqual([T.quotes, T.versions, T.options, T.lines, T.invoices, T.receipts, T.settings].sort());
+    // Crew Pages (2026-12-10): the Project Week run's crew links, written only by lib/crew/store.ts (its own block below).
+    expect([...WRITABLE_TABLES].sort()).toEqual([T.quotes, T.versions, T.options, T.lines, T.invoices, T.receipts, T.settings, T.crewPages].sort());
     for (const t of [RATE_TABLE, STAIR_TABLE, CATALOGUE]) expect(WRITABLE_TABLES).not.toContain(t);
   });
 
@@ -98,7 +99,7 @@ describe("Airtable boundary", () => {
   });
 
   it("keeps the client, the loaders and the auth check server-only", () => {
-    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/auth.ts"]) {
+    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/crew/store.ts", "lib/crew/load.ts", "lib/crew/translate.ts", "lib/auth.ts"]) {
       expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
     }
   });
@@ -126,6 +127,8 @@ describe("Airtable boundary", () => {
       const keyed: string[] = rel === "lib/quotes/followup.ts" ? (text.match(/export async function (runAutoFollowUps|runRecheck)\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []) : [];
       // And (2026-11-24) the job's embed feed link for the key-gated Project Week run; only run.ts calls it (CompanyCam block).
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function embedFeedFor\(/g) ?? []));
+      // And (2026-12-10) Special Instructions' photo list for the same run (ids, tags and notes; no image download).
+      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function instructionPhotosFor\(/g) ?? []));
       // And (2026-11-27) the automatic payment reminder, key-gated by the follow-ups' key (Payment requests block).
       if (rel === "lib/quotes/paymentRequest.ts") keyed.push(...(text.match(/export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []));
       expect(exported.length).toBeGreaterThan(0);
@@ -189,7 +192,8 @@ describe("Claude boundary (2026-10-28: reading the stair site sheet)", () => {
   });
 
   it("is reached only from the site sheet writer, which writes the Quotes table only", () => {
-    expect(all.filter((f) => /from ["']@\/lib\/anthropic\/client["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/followup.ts", "lib/quotes/sitesheet.ts"]);
+    // Crew page translation (2026-12-10) is the third caller: free text only, it writes nothing (crew block below).
+    expect(all.filter((f) => /from ["']@\/lib\/anthropic\/client["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/crew/translate.ts", "lib/quotes/followup.ts", "lib/quotes/sitesheet.ts"]);
     const text = code(all.find((f) => f.rel === "lib/quotes/sitesheet.ts")!.text);
     for (const m of text.matchAll(/\b(?:updateRecord|uploadAttachment)\((T\.\w+)/g)) expect(m[1]).toBe("T.quotes");
     expect(text).not.toMatch(/\bcreateRecords?\(|updateRecords\(/);
@@ -245,6 +249,10 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/sitesheet.ts"]);
     expect(all.filter((f) => /\bembedFeedFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    // Special Instructions' photo list (2026-12-10): key-gated like the embed feed, so only the run may call it. Pinned
+    // photos are never downloaded or put on a Notion page (Albert, same day: "First in the gallery").
+    expect(all.filter((f) => /\binstructionPhotosFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /instructionPhotoJpeg/.test(f.text)).map((f) => f.rel)).toEqual([]);
     // Staff only: the tab is never drawn in Customer view.
     expect(all.find((f) => f.rel === "app/q/[id]/page.tsx")!.text).toMatch(/const showPhotos = opt === "photos" && !customer/);
   });
@@ -367,7 +375,7 @@ describe("customer links (no sign-in, customer deployment only)", () => {
 
   it("the proxy serves customer links only on the customer deployment, and 404s them on the staff app", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toMatch(/export async function proxy\(request: NextRequest\) \{\s*const path = request\.nextUrl\.pathname;\s*if \(isCustomerDeployment\(\)\) return CUSTOMER_PAGES\.test\(path\) \|\| CUSTOMER_FILES\.test\(path\) \? NextResponse\.next\(\) : notFound\(\);\s*if \(path\.startsWith\("\/c\/"\) \|\| path\.startsWith\("\/g\/"\) \|\| path\.startsWith\("\/d\/"\)\) return notFound\(\);/);
+    expect(proxy).toMatch(/export async function proxy\(request: NextRequest\) \{\s*const path = request\.nextUrl\.pathname;\s*if \(isCustomerDeployment\(\)\) return CUSTOMER_PAGES\.test\(path\) \|\| CUSTOMER_FILES\.test\(path\) \? NextResponse\.next\(\) : notFound\(\);\s*if \(path\.startsWith\("\/c\/"\) \|\| path\.startsWith\("\/g\/"\) \|\| path\.startsWith\("\/d\/"\) \|\| path\.startsWith\("\/w\/"\)\) return notFound\(\);/);
   });
 });
 
@@ -854,7 +862,7 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
 
   it("answers only on the customer deployment and only for a signed token, before asking CompanyCam anything", () => {
     const load = code(all.find((f) => f.rel === LOAD)!.text);
-    expect(load).toMatch(/export async function loadGallery\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const id = galleryProjectId\(token\);\s*if \(!id\) return null;/);
+    expect(load).toMatch(/export async function loadGallery\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = galleryRef\(token\);\s*if \(!ref\) return null;/);
     expect((load.match(/export async function/g) ?? []).length).toBe(1);
   });
 
@@ -872,7 +880,8 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
     expect(all.filter((f) => /from ["']@\/lib\/gallery\/load["']/.test(f.text)).map((f) => f.rel)).toEqual(["app/g/[token]/page.tsx"]);
     // The staff app makes links (the Project Week run); only it imports the token file besides the loader.
     // (lib/files/ has its own token.ts since 2026-12-07; its "./token" imports are files', not the gallery's.)
-    expect(all.filter((f) => !f.rel.startsWith("lib/files/") && /from ["'](@\/lib\/gallery\/token|\.\/token)["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([LOAD, "lib/projectWeek/run.ts"]);
+    // lib/crew/load.ts (2026-12-10) checks crew links, signed by the same key under their own "crew:" prefix.
+    expect(all.filter((f) => !f.rel.startsWith("lib/files/") && /from ["'](@\/lib\/gallery\/token|\.\/token)["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/crew/load.ts", LOAD, "lib/projectWeek/run.ts"]);
     for (const f of all.filter((x) => x.rel.startsWith("app/g/"))) {
       const lib = [...f.text.matchAll(/from ["']@\/lib\/([^"']+)["']/g)].map((m) => m[1]);
       expect(lib.filter((l) => !["gallery/load", "companycam/photos"].includes(l))).toEqual([]);
@@ -881,7 +890,7 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
 
   it("the proxy serves only a well-formed gallery link on the customer deployment", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}-[0-9a-f]{32})$/;");
+    expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}(~\\d{1,15}(\\.\\d{1,15}){0,49})?-[0-9a-f]{32}|w\\/[0-9a-f]{32}-[0-9a-f]{32}-[0-9a-f]{32})$/;");
   });
 });
 
@@ -1028,5 +1037,73 @@ describe("A +C/O credit's Lightspeed return (2026-12-06): its own hook and key, 
   it("is off until the Settings switch says so", () => {
     const text = code(all.find((f) => f.rel === "lib/quotes/coReturn.ts")!.text);
     expect(text).toMatch(/!coReturnConfigured\(\) \|\| !\(await settings\(\)\)\.lsCoReturns/);
+  });
+});
+
+describe("Special Instructions (2026-12-10)", () => {
+  it("only the payouts writer writes Quotes → Installer Instructions, compare-and-swap, as a quoter", () => {
+    const writers = all.filter((f) => /\bQUOTE\.installerInstructions\b/.test(code(f.text)) && /updateRecords?\(/.test(code(f.text))).map((f) => f.rel);
+    expect(writers).toEqual(["lib/quotes/payouts.ts"]);
+    const text = code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text);
+    expect(text).toMatch(/export async function saveInstructions\([^)]*\)[^{]*\{\s*const email = await requireQuoter\(\);/);
+    expect(text).toMatch(/if \(current !== seen\) return \{ ok: false, message: INSTRUCTIONS_CHANGED \};/);
+  });
+  it("never reaches the customer: the copy, the customer pages and the customer loader don't read it", () => {
+    for (const f of all.filter((f) => f.rel.startsWith("app/c/") || f.rel.startsWith("app/g/") || f.rel.startsWith("lib/send/") || f.rel === "lib/quotes/customer.ts"))
+      expect([f.rel, /installerInstructions|installerNote|instructions\/model/.test(code(f.text))]).toEqual([f.rel, false]);
+  });
+  it("a line's installer note (2026-12-10) is read only by the loader, the editor's save and the contract's note reader", () => {
+    const readers = all.filter((f) => /\bLINE\.installerNote\b/.test(code(f.text))).map((f) => f.rel).sort();
+    expect(readers).toEqual(["lib/quotes/contract.ts", "lib/quotes/load.ts", "lib/quotes/savePlan.ts"]);
+  });
+});
+
+describe("crew links (2026-12-10: one job for the crew, no pay, customer deployment only)", () => {
+  const LOAD = "lib/crew/load.ts";
+  const STORE = "lib/crew/store.ts";
+  const TRANSLATE = "lib/crew/translate.ts";
+  const MODEL = "lib/crew/model.ts";
+
+  it("a crew page answers only on the customer deployment and only for a signed link, before reading Airtable", () => {
+    const load = code(all.find((f) => f.rel === LOAD)!.text);
+    expect(load).toMatch(/export async function loadCrewPage\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = crewRef\(token\);\s*if \(!ref\) return null;/);
+    expect((load.match(/export async function/g) ?? []).length).toBe(1);
+    // One read of its own row's Page field, by the key the signature covers; never a write.
+    expect(load).toMatch(/listRecords\(T\.crewPages, \{ fields: \[CREW_PAGE\.page\], filterByFormula: `\{\$\{CREW_PAGE\.key\}\}='\$\{key\}'` \}\)/);
+    expect(load).not.toMatch(/createRecord|updateRecord|uploadAttachment|getRecord|listByIds/);
+    expect([...load.matchAll(/from ["']([^"']+)["']/g)].map((m) => m[1]).sort()).toEqual(["./model", "@/lib/airtable/client", "@/lib/airtable/fields", "@/lib/gallery/token", "@/lib/mode"]);
+  });
+
+  it("the loader is reached only from the crew page, which reaches nothing else", () => {
+    expect(all.filter((f) => /from ["']@\/lib\/crew\/load["']/.test(f.text) || (f.rel.startsWith("lib/crew/") && /from ["']\.\/load["']/.test(f.text))).map((f) => f.rel)).toEqual(["app/w/[token]/page.tsx"]);
+    for (const f of all.filter((x) => x.rel.startsWith("app/w/"))) {
+      const lib = [...f.text.matchAll(/from ["']@\/lib\/([^"']+)["']/g)].map((m) => m[1]);
+      expect([f.rel, lib.filter((l) => !["crew/load", "crew/model"].includes(l))]).toEqual([f.rel, []]);
+    }
+  });
+
+  it("Crew Pages is written only by the store, only that table, reached only from the Project Week run", () => {
+    const store = code(all.find((f) => f.rel === STORE)!.text);
+    for (const m of store.matchAll(/\b(?:createRecords?|updateRecords?)\((T\.\w+)/g)) expect(m[1]).toBe("T.crewPages");
+    expect(store).not.toMatch(/uploadAttachment|DELETE/);
+    expect(all.filter((f) => f.rel !== "lib/airtable/fields.ts" && /\bT\.crewPages\b/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([LOAD, STORE]);
+    expect(all.filter((f) => /from ["']@\/lib\/crew\/store["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+  });
+
+  it("translation sends free text only, writes nothing, and is reached only from the run", () => {
+    const tr = code(all.find((f) => f.rel === TRANSLATE)!.text);
+    expect(tr).toMatch(/import \{ translateJson \} from "@\/lib\/anthropic\/client";/);
+    expect(tr).not.toMatch(/airtable|notion|createRecord|updateRecord|fetch\(/i);
+    expect(all.filter((f) => /from ["']@\/lib\/crew\/translate["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    // Only translateJson leaves the client for it, and only translate.ts calls translateJson.
+    expect(all.filter((f) => f.rel !== "lib/anthropic/client.ts" && /\btranslateJson\(/.test(code(f.text))).map((f) => f.rel)).toEqual([TRANSLATE]);
+  });
+
+  it("the crew page model has no place for pay", () => {
+    const model = code(all.find((f) => f.rel === MODEL)!.text);
+    const page = /export type CrewPage = \{([\s\S]*?)\n\};/.exec(model)![1];
+    expect(page).not.toMatch(/pay|deal|card|ready|total|amount/i);
+    const build = /export function crewPageOf[\s\S]*?\n\}/.exec(model)![0];
+    expect(build).not.toMatch(/payout|deal|cardLineIds|ready/);
   });
 });

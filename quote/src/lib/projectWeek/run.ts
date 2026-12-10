@@ -2,9 +2,13 @@ import "server-only";
 import { staffUrl } from "@/lib/accept/settings";
 import { appendBlocks, boardsParent, childrenOf, DS, downloadNotionFile, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg, type NotionBlock } from "@/lib/notion/payoutApi";
 import { sendDispatchMessage, dispatchConfigured } from "@/lib/make/client";
-import { galleryLink } from "@/lib/gallery/token";
-import { embedFeedFor } from "@/lib/quotes/companycam";
-import { changeDetails, changesSince, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
+import { crewLink, galleryLink } from "@/lib/gallery/token";
+import { crewKey, crewLang, crewPageOf, freeTexts, parseCache, parseCrewPage, pruneCache, withTranslations, type Lang } from "@/lib/crew/model";
+import { readCrewRows, saveCrewRow, type CrewRow } from "@/lib/crew/store";
+import { translateTexts } from "@/lib/crew/translate";
+import { embedFeedFor, instructionPhotosFor } from "@/lib/quotes/companycam";
+import { emptyInstructions } from "@/lib/instructions/model";
+import { changeDetails, changesSince, jobChanges, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
 import { quoteScopes } from "./quoteScope";
@@ -119,6 +123,13 @@ async function publish(board: Board, pageId: string, cache: Map<string, Uint8Arr
   for (const b of old) await notionPayout("DELETE", `/blocks/${normalId(b.id)}`);
 }
 
+/** Two crew pages are the same when only their Updated time differs, so an unchanged job's row isn't rewritten. */
+const samePage = (a: string | null, b: string): boolean => {
+  const x = parseCrewPage(a);
+  const y = parseCrewPage(b);
+  return !!x && !!y && JSON.stringify({ ...x, updated: "" }) === JSON.stringify({ ...y, updated: "" });
+};
+
 /** How a send reads in the log on the Titan Team page. */
 const PRESSED: Partial<Record<RunScope["kind"], string>> = { all: "Send all", one: "Send my week", weekly: "Friday send", headsup: "Heads-up" };
 
@@ -173,6 +184,22 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
     // No CompanyCam Link on the Titan Projects row: the job's quote's own link (2026-11-25).
     if (!j.camUrl && f?.camUrl) j.camUrl = f.camUrl;
   }
+  // Special Instructions (2026-12-10): the quote's stored instructions and the job's CompanyCam photos (pins, and any
+  // photo tagged "installer"). A CompanyCam read that fails leaves the photos out; the rest still shows.
+  const camJobs = weekJobs.filter((j) => j.camUrl);
+  for (let n = 0; n < camJobs.length; n += 4)
+    await Promise.all(
+      camJobs.slice(n, n + 4).map(async (j) => {
+        const list = await instructionPhotosFor(j.camUrl ?? null);
+        if (!list) return;
+        const f = facts.get(j.id.replace(/-/g, ""));
+        j.instructions = { data: f?.instructions ?? emptyInstructions(), scope: f?.scopeLines ?? [], photos: list };
+      }),
+    );
+  for (const j of weekJobs) {
+    const f = facts.get(j.id.replace(/-/g, ""));
+    if (!j.instructions && f?.instructions) j.instructions = { data: f.instructions, scope: f.scopeLines ?? [], photos: [] };
+  }
   // The scope link: a pasted CCAM Share Link, else the app's own photo gallery (2026-11-25), else the embed feed if on.
   for (const j of weekJobs) if (!j.shareLink) j.shareLink = galleryLink(j.camUrl ?? null);
   if (embedOn()) for (const j of weekJobs) if (!j.shareLink && j.camUrl) j.shareLink = await embedFeedFor(j.camUrl);
@@ -191,8 +218,73 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const pmByUser = new Map<string, { name: string; email: string }>();
   for (const m of team) for (const id of m.userIds ?? []) if (m.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) pmByUser.set(id, { name: m.name, email: m.email });
   const cache = new Map<string, Uint8Array | null>();
+  // Crew links (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`): the Crew Pages rows, read
+  // once, and one translation cache per language gathered from them, so a text any page already translated isn't asked
+  // again. A failed read leaves the crew line off every page this run; the pages themselves still go out.
+  let crew: { rows: Map<string, CrewRow>; caches: Map<Lang, Record<string, string>> } | null | undefined;
+  const crewStore = async () => {
+    if (crew !== undefined) return crew;
+    try {
+      const rows = await readCrewRows();
+      const caches = new Map<Lang, Record<string, string>>();
+      for (const r of rows.values()) {
+        const c = parseCache(r.translations);
+        if (c) caches.set(c.lang, { ...caches.get(c.lang), ...c.t });
+      }
+      crew = { rows, caches };
+    } catch (e) {
+      console.error("crew pages", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+      result.notes.push("Crew Pages couldn't be read, so no crew links were added this time.");
+      crew = null;
+    }
+    return crew;
+  };
+  let translateFailed = false;
+  /** Saves each job's crew page for this installer and puts its link on their board. No pay is read into it. */
+  const crewPages = async (board: Board, member: Member, changes: (jobId: string) => ReturnType<typeof jobChanges>) => {
+    const lang = crewLang(member.crewLanguage);
+    for (const bj of board.jobs) {
+      const link = crewLink(member.id, bj.job.id);
+      const key = crewKey(member.id, bj.job.id);
+      if (!link || !key) continue;
+      const store = await crewStore();
+      if (!store) return;
+      try {
+        const english = crewPageOf(bj, { lang, updated: now.toISOString(), changes: changes(bj.job.id) });
+        const used = freeTexts(english);
+        const known = store.caches.get(lang) ?? {};
+        let map: Record<string, string> = Object.fromEntries(used.flatMap((u) => (typeof known[u] === "string" ? [[u, known[u]]] : [])));
+        if (lang !== "en") {
+          try {
+            map = (await translateTexts(lang, used, known)).map;
+            store.caches.set(lang, { ...known, ...map });
+          } catch (e) {
+            console.error("crew translate", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+            if (!translateFailed) result.notes.push("Crew page translation failed this time; new lines show in English until the next rebuild.");
+            translateFailed = true;
+          }
+        }
+        const existing = store.rows.get(key);
+        const fresh = JSON.stringify(withTranslations(english, map));
+        const page = existing && samePage(existing.page, fresh) && existing.page ? existing.page : fresh;
+        await saveCrewRow(key, existing, { installer: member.name, language: lang, page, translations: JSON.stringify(pruneCache(lang, used, map)), updated: now.toISOString() });
+        bj.crewLink = link;
+      } catch (e) {
+        console.error("crew page", member.name, e instanceof Error ? e.message.slice(0, 200) : typeof e);
+        result.notes.push(`${member.name}: the crew page for the ${bj.job.customer ?? "?"} job couldn't be saved, so its crew line was left off.`);
+      }
+    }
+  };
   const send = scope.kind === "all" || scope.kind === "one" || scope.kind === "weekly" || scope.kind === "headsup";
   if (send && !dispatchConfigured()) result.notes.push("Texts aren't switched on for this deployment; the pages were still updated.");
+  // Mark reviewed (2026-12-10): a send never holds anything back, it only says which jobs' instructions nobody checked
+  // since they last changed, so the office can look before the next one.
+  if (send)
+    for (const j of weekJobs) {
+      const r = facts.get(j.id.replace(/-/g, ""))?.review;
+      if (r === "never" || r === "changed")
+        result.notes.push(`${j.customer ?? "A job"}, ${j.city ?? "?"}: special instructions ${r === "never" ? "were never marked reviewed" : "changed since they were last reviewed"}. They went out as they are.`);
+    }
   // The send log (2026-11-25): each person's Titan Team row gets a status and a dated line per message (log.ts).
   const log: LogEntry[] = [];
   // What each person is sent this time, kept after a live text so the next one can say what changed (changes.ts).
@@ -202,6 +294,9 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
     const manual = (reason: string) => log.push({ memberId: member.id, name: member.name, status: "Needs Manual", channel: "None", test: !sendsLive(), jobs, reason });
     try {
       const board = buildBoard({ member, week, today, jobs: weekJobs, projects, lines, openWorkOrders: workOrders });
+      // Photos to read first (2026-12-10): Scope photos becomes the app gallery signed with this installer's own pins,
+      // even over a pasted CCAM Share Link. No key or customer address: the link stays as it was.
+      for (const bj of board.jobs) if (bj.instructions?.photos.length) bj.photoLink = galleryLink(bj.job.camUrl ?? null, bj.instructions.pinIds);
       // Against the last live text (changes.ts): the text's What's new and the page's What changed box.
       const snap = snapshotOf(board);
       const prev = parseSnapshot(member.lastSent);
@@ -230,6 +325,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
         result.notes.push(`${member.name}'s page couldn't be made.`);
         continue;
       }
+      await crewPages(board, member, (jobId) => jobChanges(prev, snap, jobId));
       await publish(board, page.id, cache, now);
       result.pages.push({ name: member.name, url: page.url });
       jobs = board.jobs.length;

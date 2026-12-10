@@ -76,6 +76,8 @@ function cleanLine(raw: unknown, i: number): EditorLine {
     ...((kind === "rate" || !sourceId) && num(r.materialCost) !== null ? { materialCost: num(r.materialCost)! } : {}),
     // A typed line's internal note / source for its cost (2026-12-06).
     ...(!sourceId && text(r.costSource, 1000).trim() ? { costSource: text(r.costSource, 1000).trim() } : {}),
+    // The line's installer note (2026-12-10): staff only, any line.
+    ...(text(r.installerNote, 1000).trim() ? { installerNote: text(r.installerNote, 1000).trim() } : {}),
     area: text(r.area, 200),
     uom: oneOf(LINE_UOMS, nullableText(r.uom, 40)),
     clientNote: text(r.clientNote),
@@ -200,6 +202,7 @@ export function lineFields(l: EditorLine, sortOrder: number): Fields {
     // A typed line's own contractor (2026-12-06); a card line's comes from its row (a lookup), so this stays blank there.
     [LINE.typedContractor]: l.sourceKind === "manual" ? orNull(l.contractor ?? "") : null,
     [LINE.typedCostSource]: l.sourceKind === "manual" ? orNull(l.costSource ?? "") : null,
+    [LINE.installerNote]: orNull(l.installerNote ?? ""),
   };
 }
 

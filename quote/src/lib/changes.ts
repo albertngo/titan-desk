@@ -21,6 +21,46 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-10",
+    kind: "new",
+    title: "A crew link on Project Week, in the crew's language",
+    details: [
+      "Under each job on an installer's Project Week page there is now a line: For your crew (no pay), with a link. The installer copies it and sends it to his crew. Nothing is texted to the crew by us.",
+      "The link opens that one job only: the dates and city, the customer's first name, address and phone, the work, the job photos and the special instructions, laid open. It never shows payment type, payouts, payout cards, Ready to be paid or totals.",
+      "It stays up to date with the installer's page. To have it in another language, set Crew Language on the installer's Titan Team row in Notion. Each translated line keeps the English under it, and names and addresses are never translated.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    kind: "new",
+    title: "Installer notes as you go, and a review before the week goes out",
+    details: [
+      "In the editor, every line now has an Installer note box under Note to client. It is for staff and the installer only and never goes to the customer. Once the customer accepts, the note shows already filled in on the Instructions tab.",
+      "Each payout card has a Note for the crew box. It is not printed on the card; it goes to that installer's special instructions.",
+      "The Instructions tab now lists everything in the order the installer reads it. Check it and press Save and mark reviewed. If anything changes afterwards it says Changed since reviewed, and the tab shows to review.",
+      "The job tabs now follow the work: Photos, Rooms, Site sheet, Payouts, Instructions. Sending Project Week still sends everything, and its notes list any job whose instructions weren't reviewed.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    kind: "changed",
+    title: "Pinned photos go first in the installer's job photos",
+    details: [
+      "A photo pinned for the installer (or tagged installer in CompanyCam) now sits at the top of their job photos, under Read this first, with its description. The rest follow below.",
+      "Their Project Week page no longer copies the pictures in. The Special instructions dropdown has one line, for example 3 photos to read first, that opens them, and Scope photos opens the same page even if a CompanyCam share link was pasted.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    kind: "new",
+    title: "Special instructions for installers",
+    details: [
+      "A new Instructions tab on each quote, beside Payouts. Add a note to any line the customer accepted, type your own items, and see the photos pinned for the installer. Each item can go to everyone on the job or to one installer.",
+      "On the Photos tab, tap Pin for installer under a photo to send it, with its description, to the installers. A photo tagged installer in CompanyCam is pinned for everyone.",
+      "The installer's Project Week page shows them word for word in a Special instructions dropdown under Work, and their text says how many jobs have some. A change shows in What changed at the top of their page. The customer never sees any of it.",
+    ],
+  },
+  {
     date: "2026-12-09",
     kind: "changed",
     title: "Receipts are numbered REC- instead of R-",

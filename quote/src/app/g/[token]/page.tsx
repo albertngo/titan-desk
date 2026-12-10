@@ -6,6 +6,8 @@ import { loadGallery } from "@/lib/gallery/load";
 /**
  * Job photos for an installer (2026-11-25), opened from their Project Week page. Customer deployment only. Every photo
  * on the job's CompanyCam project, newest day first, each with its description and time; tap one for full size.
+ * Since 2026-12-10 the photos the office pinned for this installer (or tagged `installer`) come first, under
+ * "Read this first", each with its description.
  */
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,25 @@ export default async function GalleryPage({ params }: { params: Promise<{ token:
         </p>
       </header>
       {g.count === 0 && <p className="gal-empty muted">No photos on this job yet.</p>}
+      {g.first.length > 0 && (
+        <section className="gal-day gal-first">
+          <h2>Read this first</h2>
+          <p className="muted">The office flagged {g.first.length === 1 ? "this photo" : `these ${g.first.length} photos`} for you. Read the notes before you start.</p>
+          <ul className="gal-grid gal-grid-first">
+            {g.first.map((p) => (
+              <li key={p.id} className="gal-item">
+                <a href={p.full} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- CompanyCam's own image address, read fresh each open */}
+                  <img src={p.web || p.thumb} alt={p.description ?? "Job photo"} loading="lazy" referrerPolicy="no-referrer" />
+                </a>
+                <p className="gal-desc">{p.description ?? "No note on this photo."}</p>
+                {p.at && <p className="gal-time faint">{timeOf(p.at)}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {g.first.length > 0 && g.days.length > 0 && <h2 className="gal-all">All photos</h2>}
       {g.days.map((d) => (
         <section key={d.day || "unknown"} className="gal-day">
           <h2>{d.label}</h2>

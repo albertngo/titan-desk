@@ -38,6 +38,7 @@ import {
 } from "@/lib/payout/cards";
 import { findPayee, payeeProblem, unmatchedRateNames, type Payee } from "@/lib/payout/team";
 import { cardJpeg } from "./payoutImage";
+import { CrewNote } from "./CrewNote";
 
 /**
  * The Payouts tab (Albert, 2026-11-04): tick the options that are final, build one card per contractor from their
@@ -66,6 +67,8 @@ type Props = {
   camUrl: string | null;
   /** The quote's Notion project (Titan Projects): marking a card final needs it (2026-11-24). */
   projectUrl: string | null;
+  /** Quotes → Installer Instructions as loaded, for each card's Note for the crew (2026-12-10). */
+  instructionsRaw?: string;
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -135,8 +138,9 @@ function PeopleOptions({ team, skip = [] }: { team: Payee[]; skip?: string[] }) 
 /** Where a picked person goes: a card, a line moved, a staircase, or a new card. */
 type PickFor = { kind: "card"; cardId: string } | { kind: "line"; lineId: string } | { kind: "stairs"; option: string } | { kind: "new" };
 
-export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds, candidates, header, rateNames, team: initialTeam, teamError, camUrl, projectUrl }: Props) {
+export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds, candidates, header, rateNames, team: initialTeam, teamError, camUrl, projectUrl, instructionsRaw = "" }: Props) {
   const team = initialTeam;
+  const [instrSeen, setInstrSeen] = useState(instructionsRaw);
   const [seen, setSeen] = useState(raw);
   // Cards saved with a name only are linked to their Titan Team person as they open (2026-11-28); saving keeps that.
   const saved = useMemo(() => parsePayouts(seen), [seen]);
@@ -455,6 +459,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                     <span>Note on the card</span>
                     <textarea className="in area" maxLength={1000} placeholder="e.g. paid on completion, after the walkthrough" value={card.note} onChange={(e) => setSet((s) => setCard(s, card.id, { note: e.target.value }))} />
                   </label>
+                  <CrewNote quoteRecordId={quoteRecordId} cardId={card.id} installer={card.memberId ? { id: card.memberId, name: card.contractor } : null} seen={instrSeen} onSaved={setInstrSeen} />
 
                   <div className="po-acts">
                     <button type="button" className="btn" onClick={() => showPreview(card)}>Preview</button>

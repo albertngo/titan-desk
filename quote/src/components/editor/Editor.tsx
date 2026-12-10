@@ -1009,6 +1009,13 @@ export default function Editor({
               <button className="iconbtn danger" title="Remove line" aria-label="Remove line" onClick={() => apply(removeLine(quote, option.id, l.id))}>✕</button>
             </span>
           </div>
+          {/* The line's installer note (2026-12-10, Special Instructions): staff only, never in the customer's copy. */}
+          {!customer && (
+            <div className="cost-src inst-note">
+              <span className="faint">Installer note · staff only</span>
+              <TextCell value={l.installerNote ?? ""} label="Note for the installer (staff only)" placeholder="What the installer needs to know about this line" className="cell-in mini" onCommit={(v) => upd(v.trim() ? { installerNote: v.trim().slice(0, 1000) } : { installerNote: undefined })} />
+            </div>
+          )}
           {/* A typed line's note / source for its cost (2026-12-06): staff only, never in the customer's copy. */}
           {!customer && l.sourceKind === "manual" && isTypedPriced(l) && (
             <div className="cost-src">

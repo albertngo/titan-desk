@@ -113,6 +113,10 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Installer Project Week (Albert, 2026-11-24): Mark final writes the card to Notion Project Costs; each installer's own page, Send buttons in Notion.
 - Two contractors on different days (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`): Notion Crew Schedule gives an installer their own dates on Project Week; no row, the project's; pay and customer messages stay on the project dates.
 - Job photos for installers (Albert, 2026-11-25; vault `05_decisions/2026-11-25-installer-photo-gallery`): `/g/<token>` on the customer deployment, every CompanyCam photo with its description, signed by QUOTE_GALLERY_KEY.
+- Special Instructions for installers (Albert, 2026-12-10; vault `05_decisions/2026-12-10-special-instructions-panel`): the Instructions tab (line notes on the accepted scope, manual items, pinned photos) in Quotes → Installer Instructions, staff only, shown word for word in a toggle on Project Week; the SMS only flags it.
+- Pinned photos go first in the job gallery (Albert, 2026-12-10; vault `05_decisions/2026-12-10-pinned-photos-first-in-gallery`): signed pins in the `/g/` link, "Read this first" at the top, the app gallery as Scope photos when there are pins, one pointer line on the page; no photos uploaded to Notion.
+- Special instructions: capture as you go, review on one screen (Albert, 2026-12-10; vault `05_decisions/2026-12-10-special-instructions-capture-then-review`): Quote Lines → Installer Note in the editor, pre-filled on the Instructions tab after acceptance (the tab wins); a payout card's Note for the crew; Mark reviewed with "Changed since reviewed"; sends never hold back, the run notes unreviewed jobs; job tabs in work order.
+- The crew link (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`): "For your crew (no pay): <link>" under each job on Project Week, one job per link, `/w/` on the customer deployment from Airtable Crew Pages, no pay ever; Titan Team → Crew Language, free text translated by Claude and cached, English under each line.
 - Payout cards (Albert, 2026-11-04: "we have to also send the contractor a payout form… select the final sent options and summarize for the…
 - One contractor name, picked from Titan Team (Albert, 2026-11-28; vault `05_decisions/2026-11-28-one-contractor-name-titan-team-dropdown`): the payout card's contractor is a select of Notion Titan Team people, linked by row id; no typed names.
 - A new contractor is picked on the quote (Albert, 2026-11-28; vault `05_decisions/2026-11-28-new-contractor-from-the-quote`): the save makes their Titan Team row and Needs Review Rate Card copies that follow their source.
@@ -198,7 +202,10 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `src/lib/quotes/newContractor.ts` calls it, and only `src/lib/quotes/save.ts` reaches that. **App Settings (Albert, 2026-11-10):** the Settings page's one table, in `WRITABLE_TABLES`, written only by
    `src/lib/settings/settings.ts` (`saveSetting()`, admins only, every change appended to the row's Log). It holds switches and
    dials only; keys, tokens and webhook addresses stay in Vercel. **Payment requests (2026-11-27):** Quotes → Payment Requests
-   is written only by `src/lib/quotes/paymentRequest.ts`, which also writes one Edit Log line on the contract version.
+   is written only by `src/lib/quotes/paymentRequest.ts`, which also writes one Edit Log line on the contract version. **Crew Pages
+   (Albert, 2026-12-10; vault `05_decisions/2026-12-10-crew-pages-app-and-airtable`):** in `WRITABLE_TABLES`, written only by
+   `src/lib/crew/store.ts` (create and update, one row per installer and job, keyed by both Notion ids), reached only from the
+   Project Week run.
 2a. **One file talks to GHL, and only reads:** `src/lib/ghl/client.ts`, `server-only`, GET
    only, the only reader of `QUOTE_GHL_TOKEN` (used for contacts.readonly, opportunities.readonly,
    conversations.readonly and conversations/message.readonly; since 2026-10-27 users.readonly, to tag
@@ -301,10 +308,18 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `/d/<c|t><record id>-<signature>/<name>.pdf` there (404 on the staff app). `src/lib/files/serve.ts` answers only on the
    customer deployment and only for a ref `src/lib/files/token.ts` signed (QUOTE_GALLERY_KEY, `file:` prefix; the staff app
    signs), reads that one Company Files or Terms Versions row, refuses one ticked Hidden, and is imported only by
-   `src/app/d/`.
+   `src/app/d/`. **Crew pages (Albert, 2026-12-10; vault `05_decisions/2026-12-10-crew-pages-app-and-airtable`):** the proxy
+   also serves `/w/<installer>-<job>-<signature>` there (404 on the staff app). `src/lib/crew/load.ts` answers only on the
+   customer deployment and only for a link `crewRef()` in `src/lib/gallery/token.ts` verifies (QUOTE_GALLERY_KEY, `crew:`
+   prefix; the run signs), reads that one Crew Pages row's Page field, never pay, and is imported only by `src/app/w/`,
+   which reaches nothing else but the pure `src/lib/crew/model.ts`.
 2e. **One file talks to Claude (2026-10-28):** `src/lib/anthropic/client.ts`, `server-only`, the only reader of
    `QUOTE_ANTHROPIC_KEY` (staff deployment only) and the only file naming `api.anthropic.com`; one request,
-   called only from `src/lib/quotes/sitesheet.ts`, which writes the Quotes table only (the Site Sheet field and,
+   called from `src/lib/quotes/followup.ts` (the Follow up briefs), from `src/lib/crew/translate.ts` (widened by Albert,
+   2026-12-10, vault `05_decisions/2026-12-10-project-week-crew-link`: crew page translation through `translateJson()`,
+   free text only (work lines, Special Instructions, photo notes), never a name, address or phone; fixed labels live in
+   code; a cache on each Crew Pages row means a rebuild asks only for text that changed; it writes nothing and is reached
+   only from the Project Week run), and from `src/lib/quotes/sitesheet.ts`, which writes the Quotes table only (the Site Sheet field and,
    through `uploadAttachment()` in the Airtable client, the Site Sheet Photos field; since 2026-11-03 also the Flooring
    Sheet and Flooring Sheet Photos fields; since 2026-11-04 `src/lib/quotes/payouts.ts` uploads to Payout Cards). The Airtable client's
    third request, `uploadAttachment()`, runs the same table and deployment checks as `write()`.
@@ -339,7 +354,10 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    only Project Week Link, and since 2026-11-25 `src/lib/projectWeek/log.ts`, after a Send press, sets only Project Week
    Status, Project Week Sent and (after a live text) Project Week Snapshot (named Last Sent until 2026-11-28; the send log reads the row once to see which name it has), a snapshot for the next text's What's new, and adds dated send-log lines to the Project Week (left) column of the Dispatch Log on that row's page, making the two columns once if missing; and since 2026-11-25 `src/lib/projectWeek/links.ts`, on a Titan Projects row, fills only
    CompanyCam Link when empty and Quote Link when it isn't the app's page, both from the job's quote). Since 2026-12-06 `src/lib/notion/projectFill.ts` (imported only by `src/lib/quotes/wonFill.ts`, which only `src/lib/quotes/refresh.ts` and `src/lib/quotes/send.ts` reach) reads one Titan Projects page and updates that page only, with the fields `fillPlan()` in `src/lib/projects/wonFill.ts` allows (Contractor, Assign Disposal, Assign Delivery, Project Type, Street Address, City, Quote Link, CompanyCam Link), each only when empty, a person field also when a sent change moved people Notion still holds; it reads Titan Team through `listTeam()` to match names, never creates. Since 2026-11-25 the run also reads each week job's accepted-quote scope from Airtable through
-   `src/lib/projectWeek/quoteScope.ts` (reads only, imported only by run.ts), shown until the installer's card is final. **A fifth path without a sign-in: `/api/project-week`**, the two Notion buttons
+   `src/lib/projectWeek/quoteScope.ts` (reads only, imported only by run.ts), shown until the installer's card is final.
+   Since 2026-12-10 the run also reads Titan Team → Crew Language and, before each installer's page, saves that installer's
+   crew pages (Airtable Crew Pages through `src/lib/crew/store.ts`, 2; translation through `src/lib/crew/translate.ts`, 2e)
+   and adds each job's "For your crew (no pay)" link; nothing is texted to a crew. **A fifth path without a sign-in: `/api/project-week`**, the two Notion buttons
    (`x-project-week-key` = `QUOTE_PROJECT_WEEK_KEY`, constant-time; unset = off), the nightly Vercel cron (`CRON_SECRET`,
    rebuild only, no texts), and since 2026-11-25 `.github/workflows/quote-project-week.yml` (same key): the Friday 3 pm send
    (`?scope=weekly`, only people with something new) and the hourly 3-day heads-up (`?scope=headsup`, 8 am to 7 pm, a near

@@ -1,18 +1,40 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { saveInstructionsAction } from "@/app/q/[id]/actions";
 import { byDay, timeOf, whenOf, type CamPhoto } from "@/lib/companycam/photos";
+import { parseInstructions, taggedForInstaller } from "@/lib/instructions/model";
 import type { CompanyCamResult } from "@/lib/quotes/companycam";
 
 /**
  * The Photos tab (Albert, 2026-10-30): the job's CompanyCam project, laid out like CompanyCam's own
  * timeline, by day, each photo with its time, who took it and its description. A photo opens full
- * size and steps to the next with the arrow keys, the on-screen arrows or a swipe. Read-only: adding,
- * tagging or describing a photo stays in CompanyCam ("Open in CompanyCam" in the header).
+ * size and steps to the next with the arrow keys, the on-screen arrows or a swipe. Read-only in CompanyCam: adding,
+ * tagging or describing a photo stays there ("Open in CompanyCam" in the header).
+ *
+ * Pin for installer (2026-12-10, Special Instructions): with `pin`, each photo has a pin that adds it, with its
+ * description, to the top of the installers' job photos (Quotes → Installer Instructions, saved at once, compare-and-swap;
+ * since 2026-12-10 "First in the gallery": the gallery shows it first, the Project Week page has one line pointing there).
+ * Who it goes to is set on the Instructions tab. A photo tagged "installer" in CompanyCam is already pinned for everyone.
  */
-export function CompanyCamPhotos({ result, linkUrl }: { result: CompanyCamResult; linkUrl: string }) {
+export function CompanyCamPhotos({ result, linkUrl, pin }: { result: CompanyCamResult; linkUrl: string; pin?: { quoteRecordId: string; raw: string } | null }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const [pinSeen, setPinSeen] = useState(pin?.raw ?? "");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinning, startPin] = useTransition();
+  const pinned = useMemo(() => new Set(parseInstructions(pinSeen).pins.map((p) => p.photoId)), [pinSeen]);
+  const togglePin = (id: string) => {
+    if (!pin) return;
+    setPinError(null);
+    startPin(async () => {
+      const now = parseInstructions(pinSeen);
+      const pins = now.pins.some((p) => p.photoId === id) ? now.pins.filter((p) => p.photoId !== id) : [...now.pins, { photoId: id, installer: null }];
+      const r = await saveInstructionsAction(pin.quoteRecordId, pinSeen, { lines: now.lines, manual: now.manual, pins });
+      if (r.ok) setPinSeen(r.saved);
+      else setPinError(r.message);
+    });
+  };
 
   const all = useMemo(() => (result.ok ? byDay(result.photos).flatMap((d) => d.photos) : []), [result]);
   const q = query.trim().toLowerCase();
@@ -76,6 +98,7 @@ export function CompanyCamPhotos({ result, linkUrl }: { result: CompanyCamResult
             <p className="banner warn">This project has more photos than the app reads at once; the oldest are in CompanyCam.</p>
           )}
           {days.length === 0 && <p className="empty">No photo matches &ldquo;{query}&rdquo;.</p>}
+          {pinError && <p className="banner bad">{pinError}</p>}
           {days.map((d) => (
             <div key={d.day || "none"} className="cam-day">
               <h3 className="cam-day-h">
@@ -85,7 +108,11 @@ export function CompanyCamPhotos({ result, linkUrl }: { result: CompanyCamResult
               <ul className="cam-grid">
                 {d.photos.map((p) => (
                   <li key={p.id}>
-                    <Tile p={p} onOpen={() => setOpen(shown.indexOf(p))} />
+                    <Tile
+                      p={p}
+                      onOpen={() => setOpen(shown.indexOf(p))}
+                      pin={pin ? { on: pinned.has(p.id) || taggedForInstaller(p), tagged: taggedForInstaller(p), busy: pinning, toggle: () => togglePin(p.id) } : null}
+                    />
                   </li>
                 ))}
               </ul>
@@ -100,7 +127,9 @@ export function CompanyCamPhotos({ result, linkUrl }: { result: CompanyCamResult
   );
 }
 
-function Tile({ p, onOpen }: { p: CamPhoto; onOpen: () => void }) {
+type PinState = { on: boolean; tagged: boolean; busy: boolean; toggle: () => void };
+
+function Tile({ p, onOpen, pin }: { p: CamPhoto; onOpen: () => void; pin: PinState | null }) {
   const [broken, setBroken] = useState(false);
   return (
     <figure className="cam-tile">
@@ -112,6 +141,18 @@ function Tile({ p, onOpen }: { p: CamPhoto; onOpen: () => void }) {
         <button type="button" className="cam-thumb" onClick={onOpen} title={p.description ?? "Open the photo"}>
           <img src={p.thumb} alt={p.description ?? "CompanyCam photo"} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
           {p.annotated && <span className="cam-mark">Marked up</span>}
+        </button>
+      )}
+      {pin && (
+        <button
+          type="button"
+          className={`cam-pin${pin.on ? " on" : ""}`}
+          aria-pressed={pin.on}
+          disabled={pin.busy || pin.tagged}
+          title={pin.tagged ? "Tagged installer in CompanyCam: first in every installer's job photos" : pin.on ? "Pinned for the installer. Tap to unpin" : "Put first in the installer's job photos, with its description"}
+          onClick={pin.toggle}
+        >
+          {pin.on ? "✓ Pinned for installer" : "Pin for installer"}
         </button>
       )}
       <figcaption>

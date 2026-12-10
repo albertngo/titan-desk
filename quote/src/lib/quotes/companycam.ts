@@ -133,3 +133,19 @@ export async function embedFeedFor(companyCamUrl: string | null): Promise<string
     return null;
   }
 }
+
+/**
+ * The job's CompanyCam photos (id, description, tags), for Special Instructions on Installer Project Week (2026-12-10):
+ * read with the server's token on the key-gated run, so no quoter is signed in. Only the project the job links; null
+ * when there is none or CompanyCam doesn't answer. Called only from src/lib/projectWeek/run.ts.
+ */
+export async function instructionPhotosFor(companyCamUrl: string | null): Promise<CamPhoto[] | null> {
+  const id = projectIdOf(companyCamUrl);
+  if (!id || !companyCamConfigured()) return null;
+  try {
+    return (await Promise.race([projectPhotos(id), slow()])).photos;
+  } catch (e) {
+    console.error("instructionPhotosFor", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    return null;
+  }
+}

@@ -1852,6 +1852,67 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Titan Projects row's CompanyCam Link and the customer address `QUOTE_CUSTOMER_URL`. Scope link order: a pasted CCAM
   Share Link, else this gallery, else the embed feed when `QUOTE_PROJECT_WEEK_EMBED` is `on`. Files:
   `src/lib/gallery/token.ts`, `src/lib/gallery/load.ts`, `src/app/g/[token]/page.tsx`; rule 2d.
+- **Special Instructions for installers (Albert, 2026-12-09/10; vault `05_decisions/2026-12-10-project-week-special-instructions`,
+  amended `2026-12-10-special-instructions-panel`).** Staff flag what an installer must know as they work the job; nothing
+  is pulled in automatically. Three sources, all in Quotes → Installer Instructions (JSON, `src/lib/instructions/model.ts`,
+  written only by `saveInstructions()` in `src/lib/quotes/payouts.ts`, compare-and-swap): a note per line of the accepted
+  scope (keyed by section, description and room, so a rebuilt contract keeps it; a note whose line has gone still shows),
+  manual items, and CompanyCam photo pins. The Instructions tab (`SpecialInstructions.tsx`) edits all three; the Photos
+  tab's "Pin for installer" adds a pin; a photo tagged `installer` in CompanyCam is pinned for everyone. Line notes are not
+  in the editor: an accepted version can't be saved there, and these change after the sale. Shared by default; a manual
+  item or pin can name one Titan Team installer, and only they see it. On Project Week: a closed toggle after Work,
+  "Special instructions (N)", grouped Quote / Photos / Manual, word for word, no author or date, hidden when N is 0; the
+  pinned photos uploaded to the page (full size when small enough, else web). The text adds "N jobs have special
+  instructions. Check your page." and never the words. A change shows in What changed and the SMS's What's new (a seventh
+  snapshot slot; a snapshot from before has none and never reads as a change). No automatic text. Never on the customer
+  copy, `/c/`, `/g/` (`tests/boundary.test.ts`). The run reads each week job's CompanyCam photos with the key-gated
+  `instructionPhotosFor()` / `instructionPhotoJpeg()` in `src/lib/quotes/companycam.ts`, called only from run.ts.
+- **Pinned photos go first in the job gallery (Albert, 2026-12-10; vault `05_decisions/2026-12-10-pinned-photos-first-in-gallery`,
+  amending the bullet above: "First in the gallery", "App gallery when pinned", "One pointer line").** Pinned photos are no
+  longer uploaded to the Project Week page (`instructionPhotoJpeg()` is gone; the run never downloads them). The gallery
+  link carries the installer's own pins, signed with the project: `/g/<project>~<photo>.<photo>-<sig>`, HMAC over
+  `gallery:<project>:<sorted ids>` (no pins: `gallery:<project>`, so every link made before still works), at most 50,
+  `galleryRef()` in `src/lib/gallery/token.ts`; the proxy's pattern matches. The gallery shows "Read this first" at the
+  top: the link's pins and any photo tagged `installer`, with their notes, in CompanyCam's order (`readFirst()` in
+  `src/lib/companycam/photos.ts`), then "All photos" by day without them. On the page, when an installer has photos to
+  read first, Scope photos is that signed app gallery even over a pasted CCAM Share Link (`BoardJob.photoLink`, set in
+  run.ts); no pins and no tags: unchanged. In the Special instructions toggle the Photos group is one linked line,
+  "N photos to read first, at the top of your job photos" (`photoPointer()`), counted as 1 in the toggle's N.
+- **Special instructions: capture as you go, review on one screen (Albert, 2026-12-10; vault
+  `05_decisions/2026-12-10-special-instructions-capture-then-review`, amending the two bullets above: "Pics -> quote ->
+  Payout -/ Special Instructions -> Send").** (1) Quote Lines → Installer Note (`LINE.installerNote`, staff only, any
+  line, copied forward with the line like Cost source; never in `lib/send/`, boundary test): the editor's "Installer note"
+  box. After acceptance `contractInstallerNotes()` in `src/lib/quotes/contract.ts` reads the notes on the contract's own
+  option lines (by the copy option's `ref`), and `editorNotes()` keys them to the accepted scope by section, words and
+  room. `withEditorNotes()` puts them under the tab's own notes: a note typed on the tab wins, and emptying a pre-filled
+  one records its key in the JSON's `cleared`, which keeps it off the installer's page. The run (`quoteScope.ts`) and the
+  tab use the same merge. (2) Each payout card has "Note for the crew" (`CrewNote.tsx`), never on the card picture: a manual item
+  `crew-<card id>` for that card's Titan Team person (`withCrewNote()`), saved through the same `saveInstructions()`. (3)
+  The Instructions tab lists Quote, Photos, Manual in the page's order; "Save and mark reviewed" stores `reviewed: {by, at,
+  sig}` with `contentSig()` of what the installers get, computed on the server with the editor notes; any later difference
+  reads "Changed since reviewed", and the job tab says "to review". (4) Nothing is held back: a send's run notes list jobs
+  whose instructions were never reviewed or changed since. (5) Job tabs: Photos, Rooms, Site sheet, Payouts, Instructions.
+- **The crew link (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`, amended
+  `2026-12-10-crew-link-instructions-open` and `2026-12-10-crew-pages-app-and-airtable`; amends
+  `2026-11-24-installer-project-week-boards`).** Under each job on an installer's own Project Week page the run adds
+  "For your crew (no pay): <link>" (`CREW_LINE`, `BoardJob.crewLink`), the address itself so it can be copied. One link
+  per installer and job, `/w/<Titan Team id>-<Titan Projects id>-<signature>` on the customer deployment, signed by
+  QUOTE_GALLERY_KEY under its own `crew:` prefix (`crewToken()` / `crewRef()` in `src/lib/gallery/token.ts`). The installer
+  forwards it himself: nothing is texted to the crew and Make 5030370 is unchanged. The page shows the dates and city, the
+  customer's first name, address and phone, the work, the Scope photos link (the "Read this first" gallery) and the Special
+  Instructions laid open, never in a toggle; it never shows the payment type, the payout, a card picture, Ready to be paid,
+  totals or a pay line in What changed (`CrewPage` in `src/lib/crew/model.ts` has no field for any of them;
+  `jobChanges()` in `changes.ts` drops the payout slot). Every run that builds the installer's page (nightly, both Send
+  buttons, a card going final) saves the crew pages first, one Airtable **Crew Pages** row per installer and job
+  (`src/lib/crew/store.ts`, the table's only writer; a row is written only when its page changed), so a forwarded link
+  stays current; it can't be pulled back, which Albert accepted ("no problem"). Language: Titan Team → **Crew Language**
+  (English, Chinese 中文, Spanish, Portuguese, Russian, Ukrainian, Polish, Farsi, Vietnamese; empty is English). Fixed
+  labels are translated once in `LABELS`; only free text (work lines, Special Instructions, photo notes: `freeTexts()`)
+  goes to Claude through `src/lib/crew/translate.ts`, and only strings the row's Translations cache (plus the run's
+  caches for that language) doesn't hold. Names, addresses and phones are never sent or translated. Each translated line
+  shows the English under it. A failed translation leaves new lines in English; a failed save leaves that job's crew line
+  off. The page is `src/app/w/[token]/`, which reaches only `src/lib/crew/load.ts` (one row's Page field, customer
+  deployment only, signature checked first) and the pure model.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never
