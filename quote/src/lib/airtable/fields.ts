@@ -20,6 +20,22 @@ export const T = {
   receipts: "tblUEcr7cypJwZOd7",
   /** App Settings (Albert, 2026-11-10): the switches and dials the Settings page changes. */
   settings: "tblDCRTr3lUDwInOt",
+  /**
+   * Crew Pages (Albert, 2026-12-10; vault `05_decisions/2026-12-10-crew-pages-app-and-airtable`): one row per installer
+   * and job, the page their crew opens at `/w/<signed link>` and its translation cache. Written only by
+   * src/lib/crew/store.ts (the Project Week run); read on the customer deployment only by src/lib/crew/load.ts.
+   */
+  crewPages: "tblokdmuSIdYBmyWd",
+} as const;
+
+/** Crew Pages fields (2026-12-10). Key is `<Titan Team id>:<Titan Projects id>`, both 32 hex, no dashes. */
+export const CREW_PAGE = {
+  key: "fldxVso2EhdtKiicB",
+  installer: "fldarl9XaKuP7RJ65",
+  language: "fldMnAVGXRPttg1NY",
+  page: "fldzOgzCdls9QgyJG",
+  translations: "flduKKb8knoeie5OF",
+  updated: "fld2UCTDKR7ATjd2N",
 } as const;
 
 /** App Settings fields (2026-11-10). */
@@ -33,9 +49,9 @@ export const SETTING = {
 
 /**
  * The tables this app may ever write to: the four quote tables (milestone 3) and, since 2026-10-30, Invoices
- * and Receipts. Nothing else, ever.
+ * and Receipts; App Settings (2026-11-10); Crew Pages (2026-12-10, the run's crew links only). Nothing else, ever.
  */
-export const WRITABLE_TABLES: readonly string[] = [T.quotes, T.versions, T.options, T.lines, T.invoices, T.receipts, T.settings];
+export const WRITABLE_TABLES: readonly string[] = [T.quotes, T.versions, T.options, T.lines, T.invoices, T.receipts, T.settings, T.crewPages];
 
 /**
  * The one exception for the Rate Card and Stair Items (Albert, 2026-11-01: typed items on a sent quote are "created

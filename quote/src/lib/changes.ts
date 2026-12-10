@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-10",
     kind: "new",
+    title: "A crew link on Project Week, in the crew's language",
+    details: [
+      "Under each job on an installer's Project Week page there is now a line: For your crew (no pay), with a link. The installer copies it and sends it to his crew. Nothing is texted to the crew by us.",
+      "The link opens that one job only: the dates and city, the customer's first name, address and phone, the work, the job photos and the special instructions, laid open. It never shows payment type, payouts, payout cards, Ready to be paid or totals.",
+      "It stays up to date with the installer's page. To have it in another language, set Crew Language on the installer's Titan Team row in Notion. Each translated line keeps the English under it, and names and addresses are never translated.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    kind: "new",
     title: "Installer notes as you go, and a review before the week goes out",
     details: [
       "In the editor, every line now has an Installer note box under Note to client. It is for staff and the installer only and never goes to the customer. Once the customer accepts, the note shows already filled in on the Instructions tab.",

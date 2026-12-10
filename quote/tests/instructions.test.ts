@@ -6,7 +6,6 @@ import {
   crewNoteOf,
   editorNotes,
   reviewState,
-  serializeInstructions,
   withCrewNote,
   withEditorNotes,
   cleanInstructions,

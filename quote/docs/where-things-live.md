@@ -1892,6 +1892,27 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   sig}` with `contentSig()` of what the installers get, computed on the server with the editor notes; any later difference
   reads "Changed since reviewed", and the job tab says "to review". (4) Nothing is held back: a send's run notes list jobs
   whose instructions were never reviewed or changed since. (5) Job tabs: Photos, Rooms, Site sheet, Payouts, Instructions.
+- **The crew link (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`, amended
+  `2026-12-10-crew-link-instructions-open` and `2026-12-10-crew-pages-app-and-airtable`; amends
+  `2026-11-24-installer-project-week-boards`).** Under each job on an installer's own Project Week page the run adds
+  "For your crew (no pay): <link>" (`CREW_LINE`, `BoardJob.crewLink`), the address itself so it can be copied. One link
+  per installer and job, `/w/<Titan Team id>-<Titan Projects id>-<signature>` on the customer deployment, signed by
+  QUOTE_GALLERY_KEY under its own `crew:` prefix (`crewToken()` / `crewRef()` in `src/lib/gallery/token.ts`). The installer
+  forwards it himself: nothing is texted to the crew and Make 5030370 is unchanged. The page shows the dates and city, the
+  customer's first name, address and phone, the work, the Scope photos link (the "Read this first" gallery) and the Special
+  Instructions laid open, never in a toggle; it never shows the payment type, the payout, a card picture, Ready to be paid,
+  totals or a pay line in What changed (`CrewPage` in `src/lib/crew/model.ts` has no field for any of them;
+  `jobChanges()` in `changes.ts` drops the payout slot). Every run that builds the installer's page (nightly, both Send
+  buttons, a card going final) saves the crew pages first, one Airtable **Crew Pages** row per installer and job
+  (`src/lib/crew/store.ts`, the table's only writer; a row is written only when its page changed), so a forwarded link
+  stays current; it can't be pulled back, which Albert accepted ("no problem"). Language: Titan Team → **Crew Language**
+  (English, Chinese 中文, Spanish, Portuguese, Russian, Ukrainian, Polish, Farsi, Vietnamese; empty is English). Fixed
+  labels are translated once in `LABELS`; only free text (work lines, Special Instructions, photo notes: `freeTexts()`)
+  goes to Claude through `src/lib/crew/translate.ts`, and only strings the row's Translations cache (plus the run's
+  caches for that language) doesn't hold. Names, addresses and phones are never sent or translated. Each translated line
+  shows the English under it. A failed translation leaves new lines in English; a failed save leaves that job's crew line
+  off. The page is `src/app/w/[token]/`, which reaches only `src/lib/crew/load.ts` (one row's Page field, customer
+  deployment only, signature checked first) and the pure model.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never

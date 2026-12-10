@@ -72,6 +72,30 @@ export function changesSince(prev: Snapshot, now: Snapshot, today: string): stri
 }
 
 
+/** What a crew page may say changed on its one job (2026-12-10): never anything about pay. */
+export type JobChange = "new" | "dates" | "address" | "scope" | "instructions" | "photos";
+
+/**
+ * One job's changes for its crew page (Albert, 2026-12-10, vault `05_decisions/2026-12-10-project-week-crew-link`:
+ * "Any pay or payment lines in What changed" never shown): the same snapshot comparison as the installer's page, with
+ * the payout slot and ready-to-pay lines left out. Null `prev` (no live text yet) is nothing to show. Pure.
+ */
+export function jobChanges(prev: Snapshot | null, now: Snapshot, jobId: string): JobChange[] {
+  if (!prev) return [];
+  const k = key(jobId);
+  const p = prev.j[k];
+  const n = now.j[k];
+  if (!n) return [];
+  if (!p) return ["new"];
+  const out: JobChange[] = [];
+  if (p[0] !== n[0] || p[1] !== n[1]) out.push("dates");
+  if (p[2] !== n[2]) out.push("address");
+  if (p[3] !== n[3]) out.push("scope");
+  if (instructionsMoved(p, n)) out.push("instructions");
+  if (!p[5] && n[5]) out.push("photos");
+  return out;
+}
+
 /**
  * The page's "What changed" summary (Albert, 2026-11-25: "When a date changes; a little summary at the top page is
  * good"): one line per change, naming the job by the customer's first name and its day, against the same snapshot

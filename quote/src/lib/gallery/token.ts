@@ -61,3 +61,38 @@ export function galleryLink(companyCamUrl: string | null, pins: readonly string[
   const token = id ? galleryToken(id, pins) : null;
   return token && base && /^https:\/\//.test(base) ? `${base}/g/${token}` : null;
 }
+
+/**
+ * The crew link (Albert, 2026-12-10; vault `05_decisions/2026-12-10-crew-pages-app-and-airtable`): `/w/<installer>-<job>-<sig>`
+ * on the customer deployment, the Titan Team and Titan Projects ids (32 hex each) and an HMAC of both under its own
+ * `crew:` prefix, so a gallery or file signature never opens a crew page. One link per installer and job. Nothing is
+ * stored with it; the page itself is the Crew Pages row the run keeps current.
+ */
+export const CREW_TOKEN = /^([0-9a-f]{32})-([0-9a-f]{32})-([0-9a-f]{32})$/;
+const hex = (id: string) => id.replace(/-/g, "").toLowerCase();
+const signCrew = (k: string, member: string, project: string) => createHmac("sha256", k).update(`crew:${member}:${project}`).digest("hex").slice(0, LENGTH);
+
+export function crewToken(memberId: string, projectId: string): string | null {
+  const k = key();
+  const m = hex(memberId);
+  const p = hex(projectId);
+  if (!k || !/^[0-9a-f]{32}$/.test(m) || !/^[0-9a-f]{32}$/.test(p)) return null;
+  return `${m}-${p}-${signCrew(k, m, p)}`;
+}
+
+/** The installer and job a crew token names, or null when it isn't one this key signed. */
+export function crewRef(token: string): { memberId: string; projectId: string } | null {
+  const m = CREW_TOKEN.exec(token);
+  const k = key();
+  if (!m || !k) return null;
+  const a = Buffer.from(m[3]);
+  const b = Buffer.from(signCrew(k, m[1], m[2]));
+  return a.length === b.length && timingSafeEqual(a, b) ? { memberId: m[1], projectId: m[2] } : null;
+}
+
+/** The crew page's address, or null without the key or the customer deployment's https address. */
+export function crewLink(memberId: string, projectId: string): string | null {
+  const base = process.env.QUOTE_CUSTOMER_URL?.trim().replace(/\/+$/, "");
+  const token = crewToken(memberId, projectId);
+  return token && base && /^https:\/\//.test(base) ? `${base}/w/${token}` : null;
+}

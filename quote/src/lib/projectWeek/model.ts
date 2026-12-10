@@ -45,6 +45,8 @@ export type Member = {
   userIds?: string[];
   /** Titan Team → Project Week Status as read at the start of a run. */
   sendStatus?: string | null;
+  /** Titan Team → Crew Language (2026-12-10): the language of this installer's crew links. Empty is English. */
+  crewLanguage?: string | null;
 };
 
 export type Job = {
@@ -115,6 +117,11 @@ export type BoardJob = {
    * put those photos at the top.
    */
   photoLink?: string | null;
+  /**
+   * The crew link for this job (Albert, 2026-12-10; vault `05_decisions/2026-12-10-project-week-crew-link`): this job's
+   * own page for the crew, no pay. Set by the run once the page is saved; without one the line is left off.
+   */
+  crewLink?: string | null;
 };
 export type ReadyLine = { lineId: string; projectId: string; label: string; ended: string; amount: number; held: boolean };
 
@@ -383,6 +390,9 @@ const image = (uploadId: string) => ({ object: "block", type: "image", image: { 
 const plainBullet = (content: string, link?: string | null) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content, link) } });
 const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
 
+/** The crew line's label (Albert, 2026-12-10: "For your crew (no pay): <link>"). */
+export const CREW_LINE = "For your crew (no pay)";
+
 /** "3 photos to read first, at the top of your job photos" (Albert, 2026-12-10: "One pointer line"). */
 export const photoPointer = (n: number) => `${n === 1 ? "1 photo" : `${n} photos`} to read first, at the top of your job photos`;
 
@@ -433,7 +443,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
   // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
   let lastWeek: string | null = null;
-  b.jobs.forEach(({ job, payout, work, instructions, photoLink }, n) => {
+  b.jobs.forEach(({ job, payout, work, instructions, photoLink, crewLink }, n) => {
     const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
     if (wk !== null && wk !== lastWeek) {
       out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
@@ -453,6 +463,8 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     // your payout line"): a toggle, closed until tapped. No picture yet: a plain line.
     const pics = (images.get(job.id) ?? []).map(image);
     out.push(pics.length ? toggle("Your payout", payoutWords(payout), pics) : bullet("Your payout", payoutWords(payout)));
+    // The crew link (2026-12-10): the address itself, so it can be copied and pasted to the crew.
+    if (crewLink) out.push(bullet(CREW_LINE, crewLink, crewLink));
   });
   if (b.jobs.length) out.push(para(`${openEnded(b.week) ? "Total" : "Week total"}, confirmed: ${money(b.weekTotal)}${b.pending ? ` (plus ${b.pending} pending)` : ""}.`));
   out.push(divider(), heading(2, "Ready to be paid"));
