@@ -133,3 +133,36 @@ export async function embedFeedFor(companyCamUrl: string | null): Promise<string
     return null;
   }
 }
+
+/**
+ * The job's CompanyCam photos (id, description, tags), for Special Instructions on Installer Project Week (2026-12-10):
+ * read with the server's token on the key-gated run, so no quoter is signed in. Only the project the job links; null
+ * when there is none or CompanyCam doesn't answer. Called only from src/lib/projectWeek/run.ts.
+ */
+export async function instructionPhotosFor(companyCamUrl: string | null): Promise<CamPhoto[] | null> {
+  const id = projectIdOf(companyCamUrl);
+  if (!id || !companyCamConfigured()) return null;
+  try {
+    return (await Promise.race([projectPhotos(id), slow()])).photos;
+  } catch (e) {
+    console.error("instructionPhotosFor", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    return null;
+  }
+}
+
+/**
+ * One pinned photo as a JPEG for the installer's page (2026-12-10), the PM's marked-up copy when there is one (the
+ * markup is often the point), full size when small enough, else the web size. Only from an address CompanyCam's own answer gave for
+ * that photo, never one a browser sent. Null when neither is a JPEG under the limit. Called only from run.ts.
+ */
+export async function instructionPhotoJpeg(p: CamPhoto): Promise<Uint8Array | null> {
+  for (const uri of [p.full, p.web]) {
+    try {
+      const img = await imageBytes(uri);
+      if (img.bytes.length > 3 && img.bytes[0] === 0xff && img.bytes[1] === 0xd8 && img.bytes[2] === 0xff) return img.bytes;
+    } catch (e) {
+      console.error("instructionPhotoJpeg", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    }
+  }
+  return null;
+}

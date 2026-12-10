@@ -7,8 +7,8 @@ export type QuoteTab = "options" | "customer" | "send" | "chat";
 
 export const TAB_LABEL: Record<QuoteTab, string> = { options: "Options", customer: "Customer", send: "Send", chat: "Chat" };
 
-/** The job views (Rooms, Site sheet, Photos, Payouts) live on the Customer tab; everything else opens on Options. */
-const JOB_VIEWS = new Set(["rooms", "sheet", "photos", "payouts"]);
+/** The job views (Rooms, Site sheet, Photos, Payouts, Instructions) live on the Customer tab; everything else opens on Options. */
+const JOB_VIEWS = new Set(["rooms", "sheet", "photos", "payouts", "instructions"]);
 
 export function startTab(opt: string | undefined): QuoteTab {
   return opt && JOB_VIEWS.has(opt) ? "customer" : "options";

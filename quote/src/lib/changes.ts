@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-10",
+    kind: "new",
+    title: "Special instructions for installers",
+    details: [
+      "A new Instructions tab on each quote, beside Payouts. Add a note to any line the customer accepted, type your own items, and see the photos pinned for the installer. Each item can go to everyone on the job or to one installer.",
+      "On the Photos tab, tap Pin for installer under a photo to send it, with its description, to the installers. A photo tagged installer in CompanyCam is pinned for everyone.",
+      "The installer's Project Week page shows them word for word in a Special instructions dropdown under Work, and their text says how many jobs have some. A change shows in What changed at the top of their page. The customer never sees any of it.",
+    ],
+  },
+  {
     date: "2026-12-09",
     kind: "changed",
     title: "Receipts are numbered REC- instead of R-",

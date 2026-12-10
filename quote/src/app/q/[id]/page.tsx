@@ -15,6 +15,8 @@ import { JobDrawers } from "@/components/JobDrawers";
 import { CustomerCard } from "@/components/CustomerCard";
 import { LinkJob } from "@/components/LinkJob";
 import { PayoutCards } from "@/components/PayoutCards";
+import { SpecialInstructions } from "@/components/SpecialInstructions";
+import { hasInstructions, parseInstructions, scopeLines } from "@/lib/instructions/model";
 import { Rooms } from "@/components/Rooms";
 import { SiteSheetTab } from "@/components/SiteSheet";
 import { SendQuote } from "@/components/SendQuote";
@@ -89,6 +91,8 @@ export default async function QuotePage({
   const showPhotos = opt === "photos" && !customer && Boolean(camUrl);
   // The Payouts tab (2026-11-04): contractor payout cards, staff only (it shows what we pay).
   const showPayouts = opt === "payouts" && !customer;
+  // The Instructions tab (2026-12-10): Special Instructions for the installers' Project Week page, staff only.
+  const showInstructions = opt === "instructions" && !customer;
   const airtableUrl = airtableRecordUrl(T.versions, quote.id);
   // A quote with no GHL opportunity yet (Needs linking): offer the customer's jobs to link it to.
   const unlinked = quote.link && !quote.link.ghlOpportunityId ? quote.link : null;
@@ -152,6 +156,23 @@ export default async function QuotePage({
     ) : null;
   // CompanyCam is read only when the Photos tab is open, so it never slows a quote opening.
   const camPhotos = showPhotos ? await loadCompanyCam(camUrl) : null;
+  // Special Instructions (2026-12-10): the accepted scope's lines, Titan Team for "who it's for", and the job's photos.
+  const instructionsRaw = quote.link?.installerInstructions ?? "";
+  const instructionsStored = parseInstructions(instructionsRaw);
+  const [instrPayees, instrCam] = showInstructions && quote.link ? await Promise.all([payees ?? loadPayees(), camUrl ? loadCompanyCam(camUrl) : Promise.resolve(null)]) : [null, null];
+  const instructionsTab =
+    showInstructions && quote.link ? (
+      <SpecialInstructions
+        quoteRecordId={quote.link.quoteRecordId}
+        raw={instructionsRaw}
+        scope={loadedContract ? scopeLines(loadedContract.view) : []}
+        team={instrPayees?.ok ? instrPayees.team.map((p) => ({ id: p.id, name: p.name })) : []}
+        teamError={instrPayees && !instrPayees.ok ? instrPayees.message : null}
+        photos={instrCam?.ok ? instrCam.photos.map((p) => ({ id: p.id, thumb: p.thumb, description: p.description, tags: p.tags })) : null}
+        photosNote={!camUrl ? "This quote has no CompanyCam project linked yet, so there are no photos to pin." : instrCam && !instrCam.ok ? instrCam.message : null}
+        accepted={Boolean(loadedContract)}
+      />
+    ) : null;
 
   // Acceptance (2026-10-27): on a measured version out with the customer, accept with them or for them;
   // once accepted, what was agreed and where the hand-off to GHL and Notion stands. Staff only.
@@ -234,8 +255,14 @@ export default async function QuotePage({
                   <p className="empty">This version isn&apos;t attached to a quote in Airtable, so there is nowhere to keep payout cards.</p>
                 </section>
               )
+            ) : showInstructions ? (
+              instructionsTab ?? (
+                <section className="card">
+                  <p className="empty">This version isn&apos;t attached to a quote in Airtable, so there is nowhere to keep special instructions.</p>
+                </section>
+              )
             ) : showPhotos && camPhotos && camUrl ? (
-              <CompanyCamPhotos result={camPhotos} linkUrl={camUrl} />
+              <CompanyCamPhotos result={camPhotos} linkUrl={camUrl} pin={quote.link ? { quoteRecordId: quote.link.quoteRecordId, raw: instructionsRaw } : null} />
             ) : showSheet ? (
               quote.link && sheetCard ? (
                 <SiteSheetTab
@@ -269,7 +296,7 @@ export default async function QuotePage({
             ) : showAnalysis ? (
               <Analysis quote={quote} customer={customer} />
             ) : null;
-  const jobKey = showPayouts ? "payouts" : showPhotos ? "photos" : showSheet ? "sheet" : showRooms ? "rooms" : showAnalysis ? "analysis" : null;
+  const jobKey = showInstructions ? "instructions" : showPayouts ? "payouts" : showPhotos ? "photos" : showSheet ? "sheet" : showRooms ? "rooms" : showAnalysis ? "analysis" : null;
   // The same tabs beside the options, on both screens: staff only, Photos with a CompanyCam project, Analysis with options.
   const jobTabs = [
     ...(!customer
@@ -277,6 +304,7 @@ export default async function QuotePage({
           { key: "rooms", label: "Rooms", note: roomsLog.rooms.length > 0 ? String(roomsLog.rooms.length) : null },
           { key: "sheet", label: "Site sheet", note: sheetStored ? (sheetStored.checked ? "checked" : "to check") : null },
           { key: "payouts", label: "Payouts", note: payoutsStored && payoutsStored.cards.length > 0 ? String(payoutsStored.cards.length) : null },
+          { key: "instructions", label: "Instructions", note: hasInstructions(instructionsStored) ? String(Object.keys(instructionsStored.lines).length + instructionsStored.manual.length + instructionsStored.pins.length) : null },
           ...(camUrl ? [{ key: "photos", label: "Photos", note: null }] : []),
         ]
       : []),
@@ -352,7 +380,7 @@ export default async function QuotePage({
         {!customer && quote.link && (
           <JobDrawers
             rooms={{ quoteRecordId: quote.link.quoteRecordId, quoteNumber: quote.link.quoteNumber, raw: roomsRaw, savedLabel: roomsSaved, count: roomsLog.rooms.length }}
-            photos={camUrl ? { quoteRecordId: quote.link.quoteRecordId, linkUrl: camUrl } : null}
+            photos={camUrl ? { quoteRecordId: quote.link.quoteRecordId, linkUrl: camUrl, pinRaw: instructionsRaw } : null}
           />
         )}
         {!customer && quote.link?.ghlContactId && <ConversationDrawer contactId={quote.link.ghlContactId} />}

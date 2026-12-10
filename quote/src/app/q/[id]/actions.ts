@@ -4,7 +4,7 @@ import { acceptForCustomer, cancelAcceptance, retryHandoff, type CancelResult, t
 import { confirmAddress, createJobForQuote, linkToJob } from "@/lib/quotes/link";
 import { makeChange, type SaveResult } from "@/lib/quotes/save";
 import { saveRooms } from "@/lib/quotes/rooms";
-import { savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
+import { saveInstructions, savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
 import { companyFilesPick, emailCompanyFiles, type CompanyFilesPick, type CompanyFilesSent } from "@/lib/quotes/companyFiles";
@@ -119,6 +119,11 @@ export async function emailBillingAction(versionId: string, choice: BillingChoic
 /** Payout cards (2026-11-04): Quotes → Payouts, refused if it changed since the page opened. */
 export async function savePayoutsAction(quoteRecordId: string, seen: string, cards: unknown): Promise<SavePayoutsResult> {
   return savePayouts(String(quoteRecordId ?? ""), String(seen ?? ""), cards);
+}
+
+/** Special Instructions (2026-12-10): Quotes → Installer Instructions, refused if it changed since the page opened. */
+export async function saveInstructionsAction(quoteRecordId: string, seen: string, instructions: unknown): Promise<SavePayoutsResult> {
+  return saveInstructions(String(quoteRecordId ?? ""), String(seen ?? ""), instructions);
 }
 
 /** Create CompanyCam + folder (2026-11-16): starts Make's booked steps for this quote; the site is not confirmed. */

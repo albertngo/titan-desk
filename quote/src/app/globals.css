@@ -1632,6 +1632,30 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .cam-thumb.file { display: grid; place-items: center; font-size: 12px; color: var(--accent); cursor: pointer; }
 .cam-mark { position: absolute; left: 6px; bottom: 6px; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: rgba(20, 30, 45, .7); color: #fff; }
 .cam-tile figcaption { display: grid; gap: 3px; font-size: 12px; line-height: 1.4; min-width: 0; }
+/* Pin for installer (2026-12-10, Special Instructions). */
+.cam-pin { font: inherit; font-size: 11.5px; padding: 4px 10px; border-radius: 99px; border: 1px dashed var(--line-strong); background: var(--card); color: var(--fg-dim); cursor: pointer; justify-self: start; }
+.cam-pin:hover:not(:disabled) { border-style: solid; border-color: var(--accent); color: var(--accent); }
+.cam-pin.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.cam-pin:disabled { cursor: default; }
+/* The Instructions tab (2026-12-10). */
+.si-body { display: grid; gap: 18px; }
+.si-intro { font-size: 12.5px; line-height: 1.5; margin: 0; }
+.si-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
+.si-h { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--fg-dim); padding: 0; margin-bottom: 2px; }
+.si-empty { padding: 4px 0; margin: 0; }
+.si-lines, .si-manual, .si-photos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.si-line label { display: grid; gap: 5px; }
+.si-line-l { font-size: 13px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.si-line-l .faint { font-weight: 400; margin-right: 4px; }
+.si-text { width: 100%; resize: vertical; min-height: 34px; line-height: 1.45; }
+.si-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--card-2); display: grid; gap: 8px; }
+.si-item-f { display: flex; gap: 8px; align-items: center; }
+.si-who { flex: 1 1 auto; min-width: 0; }
+.si-photo { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; align-items: start; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--card-2); }
+.si-photo img, .si-photo-x { grid-row: span 2; width: 64px; height: 64px; object-fit: cover; border-radius: 6px; display: grid; place-items: center; font-size: 11px; color: var(--fg-faint); background: var(--head); }
+.si-photo-d { font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.si-photo .chip { justify-self: start; }
+.si-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .cam-meta { color: var(--fg-faint); }
 .cam-desc { color: var(--fg-dim); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cam-tags { display: flex; flex-wrap: wrap; gap: 4px; }

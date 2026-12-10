@@ -1,4 +1,5 @@
 import { dayLabel, firstName, type Board } from "./model";
+import { instructionsSig } from "@/lib/instructions/model";
 import { serializeWork } from "./work";
 
 /**
@@ -9,9 +10,11 @@ import { serializeWork } from "./work";
  *
  * The snapshot holds short fingerprints, never the address, scope or amount itself: a job's dates as dates, and
  * one hash each for its address, work and payout, and whether it had a photos link; plus the ready-to-pay line ids.
+ * Since 2026-12-10 a seventh slot, a hash of the job's Special Instructions as this installer sees them; a snapshot
+ * kept before then has no seventh slot, and a missing slot is never read as a change.
  */
 
-export type Snapshot = { v: 1; j: Record<string, [string, string, string, string, string, 0 | 1]>; r: string[] };
+export type Snapshot = { v: 1; j: Record<string, [string, string, string, string, string, 0 | 1, string?]>; r: string[] };
 
 /** A short, stable fingerprint (djb2, base 36). Not for security: only "same or not". */
 function hash(s: string): string {
@@ -23,9 +26,9 @@ const key = (id: string) => id.replace(/-/g, "").slice(0, 12);
 
 export function snapshotOf(b: Board): Snapshot {
   const j: Snapshot["j"] = {};
-  for (const { job, payout, work } of b.jobs) {
+  for (const { job, payout, work, instructions } of b.jobs) {
     const pay = payout.kind === "pending" ? "pending" : `${payout.kind}:${payout.amount}`;
-    j[key(job.id)] = [job.start ?? "", job.end ?? "", hash(`${job.street ?? ""}|${job.city ?? ""}`), work ? hash(serializeWork(work)) : "", hash(pay), job.shareLink ? 1 : 0];
+    j[key(job.id)] = [job.start ?? "", job.end ?? "", hash(`${job.street ?? ""}|${job.city ?? ""}`), work ? hash(serializeWork(work)) : "", hash(pay), job.shareLink ? 1 : 0, instructionsSig(instructions)];
   }
   return { v: 1, j, r: b.ready.filter((r) => !r.held).map((r) => key(r.lineId)) };
 }
@@ -42,7 +45,10 @@ export function parseSnapshot(raw: string | null | undefined): Snapshot | null {
 }
 
 /** The phrases, in this order, only those that apply. */
-export const CHANGE_PHRASES = ["Extra job", "Job removed", "Some dates changed", "Address changed", "Scope changed", "Payout updated", "Photos added", "Payment on the way"] as const;
+export const CHANGE_PHRASES = ["Extra job", "Job removed", "Some dates changed", "Address changed", "Scope changed", "Special instructions updated", "Payout updated", "Photos added", "Payment on the way"] as const;
+
+/** Special Instructions changed (2026-12-10): only when both snapshots carry the slot, so an older one never reads as a change. */
+const instructionsMoved = (p: Snapshot["j"][string], n: Snapshot["j"][string]) => p[6] !== undefined && n[6] !== undefined && p[6] !== n[6];
 
 export function changesSince(prev: Snapshot, now: Snapshot, today: string): string[] {
   const found = new Set<string>();
@@ -55,6 +61,7 @@ export function changesSince(prev: Snapshot, now: Snapshot, today: string): stri
     if (p[0] !== n[0] || p[1] !== n[1]) found.add("Some dates changed");
     if (p[2] !== n[2]) found.add("Address changed");
     if (p[3] !== n[3]) found.add("Scope changed");
+    if (instructionsMoved(p, n)) found.add("Special instructions updated");
     if (p[4] !== n[4]) found.add("Payout updated");
     if (!p[5] && n[5]) found.add("Photos added");
   }
@@ -87,6 +94,7 @@ export function changeDetails(prev: Snapshot, b: Board, today: string): string[]
     else if (p[1] !== n[1]) out.push(`${label(job)}: end date now ${day(n[1])}.`);
     if (p[2] !== n[2]) out.push(`${label(job)}: the address changed.`);
     if (p[3] !== n[3]) out.push(`${label(job)}: the scope changed.`);
+    if (instructionsMoved(p, n)) out.push(`${label(job)}: special instructions updated.`);
     if (p[4] !== n[4]) out.push(`${label(job)}: payout updated.`);
     if (!p[5] && n[5]) out.push(`${label(job)}: photos added.`);
   }

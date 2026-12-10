@@ -17,7 +17,7 @@ import { Rooms } from "./Rooms";
 
 type Side = "rooms" | "photos";
 type RoomsProps = { quoteRecordId: string; quoteNumber: string | null; raw: string; savedLabel: string | null; count: number };
-type PhotosProps = { quoteRecordId: string; linkUrl: string };
+type PhotosProps = { quoteRecordId: string; linkUrl: string; pinRaw?: string };
 
 export function JobDrawers({ rooms, photos }: { rooms: RoomsProps | null; photos: PhotosProps | null }) {
   const [open, setOpen] = useState<Side | null>(null);
@@ -95,7 +95,7 @@ export function JobDrawers({ rooms, photos }: { rooms: RoomsProps | null; photos
         <aside id="side-photos" className="side-panel" aria-label="Photos">
           {close}
           {cam ? (
-            <CompanyCamPhotos result={cam} linkUrl={photos.linkUrl} />
+            <CompanyCamPhotos result={cam} linkUrl={photos.linkUrl} pin={{ quoteRecordId: photos.quoteRecordId, raw: photos.pinRaw ?? "" }} />
           ) : (
             <section className="card">
               <div className="card-h">Photos</div>

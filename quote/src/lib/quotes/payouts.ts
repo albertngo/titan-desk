@@ -7,6 +7,7 @@ import { syncCardToProjectCosts } from "@/lib/notion/projectCosts";
 import { listTeam } from "@/lib/notion/team";
 import { payeeList, type Payee } from "@/lib/payout/team";
 import { runProjectWeek } from "@/lib/projectWeek/run";
+import { cleanInstructions, instructionsRaw, serializeInstructions } from "@/lib/instructions/model";
 import { str } from "./values";
 
 /**
@@ -53,6 +54,30 @@ export async function savePayouts(quoteRecordId: string, seen: string, input: un
     await updateRecord(T.quotes, quoteRecordId, { [QUOTE.payouts]: saved });
   } catch (e) {
     return { ok: false, message: `The payout cards weren't saved (${why(e)}). Try again.` };
+  }
+  return { ok: true, saved };
+}
+
+/**
+ * Special Instructions (Albert, 2026-12-10; vault `05_decisions/2026-12-10-special-instructions-panel`): the Instructions
+ * tab's line notes, manual items and photo pins, Quotes → Installer Instructions (JSON), compare-and-swap like the
+ * payout cards. Kept here, beside the cards, because both are what the installer is told. Staff-only: never on the
+ * customer copy. The Project Week run reads it on its next rebuild.
+ */
+const INSTRUCTIONS_CHANGED = "Someone else changed the special instructions on this quote since the page opened, so yours weren't saved. Copy what you changed, reload, and make it again.";
+
+export async function saveInstructions(quoteRecordId: string, seen: string, input: unknown): Promise<SavePayoutsResult> {
+  const email = await requireQuoter();
+  if (!REC_ID.test(quoteRecordId)) return gone;
+  const read = await readQuote(quoteRecordId);
+  if (!read.ok) return read;
+  const current = instructionsRaw(read.rec.fields[QUOTE.installerInstructions]);
+  if (current !== seen) return { ok: false, message: INSTRUCTIONS_CHANGED };
+  const saved = serializeInstructions(cleanInstructions(input), email, new Date().toISOString());
+  try {
+    await updateRecord(T.quotes, quoteRecordId, { [QUOTE.installerInstructions]: saved });
+  } catch (e) {
+    return { ok: false, message: `The special instructions weren't saved (${why(e)}). Try again.` };
   }
   return { ok: true, saved };
 }

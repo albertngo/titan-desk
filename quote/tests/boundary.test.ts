@@ -126,6 +126,8 @@ describe("Airtable boundary", () => {
       const keyed: string[] = rel === "lib/quotes/followup.ts" ? (text.match(/export async function (runAutoFollowUps|runRecheck)\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []) : [];
       // And (2026-11-24) the job's embed feed link for the key-gated Project Week run; only run.ts calls it (CompanyCam block).
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function embedFeedFor\(/g) ?? []));
+      // And (2026-12-10) Special Instructions' photos for the same run: the job's photo list and one pinned photo's JPEG.
+      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function (instructionPhotosFor|instructionPhotoJpeg)\(/g) ?? []));
       // And (2026-11-27) the automatic payment reminder, key-gated by the follow-ups' key (Payment requests block).
       if (rel === "lib/quotes/paymentRequest.ts") keyed.push(...(text.match(/export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []));
       expect(exported.length).toBeGreaterThan(0);
@@ -233,7 +235,9 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // The loader downloads only the addresses CompanyCam gave for a photo on the quote's own project.
     const loader = code(all.find((f) => f.rel === LOADER)!.text);
     // Since 2026-11-03 the original (shrunk on the server when large), then the small web copy as a last resort.
-    expect(loader.match(/imageBytes\(([^)]*)\)/g)?.sort()).toEqual(["imageBytes(p.plain.original)", "imageBytes(p.plain.web)"]);
+    expect(loader.match(/imageBytes\(([^)]*)\)/g)?.sort()).toEqual(["imageBytes(p.plain.original)", "imageBytes(p.plain.web)", "imageBytes(uri)"]);
+    // Special Instructions (2026-12-10): `uri` is only ever a pinned photo's own full or web address from CompanyCam's answer.
+    expect(loader).toMatch(/for \(const uri of \[p\.full, p\.web\]\) \{/);
   });
 
   it("is read live and stored nowhere, reached only from the loader, and the loader only from the quote page", () => {
@@ -245,6 +249,8 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/sitesheet.ts"]);
     expect(all.filter((f) => /\bembedFeedFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    // Special Instructions' photo reads (2026-12-10): key-gated like the embed feed, so only the run may call them.
+    expect(all.filter((f) => /\binstructionPhoto(sFor|Jpeg)\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
     // Staff only: the tab is never drawn in Customer view.
     expect(all.find((f) => f.rel === "app/q/[id]/page.tsx")!.text).toMatch(/const showPhotos = opt === "photos" && !customer/);
   });
@@ -1028,5 +1034,19 @@ describe("A +C/O credit's Lightspeed return (2026-12-06): its own hook and key, 
   it("is off until the Settings switch says so", () => {
     const text = code(all.find((f) => f.rel === "lib/quotes/coReturn.ts")!.text);
     expect(text).toMatch(/!coReturnConfigured\(\) \|\| !\(await settings\(\)\)\.lsCoReturns/);
+  });
+});
+
+describe("Special Instructions (2026-12-10)", () => {
+  it("only the payouts writer writes Quotes → Installer Instructions, compare-and-swap, as a quoter", () => {
+    const writers = all.filter((f) => /\bQUOTE\.installerInstructions\b/.test(code(f.text)) && /updateRecords?\(/.test(code(f.text))).map((f) => f.rel);
+    expect(writers).toEqual(["lib/quotes/payouts.ts"]);
+    const text = code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text);
+    expect(text).toMatch(/export async function saveInstructions\([^)]*\)[^{]*\{\s*const email = await requireQuoter\(\);/);
+    expect(text).toMatch(/if \(current !== seen\) return \{ ok: false, message: INSTRUCTIONS_CHANGED \};/);
+  });
+  it("never reaches the customer: the copy, the customer pages and the customer loader don't read it", () => {
+    for (const f of all.filter((f) => f.rel.startsWith("app/c/") || f.rel.startsWith("app/g/") || f.rel.startsWith("lib/send/") || f.rel === "lib/quotes/customer.ts"))
+      expect([f.rel, /installerInstructions|instructions\/model/.test(code(f.text))]).toEqual([f.rel, false]);
   });
 });

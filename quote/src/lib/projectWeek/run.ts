@@ -3,7 +3,9 @@ import { staffUrl } from "@/lib/accept/settings";
 import { appendBlocks, boardsParent, childrenOf, DS, downloadNotionFile, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg, type NotionBlock } from "@/lib/notion/payoutApi";
 import { sendDispatchMessage, dispatchConfigured } from "@/lib/make/client";
 import { galleryLink } from "@/lib/gallery/token";
-import { embedFeedFor } from "@/lib/quotes/companycam";
+import { embedFeedFor, instructionPhotoJpeg, instructionPhotosFor } from "@/lib/quotes/companycam";
+import { emptyInstructions } from "@/lib/instructions/model";
+import type { CamPhoto } from "@/lib/companycam/photos";
 import { changeDetails, changesSince, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
@@ -102,8 +104,11 @@ async function lastCardImage(lineId: string): Promise<Uint8Array | null> {
   return typeof url === "string" ? downloadNotionFile(url) : null;
 }
 
+/** The photos Special Instructions can show, by CompanyCam id, and their JPEGs once downloaded (one download per run). */
+type PhotoStore = { byId: Map<string, CamPhoto>; jpegs: Map<string, Uint8Array | null> };
+
 /** Rewrites the page: the new content goes on first, then the old is taken off, so it is never empty. */
-async function publish(board: Board, pageId: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<void> {
+async function publish(board: Board, pageId: string, cache: Map<string, Uint8Array | null>, now: Date, photos: PhotoStore): Promise<void> {
   const images = new Map<string, string[]>();
   for (const j of board.jobs) {
     const ids: string[] = [];
@@ -114,8 +119,18 @@ async function publish(board: Board, pageId: string, cache: Map<string, Uint8Arr
     }
     images.set(j.job.id, ids);
   }
+  // Special Instructions' photos (2026-12-10): each uploaded for this page; one that can't be fetched shows its words only.
+  const photoImages = new Map<string, string>();
+  for (const j of board.jobs)
+    for (const p of j.instructions?.photos ?? []) {
+      const cam = photos.byId.get(p.id);
+      if (!cam || photoImages.has(p.id)) continue;
+      if (!photos.jpegs.has(p.id)) photos.jpegs.set(p.id, await instructionPhotoJpeg(cam).catch(() => null));
+      const bytes = photos.jpegs.get(p.id);
+      if (bytes) photoImages.set(p.id, await uploadJpeg(bytes, `Instruction photo ${p.id}.jpg`));
+    }
   const old = await childrenOf(pageId);
-  await appendBlocks(pageId, boardBlocks(board, images, updatedLabel(now)));
+  await appendBlocks(pageId, boardBlocks(board, images, updatedLabel(now), photoImages));
   for (const b of old) await notionPayout("DELETE", `/blocks/${normalId(b.id)}`);
 }
 
@@ -172,6 +187,24 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
     }
     // No CompanyCam Link on the Titan Projects row: the job's quote's own link (2026-11-25).
     if (!j.camUrl && f?.camUrl) j.camUrl = f.camUrl;
+  }
+  // Special Instructions (2026-12-10): the quote's stored instructions and the job's CompanyCam photos (pins, and any
+  // photo tagged "installer"). A CompanyCam read that fails leaves the photos out; the rest still shows.
+  const photoStore: PhotoStore = { byId: new Map(), jpegs: new Map() };
+  const camJobs = weekJobs.filter((j) => j.camUrl);
+  for (let n = 0; n < camJobs.length; n += 4)
+    await Promise.all(
+      camJobs.slice(n, n + 4).map(async (j) => {
+        const list = await instructionPhotosFor(j.camUrl ?? null);
+        if (!list) return;
+        for (const p of list) photoStore.byId.set(p.id, p);
+        const f = facts.get(j.id.replace(/-/g, ""));
+        j.instructions = { data: f?.instructions ?? emptyInstructions(), scope: f?.scopeLines ?? [], photos: list };
+      }),
+    );
+  for (const j of weekJobs) {
+    const f = facts.get(j.id.replace(/-/g, ""));
+    if (!j.instructions && f?.instructions) j.instructions = { data: f.instructions, scope: f.scopeLines ?? [], photos: [] };
   }
   // The scope link: a pasted CCAM Share Link, else the app's own photo gallery (2026-11-25), else the embed feed if on.
   for (const j of weekJobs) if (!j.shareLink) j.shareLink = galleryLink(j.camUrl ?? null);
@@ -230,7 +263,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
         result.notes.push(`${member.name}'s page couldn't be made.`);
         continue;
       }
-      await publish(board, page.id, cache, now);
+      await publish(board, page.id, cache, now, photoStore);
       result.pages.push({ name: member.name, url: page.url });
       jobs = board.jobs.length;
       if (!send || !wantsText) continue;

@@ -1852,6 +1852,21 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Titan Projects row's CompanyCam Link and the customer address `QUOTE_CUSTOMER_URL`. Scope link order: a pasted CCAM
   Share Link, else this gallery, else the embed feed when `QUOTE_PROJECT_WEEK_EMBED` is `on`. Files:
   `src/lib/gallery/token.ts`, `src/lib/gallery/load.ts`, `src/app/g/[token]/page.tsx`; rule 2d.
+- **Special Instructions for installers (Albert, 2026-12-09/10; vault `05_decisions/2026-12-10-project-week-special-instructions`,
+  amended `2026-12-10-special-instructions-panel`).** Staff flag what an installer must know as they work the job; nothing
+  is pulled in automatically. Three sources, all in Quotes → Installer Instructions (JSON, `src/lib/instructions/model.ts`,
+  written only by `saveInstructions()` in `src/lib/quotes/payouts.ts`, compare-and-swap): a note per line of the accepted
+  scope (keyed by section, description and room, so a rebuilt contract keeps it; a note whose line has gone still shows),
+  manual items, and CompanyCam photo pins. The Instructions tab (`SpecialInstructions.tsx`) edits all three; the Photos
+  tab's "Pin for installer" adds a pin; a photo tagged `installer` in CompanyCam is pinned for everyone. Line notes are not
+  in the editor: an accepted version can't be saved there, and these change after the sale. Shared by default; a manual
+  item or pin can name one Titan Team installer, and only they see it. On Project Week: a closed toggle after Work,
+  "Special instructions (N)", grouped Quote / Photos / Manual, word for word, no author or date, hidden when N is 0; the
+  pinned photos uploaded to the page (full size when small enough, else web). The text adds "N jobs have special
+  instructions. Check your page." and never the words. A change shows in What changed and the SMS's What's new (a seventh
+  snapshot slot; a snapshot from before has none and never reads as a change). No automatic text. Never on the customer
+  copy, `/c/`, `/g/` (`tests/boundary.test.ts`). The run reads each week job's CompanyCam photos with the key-gated
+  `instructionPhotosFor()` / `instructionPhotoJpeg()` in `src/lib/quotes/companycam.ts`, called only from run.ts.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never

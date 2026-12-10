@@ -19,6 +19,7 @@
  *   to be paid stays on the project's end date ("After the whole project ends").
  */
 
+import { instructionsFor, type Instructions, type JobInstructions, type PhotoLike, type ScopeLine } from "@/lib/instructions/model";
 import { mergeWork, parseWork, workKind, workLines, type Work } from "./work";
 
 export type Member = {
@@ -73,6 +74,11 @@ export type Job = {
   deal?: string | null;
   /** Crew Schedule rows on this project (2026-12-02): a contractor's own dates when they differ from the project's. */
   crew?: CrewDates[];
+  /**
+   * Special Instructions (2026-12-10): the quote's stored instructions, the accepted scope's lines and the CompanyCam
+   * photos they can pin. Filtered per installer in buildBoard.
+   */
+  instructions?: { data: Pick<Instructions, "lines" | "manual" | "pins">; scope: ScopeLine[]; photos: PhotoLike[] } | null;
 };
 
 /** One Crew Schedule row, as Project Week reads it. */
@@ -97,7 +103,7 @@ export type OpenWorkOrder = { projectId: string; contractorIds: string[] };
 
 export type Payout = { kind: "final"; amount: number } | { kind: "partial"; amount: number } | { kind: "pending" };
 
-export type BoardJob = { job: Job; payout: Payout; cardLineIds: string[]; work: Work | null };
+export type BoardJob = { job: Job; payout: Payout; cardLineIds: string[]; work: Work | null; instructions?: JobInstructions | null };
 export type ReadyLine = { lineId: string; projectId: string; label: string; ended: string; amount: number; held: boolean };
 
 export type Board = {
@@ -253,6 +259,8 @@ export function buildBoard(input: { member: Member; week: Week; today: string; j
       cardLineIds: lines.filter((l) => l.projectId === job.id && l.fromCard && !l.paid).map((l) => l.id),
       // Albert, 2026-11-25 ("Card, else quote"): the installer's own card work once final, else the accepted quote's scope.
       work: lines.filter((l) => l.projectId === job.id && !l.paid).reduce<Work | null>((acc, l) => mergeWork(acc, parseWork(l.work)), null) ?? job.quoteScope ?? null,
+      // Special Instructions (2026-12-10): shared items, and only the ones targeted to this installer.
+      instructions: job.instructions ? instructionsFor(job.instructions.data, job.instructions.scope, job.instructions.photos, member.id) : null,
     }));
   const ready: ReadyLine[] = [];
   for (const l of lines) {
@@ -301,9 +309,12 @@ export function messageText(b: Board, link: string): string {
   if (b.pending) parts.push(`${b.pending} payout${b.pending === 1 ? "" : "s"} still pending`);
   const changes = b.changes == null ? "" : b.changes.length ? ` What's new: ${b.changes.join(", ")}.` : " No changes since your last update.";
   const ready = b.readyTotal > 0 && !(b.changes ?? []).includes("Payment on the way") ? `\n\nYour finished jobs are done and payment is on the way.` : "";
+  // Special Instructions (Albert, 2026-12-09: "Flag only"): a count here, the instructions themselves on the page.
+  const flagged = b.jobs.filter((j) => (j.instructions?.count ?? 0) > 0).length;
+  const instr = flagged ? `\n\n${flagged === 1 ? "1 job has" : `${flagged} jobs have`} special instructions. Check your page.` : "";
   return (
     `[Automated] Hello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
-    `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}\n\n` +
+    `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}${instr}\n\n` +
     `Your schedule, scope photos and payouts: ${link}`
   );
 }
@@ -357,12 +368,41 @@ const toggle = (label: string, value: string, children: object[]) => ({
 });
 const divider = () => ({ object: "block", type: "divider", divider: {} });
 const image = (uploadId: string) => ({ object: "block", type: "image", image: { type: "file_upload", file_upload: { id: uploadId } } });
+const plainBullet = (content: string) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content) } });
+const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
+
+/**
+ * The Special instructions toggle (Albert, 2026-12-09: "Toggle after Work", "Count in toggle label", "Verbatim, grouped"):
+ * closed until tapped, Quote / Photos / Manual, each word for word, no author or date. A photo shows its picture when
+ * one was uploaded, then its description, or "(no description)". None: no toggle at all. Pure.
+ */
+export function instructionBlocks(ins: JobInstructions | null | undefined, photoImages: Map<string, string> = new Map()): object[] {
+  if (!ins || !ins.count) return [];
+  const children: object[] = [];
+  if (ins.quote.length) children.push(groupHeading("Quote"), ...ins.quote.map((q) => plainBullet(`${q.label}: ${q.text}`)));
+  if (ins.photos.length) {
+    children.push(groupHeading("Photos"));
+    for (const p of ins.photos) {
+      const up = photoImages.get(p.id);
+      if (up) children.push(image(up));
+      children.push(plainBullet(p.description ?? "(no description)"));
+    }
+  }
+  if (ins.manual.length) children.push(groupHeading("Manual"), ...ins.manual.map(plainBullet));
+  return [
+    {
+      object: "block",
+      type: "toggle",
+      toggle: { rich_text: [{ type: "text", text: { content: `Special instructions (${ins.count})` }, annotations: { bold: true } }], children },
+    },
+  ];
+}
 
 /**
  * The page's content, rebuilt whole each time. `images` maps a job's id to the card pictures already uploaded for this
  * page. `updated` is a plain "Nov 24, 9:15 pm" from the caller.
  */
-export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string): object[] {
+export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string, photoImages: Map<string, string> = new Map()): object[] {
   const out: object[] = [
     heading(1, openEnded(b.week) ? "Your upcoming jobs" : `Project week: ${periodLabel(b.week)}`),
     para(`For ${firstName(b.member.name)} only. Updated ${updated}. This page updates itself when your schedule or payouts change.`),
@@ -384,7 +424,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
   // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
   let lastWeek: string | null = null;
-  b.jobs.forEach(({ job, payout, work }, n) => {
+  b.jobs.forEach(({ job, payout, work, instructions }, n) => {
     const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
     if (wk !== null && wk !== lastWeek) {
       out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
@@ -396,6 +436,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     if (job.phone) out.push(bullet("Customer phone", job.phone));
     if (job.type && !work) out.push(bullet("Type", job.type));
     if (work) out.push(bulletWith("Work", workKind(work, job.type), workLines(work).map((w) => bullet(w.label, w.text))));
+    out.push(...instructionBlocks(instructions, photoImages));
     out.push(bullet("Payment type", paymentTypeWords(job.deal)));
     out.push(job.shareLink ? bullet("Scope photos", "Open the job photos", job.shareLink) : bullet("Scope photos", "Scope link coming"));
     // The card pictures fold under the payout line (Albert, 2026-11-25: "make the card picture a dropdown from the

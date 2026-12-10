@@ -128,6 +128,8 @@ export type QuoteLink = {
   floorSheetPhotos?: { url: string; name: string }[];
   /** Quotes → Payouts (2026-11-04), exactly as stored; read with parsePayouts(). Absent reads as none. */
   payouts?: string;
+  /** Quotes → Installer Instructions (2026-12-10), exactly as stored; read with parseInstructions(). Absent reads as none. */
+  installerInstructions?: string;
 };
 
 /** A CompanyCam photo as the Site sheet tab's picker shows it (2026-11-03): no address it could be downloaded from. */

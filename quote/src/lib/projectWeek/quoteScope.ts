@@ -3,11 +3,19 @@ import { listRecords } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
 import { staffQuoteLink } from "@/lib/accept/settings";
 import { loadContract } from "@/lib/quotes/contract";
+import { hasInstructions, instructionsRaw, parseInstructions, scopeLines, type Instructions, type ScopeLine } from "@/lib/instructions/model";
 import { scopeFromCopy } from "./scope";
 import type { Work } from "./work";
 
 /** What the run takes from a week job's quote: its accepted scope, and its CompanyCam project link. */
-export type QuoteFacts = { scope: Work | null; camUrl: string | null; quoteLink?: string | null };
+export type QuoteFacts = {
+  scope: Work | null;
+  camUrl: string | null;
+  quoteLink?: string | null;
+  /** Special Instructions (2026-12-10): Quotes → Installer Instructions, and the accepted scope's lines they key to. */
+  instructions?: Instructions | null;
+  scopeLines?: ScopeLine[];
+};
 
 /**
  * For the Project Week run (key-gated, no one signed in): each week job's accepted-quote scope and, since 2026-11-25,
@@ -21,7 +29,7 @@ export async function quoteScopes(projectPageIds: string[]): Promise<Map<string,
   if (!hexes.length) return out;
   try {
     const found = await listRecords(T.quotes, {
-      fields: [QUOTE.notionProjectUrl, QUOTE.companyCamUrl, QUOTE.contractVersion, QUOTE.versions],
+      fields: [QUOTE.notionProjectUrl, QUOTE.companyCamUrl, QUOTE.contractVersion, QUOTE.versions, QUOTE.installerInstructions],
       filterByFormula: `OR(${hexes.map((h) => `FIND('${h}', LOWER(SUBSTITUTE({${QUOTE.notionProjectUrl}}, '-', '')))`).join(", ")})`,
     });
     for (const q of found) {
@@ -37,7 +45,9 @@ export async function quoteScopes(projectPageIds: string[]): Promise<Map<string,
       const versionIds = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
       const version = versionIds(q.fields[QUOTE.contractVersion])[0] ?? versionIds(q.fields[QUOTE.versions]).at(-1) ?? null;
       const quoteLink = version ? staffQuoteLink(version) : null;
-      if (scope || camUrl || quoteLink) out.set(hex, { scope, camUrl, quoteLink });
+      const stored = parseInstructions(instructionsRaw(q.fields[QUOTE.installerInstructions]));
+      const lines = contract ? scopeLines(contract.view) : [];
+      if (scope || camUrl || quoteLink || hasInstructions(stored)) out.set(hex, { scope, camUrl, quoteLink, instructions: stored, scopeLines: lines });
     }
   } catch (e) {
     console.error("project week quote scope", e instanceof Error ? e.message.slice(0, 200) : typeof e);
