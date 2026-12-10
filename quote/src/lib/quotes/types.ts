@@ -29,6 +29,8 @@ export type QuoteLine = LineInput & {
   materialCost?: number | null;
   /** Quote Lines → Typed Cost Source (2026-12-06): a typed line's note / source for its cost; staff only. */
   costSource?: string | null;
+  /** Quote Lines → Installer Note (2026-12-10): a note on this line for the installer; staff only. */
+  installerNote?: string | null;
   /** The Stair Item's Category (Quote Lines → Stair Category, 2026-10-28), for grouping the Stairs section; display only. */
   stairCategory?: string | null;
   /** The Stair Item's Customer Wording (Quote Lines → Stair Customer Wording, 2026-11-02): customer copy only. */

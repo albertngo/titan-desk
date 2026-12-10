@@ -22,6 +22,17 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-10",
+    kind: "new",
+    title: "Installer notes as you go, and a review before the week goes out",
+    details: [
+      "In the editor, every line now has an Installer note box under Note to client. It is for staff and the installer only and never goes to the customer. Once the customer accepts, the note shows already filled in on the Instructions tab.",
+      "Each payout card has a Note for the crew box. It is not printed on the card; it goes to that installer's special instructions.",
+      "The Instructions tab now lists everything in the order the installer reads it. Check it and press Save and mark reviewed. If anything changes afterwards it says Changed since reviewed, and the tab shows to review.",
+      "The job tabs now follow the work: Photos, Rooms, Site sheet, Payouts, Instructions. Sending Project Week still sends everything, and its notes list any job whose instructions weren't reviewed.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     kind: "changed",
     title: "Pinned photos go first in the installer's job photos",
     details: [

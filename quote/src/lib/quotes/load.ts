@@ -191,6 +191,7 @@ function toLine(r: AirtableRecord): QuoteLine {
     materialPrice: num(f[LINE.materialPrice]),
     materialCost: num(f[LINE.materialCost]),
     costSource: str(f[LINE.typedCostSource]),
+    installerNote: str(f[LINE.installerNote]),
     stairCategory: lookupText(f[LINE.stairCategory]),
     customerWording: lookupText(f[LINE.stairWording]),
     clientNote: str(f[LINE.clientNote]),

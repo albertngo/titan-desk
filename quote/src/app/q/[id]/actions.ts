@@ -122,8 +122,8 @@ export async function savePayoutsAction(quoteRecordId: string, seen: string, car
 }
 
 /** Special Instructions (2026-12-10): Quotes → Installer Instructions, refused if it changed since the page opened. */
-export async function saveInstructionsAction(quoteRecordId: string, seen: string, instructions: unknown): Promise<SavePayoutsResult> {
-  return saveInstructions(String(quoteRecordId ?? ""), String(seen ?? ""), instructions);
+export async function saveInstructionsAction(quoteRecordId: string, seen: string, instructions: unknown, review?: boolean): Promise<SavePayoutsResult> {
+  return saveInstructions(String(quoteRecordId ?? ""), String(seen ?? ""), instructions, review === true);
 }
 
 /** Create CompanyCam + folder (2026-11-16): starts Make's booked steps for this quote; the site is not confirmed. */

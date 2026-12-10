@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { changeDetails, changesSince, parseSnapshot, serializeSnapshot, snapshotOf } from "@/lib/projectWeek/changes";
 import { boardBlocks, buildBoard, instructionBlocks, photoPointer, messageText, nextWeek, type Job, type Member } from "@/lib/projectWeek/model";
 import {
+  contentSig,
+  crewNoteOf,
+  editorNotes,
+  reviewState,
+  serializeInstructions,
+  withCrewNote,
+  withEditorNotes,
   cleanInstructions,
   emptyInstructions,
   instructionsFor,
@@ -213,3 +220,48 @@ describe("on the Project Week page and in the text", () => {
     expect(changeDetails(old, after, today)).toEqual([]);
   });
 });
+
+describe("capture as you go, review on one screen (2026-12-10)", () => {
+  const scope = [
+    { key: "install|install laminate|living room", section: "Install", label: "Install laminate (Living room)" },
+    { key: "install|install laminate|bedroom", section: "Install", label: "Install laminate (Bedroom)" },
+  ];
+  const fromEditor = editorNotes(scope, [
+    { section: "Install", words: ["Install laminate"], area: "Living room", note: "Undercut the door jambs" },
+    { section: "Install", words: ["Something else"], area: null, note: "Not this one" },
+  ]);
+
+  it("matches an editor note to its accepted line by section, words and room", () => {
+    expect(fromEditor).toEqual({ "install|install laminate|living room": "Undercut the door jambs" });
+  });
+
+  it("lets the tab's own note win, and an emptied one stay off", () => {
+    const own = cleanInstructions({ lines: { "install|install laminate|living room": "Undercut, and keep the trim" } });
+    expect(withEditorNotes(own, fromEditor).lines["install|install laminate|living room"]).toBe("Undercut, and keep the trim");
+    const off = cleanInstructions({ cleared: ["install|install laminate|living room"] });
+    expect(withEditorNotes(off, fromEditor).lines).toEqual({});
+    expect(withEditorNotes(cleanInstructions({}), fromEditor).lines).toEqual(fromEditor);
+  });
+
+  it("reads reviewed until anything changes, and keeps the review through a parse", () => {
+    const i = withEditorNotes(cleanInstructions({ manual: [{ id: "m1", text: "Front door only" }] }), fromEditor);
+    const raw = serializeInstructions(cleanInstructions({ manual: [{ id: "m1", text: "Front door only" }] }), "pm@example.test", "2026-12-10T15:00:00Z", { by: "pm@example.test", at: "2026-12-10T15:00:00Z", sig: contentSig(i) });
+    const back = parseInstructions(raw);
+    expect(reviewState({ ...withEditorNotes(back, fromEditor), reviewed: back.reviewed })).toBe("reviewed");
+    expect(reviewState({ ...withEditorNotes(back, {}), reviewed: back.reviewed })).toBe("changed");
+    expect(reviewState({ ...back, reviewed: null })).toBe("never");
+    expect(reviewState(emptyInstructions())).toBe("empty");
+  });
+
+  it("keeps a payout card's note for the crew as that card's installer's own manual item", () => {
+    const base = cleanInstructions({ manual: [{ id: "m1", text: "Front door only" }] });
+    const set = withCrewNote(base, "card7", "Bring the long level", { id: A, name: "Alex" });
+    expect(set.manual).toEqual([
+      { id: "m1", text: "Front door only", installer: null },
+      { id: "crew-card7", text: "Bring the long level", installer: { id: AH, name: "Alex" } },
+    ]);
+    expect(crewNoteOf(set, "card7")).toBe("Bring the long level");
+    expect(withCrewNote(set, "card7", "  ", { id: A, name: "Alex" }).manual).toEqual(base.manual);
+  });
+});
+

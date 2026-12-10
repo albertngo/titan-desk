@@ -1878,6 +1878,20 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   read first, Scope photos is that signed app gallery even over a pasted CCAM Share Link (`BoardJob.photoLink`, set in
   run.ts); no pins and no tags: unchanged. In the Special instructions toggle the Photos group is one linked line,
   "N photos to read first, at the top of your job photos" (`photoPointer()`), counted as 1 in the toggle's N.
+- **Special instructions: capture as you go, review on one screen (Albert, 2026-12-10; vault
+  `05_decisions/2026-12-10-special-instructions-capture-then-review`, amending the two bullets above: "Pics -> quote ->
+  Payout -/ Special Instructions -> Send").** (1) Quote Lines → Installer Note (`LINE.installerNote`, staff only, any
+  line, copied forward with the line like Cost source; never in `lib/send/`, boundary test): the editor's "Installer note"
+  box. After acceptance `contractInstallerNotes()` in `src/lib/quotes/contract.ts` reads the notes on the contract's own
+  option lines (by the copy option's `ref`), and `editorNotes()` keys them to the accepted scope by section, words and
+  room. `withEditorNotes()` puts them under the tab's own notes: a note typed on the tab wins, and emptying a pre-filled
+  one records its key in the JSON's `cleared`, which keeps it off the installer's page. The run (`quoteScope.ts`) and the
+  tab use the same merge. (2) Each payout card has "Note for the crew" (`CrewNote.tsx`), never on the card picture: a manual item
+  `crew-<card id>` for that card's Titan Team person (`withCrewNote()`), saved through the same `saveInstructions()`. (3)
+  The Instructions tab lists Quote, Photos, Manual in the page's order; "Save and mark reviewed" stores `reviewed: {by, at,
+  sig}` with `contentSig()` of what the installers get, computed on the server with the editor notes; any later difference
+  reads "Changed since reviewed", and the job tab says "to review". (4) Nothing is held back: a send's run notes list jobs
+  whose instructions were never reviewed or changed since. (5) Job tabs: Photos, Rooms, Site sheet, Payouts, Instructions.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never

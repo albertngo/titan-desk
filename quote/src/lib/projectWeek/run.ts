@@ -210,6 +210,14 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const cache = new Map<string, Uint8Array | null>();
   const send = scope.kind === "all" || scope.kind === "one" || scope.kind === "weekly" || scope.kind === "headsup";
   if (send && !dispatchConfigured()) result.notes.push("Texts aren't switched on for this deployment; the pages were still updated.");
+  // Mark reviewed (2026-12-10): a send never holds anything back, it only says which jobs' instructions nobody checked
+  // since they last changed, so the office can look before the next one.
+  if (send)
+    for (const j of weekJobs) {
+      const r = facts.get(j.id.replace(/-/g, ""))?.review;
+      if (r === "never" || r === "changed")
+        result.notes.push(`${j.customer ?? "A job"}, ${j.city ?? "?"}: special instructions ${r === "never" ? "were never marked reviewed" : "changed since they were last reviewed"}. They went out as they are.`);
+    }
   // The send log (2026-11-25): each person's Titan Team row gets a status and a dated line per message (log.ts).
   const log: LogEntry[] = [];
   // What each person is sent this time, kept after a live text so the next one can say what changed (changes.ts).

@@ -1656,6 +1656,10 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .si-photo-d { font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .si-photo .chip { justify-self: start; }
 .si-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.si-foot .si-review { margin-right: auto; font-size: 13px; }
+.si-review-reviewed { color: #1f7a3d; }
+.si-review-changed, .si-review-never { color: #9a5b00; font-weight: 600; }
+.si-from { margin-left: 6px; font-size: 11px; }
 .cam-meta { color: var(--fg-faint); }
 .cam-desc { color: var(--fg-dim); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cam-tags { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2278,6 +2282,8 @@ table.items tr.sect.priv ~ tr:not(.sect) td { background: #f4f5f7; color: var(--
 .po-c-act > * { vertical-align: middle; }
 .po-move { width: 96px !important; margin-right: 4px; }
 .po-note textarea { min-height: 56px; }
+.po-crew { margin-top: 8px; }
+.po-crew-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; }
 .po-addcard { width: auto; max-width: 220px; }
 .po-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .po-why { font-size: 12.5px; }
@@ -3572,6 +3578,7 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .tm-src { resize: vertical; min-height: 44px; font: inherit; font-size: 13.5px; }
 .cost-src { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11.5px; }
 .cost-src .cell-in { flex: 1; min-width: 0; }
+.inst-note .faint { white-space: nowrap; }
 
 /* Company files by email (2026-12-07): the editor's popup, the Send card's ticks and the customer's at Accept share the list. */
 .fpicks { display: grid; gap: 6px; }

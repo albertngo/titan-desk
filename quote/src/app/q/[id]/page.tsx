@@ -16,7 +16,7 @@ import { CustomerCard } from "@/components/CustomerCard";
 import { LinkJob } from "@/components/LinkJob";
 import { PayoutCards } from "@/components/PayoutCards";
 import { SpecialInstructions } from "@/components/SpecialInstructions";
-import { hasInstructions, parseInstructions, scopeLines } from "@/lib/instructions/model";
+import { editorNotes, hasInstructions, parseInstructions, reviewState, scopeLines } from "@/lib/instructions/model";
 import { Rooms } from "@/components/Rooms";
 import { SiteSheetTab } from "@/components/SiteSheet";
 import { SendQuote } from "@/components/SendQuote";
@@ -26,7 +26,7 @@ import { airtableRecordUrl, T } from "@/lib/airtable/fields";
 import { requireQuoter } from "@/lib/auth";
 import { jobChoices } from "@/lib/quotes/link";
 import { billingState } from "@/lib/quotes/billing";
-import { loadContract } from "@/lib/quotes/contract";
+import { contractInstallerNotes, loadContract } from "@/lib/quotes/contract";
 import { contractParts } from "@/lib/contract/model";
 import { getQuote, getRateCard, measuredOutOf, otherVersionsOf, acceptedVersionOf, workingDraftOf } from "@/lib/quotes/load";
 import { EditorClient } from "@/components/editor/EditorClient";
@@ -148,6 +148,7 @@ export default async function QuotePage({
           date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" }),
         }}
         rateNames={[...new Set(payoutCard.rates.map((r) => r.contractor).filter(Boolean))].sort()}
+        instructionsRaw={quote.link.installerInstructions ?? ""}
         team={payees?.ok ? payees.team : []}
         teamError={payees && !payees.ok ? payees.message : null}
         camUrl={camUrl}
@@ -159,7 +160,10 @@ export default async function QuotePage({
   // Special Instructions (2026-12-10): the accepted scope's lines, Titan Team for "who it's for", and the job's photos.
   const instructionsRaw = quote.link?.installerInstructions ?? "";
   const instructionsStored = parseInstructions(instructionsRaw);
-  const [instrPayees, instrCam] = showInstructions && quote.link ? await Promise.all([payees ?? loadPayees(), camUrl ? loadCompanyCam(camUrl) : Promise.resolve(null)]) : [null, null];
+  const [instrPayees, instrCam, instrEditor] =
+    showInstructions && quote.link
+      ? await Promise.all([payees ?? loadPayees(), camUrl ? loadCompanyCam(camUrl) : Promise.resolve(null), loadedContract ? contractInstallerNotes(loadedContract) : Promise.resolve([])])
+      : [null, null, []];
   const instructionsTab =
     showInstructions && quote.link ? (
       <SpecialInstructions
@@ -171,6 +175,7 @@ export default async function QuotePage({
         photos={instrCam?.ok ? instrCam.photos.map((p) => ({ id: p.id, thumb: p.thumb, description: p.description, tags: p.tags })) : null}
         photosNote={!camUrl ? "This quote has no CompanyCam project linked yet, so there are no photos to pin." : instrCam && !instrCam.ok ? instrCam.message : null}
         accepted={Boolean(loadedContract)}
+        fromEditor={loadedContract ? editorNotes(scopeLines(loadedContract.view), instrEditor) : {}}
       />
     ) : null;
 
@@ -301,11 +306,20 @@ export default async function QuotePage({
   const jobTabs = [
     ...(!customer
       ? [
+          // In the order the job is worked (Albert, 2026-12-10: "Pics -> quote -> Payout -/ Special Instructions -> Send").
+          ...(camUrl ? [{ key: "photos", label: "Photos", note: null }] : []),
           { key: "rooms", label: "Rooms", note: roomsLog.rooms.length > 0 ? String(roomsLog.rooms.length) : null },
           { key: "sheet", label: "Site sheet", note: sheetStored ? (sheetStored.checked ? "checked" : "to check") : null },
           { key: "payouts", label: "Payouts", note: payoutsStored && payoutsStored.cards.length > 0 ? String(payoutsStored.cards.length) : null },
-          { key: "instructions", label: "Instructions", note: hasInstructions(instructionsStored) ? String(Object.keys(instructionsStored.lines).length + instructionsStored.manual.length + instructionsStored.pins.length) : null },
-          ...(camUrl ? [{ key: "photos", label: "Photos", note: null }] : []),
+          {
+            key: "instructions",
+            label: "Instructions",
+            note: ["never", "changed"].includes(reviewState(instructionsStored))
+              ? "to review"
+              : hasInstructions(instructionsStored)
+                ? String(Object.keys(instructionsStored.lines).length + instructionsStored.manual.length + instructionsStored.pins.length)
+                : null,
+          },
         ]
       : []),
     ...(quote.options.length > 0 ? [{ key: "analysis", label: "Analysis", note: null }] : []),

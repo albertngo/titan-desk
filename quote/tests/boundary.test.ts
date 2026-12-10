@@ -1047,6 +1047,10 @@ describe("Special Instructions (2026-12-10)", () => {
   });
   it("never reaches the customer: the copy, the customer pages and the customer loader don't read it", () => {
     for (const f of all.filter((f) => f.rel.startsWith("app/c/") || f.rel.startsWith("app/g/") || f.rel.startsWith("lib/send/") || f.rel === "lib/quotes/customer.ts"))
-      expect([f.rel, /installerInstructions|instructions\/model/.test(code(f.text))]).toEqual([f.rel, false]);
+      expect([f.rel, /installerInstructions|installerNote|instructions\/model/.test(code(f.text))]).toEqual([f.rel, false]);
+  });
+  it("a line's installer note (2026-12-10) is read only by the loader, the editor's save and the contract's note reader", () => {
+    const readers = all.filter((f) => /\bLINE\.installerNote\b/.test(code(f.text))).map((f) => f.rel).sort();
+    expect(readers).toEqual(["lib/quotes/contract.ts", "lib/quotes/load.ts", "lib/quotes/savePlan.ts"]);
   });
 });

@@ -29,11 +29,20 @@ export type Instructions = {
   lines: Record<string, string>;
   manual: ManualItem[];
   pins: PhotoPin[];
+  /**
+   * Scope keys whose editor note was emptied on the Instructions tab (2026-12-10): the editor's note stays on the line,
+   * and the installer doesn't get it. Absent on fields saved before.
+   */
+  cleared: string[];
   by: string | null;
   at: string | null;
+  /** Mark reviewed (2026-12-10): who, when, and `contentSig` of what they saw. Null = never reviewed. */
+  reviewed: Review | null;
 };
 
-export const emptyInstructions = (): Instructions => ({ v: 1, lines: {}, manual: [], pins: [], by: null, at: null });
+export type Review = { by: string; at: string; sig: string };
+
+export const emptyInstructions = (): Instructions => ({ v: 1, lines: {}, manual: [], pins: [], cleared: [], by: null, at: null, reviewed: null });
 
 /** The field as stored, a string either way. */
 export const instructionsRaw = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -55,7 +64,7 @@ function target(v: unknown): Target | null {
  * Cleans what the browser sent (or what was stored) into the one shape. Blank notes and items are dropped, text is
  * trimmed and capped, ids that aren't Titan Team ids are dropped (the item then shows to everyone on the job).
  */
-export function cleanInstructions(input: unknown): Omit<Instructions, "by" | "at"> {
+export function cleanInstructions(input: unknown): Omit<Instructions, "by" | "at" | "reviewed"> {
   const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const lines: Record<string, string> = {};
   if (o.lines && typeof o.lines === "object") {
@@ -87,7 +96,14 @@ export function cleanInstructions(input: unknown): Omit<Instructions, "by" | "at
     pinned.add(photoId);
     pins.push({ photoId, installer: target(r.installer) });
   }
-  return { v: 1, lines, manual, pins };
+  const cleared = [...new Set((Array.isArray(o.cleared) ? o.cleared : []).filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 300 && !(k in lines)))].slice(0, MAX_ITEMS);
+  return { v: 1, lines, manual, pins, cleared };
+}
+
+function review(v: unknown): Review | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  return typeof r.by === "string" && typeof r.at === "string" && typeof r.sig === "string" ? { by: r.by.slice(0, 200), at: r.at.slice(0, 40), sig: r.sig.slice(0, 40) } : null;
 }
 
 /** The stored field read back; anything the app didn't write reads as empty, never as an error. */
@@ -96,16 +112,39 @@ export function parseInstructions(raw: string | null | undefined): Instructions 
   try {
     const o = JSON.parse(raw) as Record<string, unknown>;
     if (!o || o.v !== 1) return emptyInstructions();
-    return { ...cleanInstructions(o), by: typeof o.by === "string" ? o.by : null, at: typeof o.at === "string" ? o.at : null };
+    return { ...cleanInstructions(o), by: typeof o.by === "string" ? o.by : null, at: typeof o.at === "string" ? o.at : null, reviewed: review(o.reviewed) };
   } catch {
     return emptyInstructions();
   }
 }
 
-export const serializeInstructions = (i: Omit<Instructions, "by" | "at">, by: string, at: string): string => JSON.stringify({ ...i, v: 1, by, at });
+export const serializeInstructions = (i: Omit<Instructions, "by" | "at" | "reviewed">, by: string, at: string, reviewed: Review | null = null): string =>
+  JSON.stringify({ ...i, v: 1, by, at, ...(reviewed ? { reviewed } : {}) });
 
 /** Whether anything is set at all. */
 export const hasInstructions = (i: Pick<Instructions, "lines" | "manual" | "pins">) => Object.keys(i.lines).length > 0 || i.manual.length > 0 || i.pins.length > 0;
+
+/* ---------- a payout card's note for the crew (2026-12-10) ---------- */
+
+/** The manual item a payout card's "Note for the crew" is kept as: one per card. */
+export const crewNoteId = (cardId: string) => `crew-${cardId.replace(/[^\w-]/g, "")}`.slice(0, 40);
+
+/** The card's note for the crew as it stands, or "". */
+export const crewNoteOf = (i: Pick<Instructions, "manual">, cardId: string) => i.manual.find((m) => m.id === crewNoteId(cardId))?.text ?? "";
+
+/**
+ * Sets (or, empty, removes) a card's note for the crew: a manual item for that card's installer alone (Albert,
+ * 2026-12-10: "a Note for the crew box on each payout card, saved as a manual instruction for that card's installer").
+ * Everything else is kept as it is.
+ */
+export function withCrewNote(i: Omit<Instructions, "by" | "at" | "reviewed">, cardId: string, text: string, installer: Target): Omit<Instructions, "by" | "at" | "reviewed"> {
+  const id = crewNoteId(cardId);
+  const t = text.trim();
+  const at = i.manual.findIndex((m) => m.id === id);
+  const manual = i.manual.filter((m) => m.id !== id);
+  if (t) manual.splice(at < 0 ? manual.length : at, 0, { id, text: t, installer });
+  return cleanInstructions({ ...i, manual });
+}
 
 /* ---------- the accepted scope's lines ---------- */
 
@@ -138,6 +177,64 @@ export function scopeLines(copy: CopyLike | null | undefined): ScopeLine[] {
       out.push({ key, section: s.name, label: note ? `${l.description.trim()} (${note})` : l.description.trim() });
     }
   return out;
+}
+
+/**
+ * An installer note typed on a line in the editor (2026-12-10, capture as you go): the line's section, the words it
+ * can be shown under (its override, its card description, a stair line's customer wording), its room and the note.
+ */
+export type SourceNote = { section: string | null; words: string[]; area: string | null; note: string };
+
+/**
+ * The editor's installer notes by scope key: a note goes to the accepted line with the same section, the same words and
+ * (when it has one) its room in the line's note. Several lines merged into one customer line keep each distinct note.
+ * A note saved on the Instructions tab wins over these (`withEditorNotes`). Pure.
+ */
+export function editorNotes(scope: ScopeLine[], sources: SourceNote[]): Record<string, string> {
+  const out: Record<string, string[]> = {};
+  const low = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+  for (const s of scope) {
+    const [section, description, note] = s.key.split("|");
+    for (const src of sources) {
+      const sec = low(src.section) === "unsorted" ? "other" : low(src.section);
+      if (sec !== section || !src.words.some((w) => low(w) === description)) continue;
+      if (low(src.area) && !(note ?? "").includes(low(src.area))) continue;
+      const list = (out[s.key] ??= []);
+      if (!list.includes(src.note)) list.push(src.note);
+    }
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join(" ").slice(0, MAX_TEXT)]));
+}
+
+/** Stored line notes over the editor's: the Instructions tab is the last word (an emptied note there stays empty). */
+export function withEditorNotes<I extends Pick<Instructions, "lines"> & { cleared?: string[] }>(i: I, fromEditor: Record<string, string>): I {
+  const lines = { ...fromEditor };
+  for (const k of i.cleared ?? []) delete lines[k];
+  return { ...i, lines: { ...lines, ...i.lines } };
+}
+
+const djb2 = (s: string) => {
+  let h = 5381;
+  for (let n = 0; n < s.length; n++) h = ((h << 5) + h + s.charCodeAt(n)) | 0;
+  return (h >>> 0).toString(36);
+};
+
+/**
+ * What Mark reviewed signs (2026-12-10): the instructions as the installers get them (line notes with the editor's
+ * merged in, manual items, pins and who each is for). Any change after a review makes it differ.
+ */
+export function contentSig(i: Pick<Instructions, "lines" | "manual" | "pins">): string {
+  if (!hasInstructions(i)) return "";
+  const lines = Object.entries(i.lines).sort(([a], [b]) => a.localeCompare(b));
+  return djb2(JSON.stringify([lines, i.manual.map((m) => [m.text, m.installer?.id ?? null]), i.pins.map((p) => [p.photoId, p.installer?.id ?? null])]));
+}
+
+/** "reviewed" (sig matches), "changed" (reviewed, then changed), "never" (has something, never reviewed), or "empty". */
+export function reviewState(i: Pick<Instructions, "lines" | "manual" | "pins" | "reviewed">): "reviewed" | "changed" | "never" | "empty" {
+  const sig = contentSig(i);
+  if (!sig) return "empty";
+  if (!i.reviewed) return "never";
+  return i.reviewed.sig === sig ? "reviewed" : "changed";
 }
 
 /* ---------- what one installer sees ---------- */
@@ -187,8 +284,5 @@ export function instructionsFor(i: Pick<Instructions, "lines" | "manual" | "pins
 /** A stable fingerprint of what an installer sees, for Project Week's "What changed" (not for security). */
 export function instructionsSig(j: JobInstructions | null | undefined): string {
   if (!j || !j.count) return "";
-  const s = JSON.stringify([j.quote.map((q) => [q.label, q.text]), j.photos.map((p) => [p.id, p.description]), j.manual]);
-  let h = 5381;
-  for (let n = 0; n < s.length; n++) h = ((h << 5) + h + s.charCodeAt(n)) | 0;
-  return (h >>> 0).toString(36);
+  return djb2(JSON.stringify([j.quote.map((q) => [q.label, q.text]), j.photos.map((p) => [p.id, p.description]), j.manual]));
 }

@@ -75,6 +75,12 @@ export type EditorLine = LineInput & {
    * the cost of the item they are quoting. Internal only"). Staff only; never in a customer copy. Absent = none.
    */
   costSource?: string;
+  /**
+   * Installer note (Albert, 2026-12-10; vault `05_decisions/2026-12-10-special-instructions-capture-then-review`): what
+   * the installer must know about this line, written while drafting. Staff only; never in a customer copy. Copied
+   * forward with the line. After acceptance the Instructions tab shows it pre-filled. Absent = none.
+   */
+  installerNote?: string;
 };
 
 export type EditorOption = {
@@ -1640,6 +1646,7 @@ export function fromQuote(quote: Quote): EditorQuote {
         ...(l.changeKind ? { changeKind: l.changeKind } : {}),
         ...(l.bought ? { bought: l.bought } : {}),
         ...(l.costSource ? { costSource: l.costSource } : {}),
+        ...(l.installerNote ? { installerNote: l.installerNote } : {}),
       })),
     })),
   };

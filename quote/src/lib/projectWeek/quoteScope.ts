@@ -2,8 +2,8 @@ import "server-only";
 import { listRecords } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
 import { staffQuoteLink } from "@/lib/accept/settings";
-import { loadContract } from "@/lib/quotes/contract";
-import { hasInstructions, instructionsRaw, parseInstructions, scopeLines, type Instructions, type ScopeLine } from "@/lib/instructions/model";
+import { contractInstallerNotes, loadContract } from "@/lib/quotes/contract";
+import { editorNotes, hasInstructions, instructionsRaw, parseInstructions, reviewState, scopeLines, withEditorNotes, type Instructions, type ScopeLine } from "@/lib/instructions/model";
 import { scopeFromCopy } from "./scope";
 import type { Work } from "./work";
 
@@ -15,6 +15,8 @@ export type QuoteFacts = {
   /** Special Instructions (2026-12-10): Quotes → Installer Instructions, and the accepted scope's lines they key to. */
   instructions?: Instructions | null;
   scopeLines?: ScopeLine[];
+  /** Mark reviewed (2026-12-10): whether what the installers get was reviewed as it stands. */
+  review?: ReturnType<typeof reviewState>;
 };
 
 /**
@@ -45,9 +47,11 @@ export async function quoteScopes(projectPageIds: string[]): Promise<Map<string,
       const versionIds = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
       const version = versionIds(q.fields[QUOTE.contractVersion])[0] ?? versionIds(q.fields[QUOTE.versions]).at(-1) ?? null;
       const quoteLink = version ? staffQuoteLink(version) : null;
-      const stored = parseInstructions(instructionsRaw(q.fields[QUOTE.installerInstructions]));
       const lines = contract ? scopeLines(contract.view) : [];
-      if (scope || camUrl || quoteLink || hasInstructions(stored)) out.set(hex, { scope, camUrl, quoteLink, instructions: stored, scopeLines: lines });
+      // The editor's installer notes under the tab's own (2026-12-10, capture as you go).
+      const fromEditor = contract ? editorNotes(lines, await contractInstallerNotes(contract)) : {};
+      const stored = withEditorNotes(parseInstructions(instructionsRaw(q.fields[QUOTE.installerInstructions])), fromEditor);
+      if (scope || camUrl || quoteLink || hasInstructions(stored)) out.set(hex, { scope, camUrl, quoteLink, instructions: stored, scopeLines: lines, review: reviewState(stored) });
     }
   } catch (e) {
     console.error("project week quote scope", e instanceof Error ? e.message.slice(0, 200) : typeof e);

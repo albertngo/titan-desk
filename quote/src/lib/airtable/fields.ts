@@ -312,6 +312,8 @@ export const LINE = {
   typedContractor: "fldPRVsC1WKDMt0s7",
   /** 2026-12-06 (Albert): a typed line's note / source for its cost (long text). Staff only, never in a customer copy. */
   typedCostSource: "fldkeeUMuPFRQ61j9",
+  /** Installer Note (2026-12-10, Special Instructions): a staff-only note on the line for the installer; never in a customer copy. */
+  installerNote: "fldhAZfkmdF6DowGE",
   /** 2026-10-20: the Stair Profiles row a preliminary's staircase line was priced from. */
   stairProfile: "fldx3bE8kRnoGRRwu",
   /** 2026-11-01: a typed line on a sent quote, matched to or saved as a Rate Card / Stair Items row for review. App-written. */
