@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeDetails, changesSince, parseSnapshot, serializeSnapshot, snapshotOf } from "@/lib/projectWeek/changes";
-import { boardBlocks, buildBoard, instructionBlocks, messageText, nextWeek, type Job, type Member } from "@/lib/projectWeek/model";
+import { boardBlocks, buildBoard, instructionBlocks, photoPointer, messageText, nextWeek, type Job, type Member } from "@/lib/projectWeek/model";
 import {
   cleanInstructions,
   emptyInstructions,
@@ -104,7 +104,11 @@ describe("what one installer sees", () => {
     expect(b.manual).toEqual(["Use the front door"]);
     expect(a.photos.map((p) => p.id)).toEqual(["1", "3"]);
     expect(b.photos).toEqual([{ id: "1", description: "Cracked subfloor by the fridge" }, { id: "2", description: null }, { id: "3", description: "Tagged one" }]);
-    expect(a.count).toBe(3 + 2 + 2);
+    // Photos count as one: the page has one pointer line for them (2026-12-10).
+    expect(a.count).toBe(3 + 1 + 2);
+    // The link carries only this installer's own pins; tagged photos the gallery finds itself.
+    expect(a.pinIds).toEqual(["1"]);
+    expect(b.pinIds).toEqual(["1", "2"]);
   });
 
   it("treats an installer tag as a pin for everyone, and shows a tagged and pinned photo once", () => {
@@ -145,7 +149,7 @@ describe("on the Project Week page and in the text", () => {
 
   it("is a closed toggle after Work, labelled with its count, grouped and word for word", () => {
     const a = board(member(A, "Alex One"), [withInstr]);
-    const blocks = instructionBlocks(a.jobs[0].instructions, new Map([["9", "upload-1"]]));
+    const blocks = instructionBlocks(a.jobs[0].instructions, "https://g.test/g/1-abc");
     expect(blocks).toHaveLength(1);
     const text = JSON.stringify(blocks);
     expect(text).toContain('"type":"toggle"');
@@ -153,8 +157,11 @@ describe("on the Project Week page and in the text", () => {
     expect(text).toContain('"content":"Photos"');
     expect(text).toContain('"content":"Manual"');
     expect(text).not.toContain('"content":"Quote"');
-    expect(text).toContain("upload-1");
-    expect(text).toContain("Gas line here");
+    // One pointer line, linked to the gallery; the photo and its note are there, not on the page.
+    expect(text).toContain("1 photo to read first, at the top of your job photos");
+    expect(text).toContain("https://g.test/g/1-abc");
+    expect(text).not.toContain("Gas line here");
+    expect(text).not.toContain('"type":"image"');
     expect(text).toContain("Alex only item");
     const page = JSON.stringify(boardBlocks(a, new Map(), "now"));
     expect(page.indexOf("Special instructions (3)")).toBeLessThan(page.indexOf("Payment type"));
@@ -169,11 +176,18 @@ describe("on the Project Week page and in the text", () => {
     expect(JSON.stringify(boardBlocks(b, new Map(), "now"))).toContain("Special instructions (2)");
   });
 
-  it("shows a photo with no picture uploaded as its words only, and no description as (no description)", () => {
-    const j = job(J1, { instructions: { data: cleanInstructions({ pins: [{ photoId: "5" }] }), scope: [], photos: [{ id: "5", description: null, tags: [] }] } });
-    const text = JSON.stringify(boardBlocks(board(member(A, "Alex One"), [j]), new Map(), "now"));
-    expect(text).toContain("(no description)");
+  it("points Scope photos at the pinned gallery when there are photos to read first, else keeps the pasted link", () => {
+    expect(photoPointer(3)).toBe("3 photos to read first, at the top of your job photos");
+    const pinned = job(J1, { shareLink: "https://ccam.test/share", instructions: { data: cleanInstructions({ pins: [{ photoId: "5" }] }), scope: [], photos: [{ id: "5", description: null, tags: [] }] } });
+    const a = board(member(A, "Alex One"), [pinned]);
+    a.jobs[0].photoLink = "https://quote.test/g/123~5-sig";
+    const text = JSON.stringify(boardBlocks(a, new Map(), "now"));
+    expect(text).not.toContain("https://ccam.test/share");
+    expect(text.split("https://quote.test/g/123~5-sig").length - 1).toBe(2);
     expect(text).not.toContain('"type":"image"');
+    // No photos to read first: the pasted CompanyCam link, as before.
+    const plain = JSON.stringify(boardBlocks(board(member(A, "Alex One"), [job(J2, { shareLink: "https://ccam.test/share" })]), new Map(), "now"));
+    expect(plain).toContain("https://ccam.test/share");
   });
 
   it("flags the count of jobs in the text, never the instructions themselves", () => {

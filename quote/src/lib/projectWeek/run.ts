@@ -3,9 +3,8 @@ import { staffUrl } from "@/lib/accept/settings";
 import { appendBlocks, boardsParent, childrenOf, DS, downloadNotionFile, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg, type NotionBlock } from "@/lib/notion/payoutApi";
 import { sendDispatchMessage, dispatchConfigured } from "@/lib/make/client";
 import { galleryLink } from "@/lib/gallery/token";
-import { embedFeedFor, instructionPhotoJpeg, instructionPhotosFor } from "@/lib/quotes/companycam";
+import { embedFeedFor, instructionPhotosFor } from "@/lib/quotes/companycam";
 import { emptyInstructions } from "@/lib/instructions/model";
-import type { CamPhoto } from "@/lib/companycam/photos";
 import { changeDetails, changesSince, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
@@ -104,11 +103,8 @@ async function lastCardImage(lineId: string): Promise<Uint8Array | null> {
   return typeof url === "string" ? downloadNotionFile(url) : null;
 }
 
-/** The photos Special Instructions can show, by CompanyCam id, and their JPEGs once downloaded (one download per run). */
-type PhotoStore = { byId: Map<string, CamPhoto>; jpegs: Map<string, Uint8Array | null> };
-
 /** Rewrites the page: the new content goes on first, then the old is taken off, so it is never empty. */
-async function publish(board: Board, pageId: string, cache: Map<string, Uint8Array | null>, now: Date, photos: PhotoStore): Promise<void> {
+async function publish(board: Board, pageId: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<void> {
   const images = new Map<string, string[]>();
   for (const j of board.jobs) {
     const ids: string[] = [];
@@ -119,18 +115,8 @@ async function publish(board: Board, pageId: string, cache: Map<string, Uint8Arr
     }
     images.set(j.job.id, ids);
   }
-  // Special Instructions' photos (2026-12-10): each uploaded for this page; one that can't be fetched shows its words only.
-  const photoImages = new Map<string, string>();
-  for (const j of board.jobs)
-    for (const p of j.instructions?.photos ?? []) {
-      const cam = photos.byId.get(p.id);
-      if (!cam || photoImages.has(p.id)) continue;
-      if (!photos.jpegs.has(p.id)) photos.jpegs.set(p.id, await instructionPhotoJpeg(cam).catch(() => null));
-      const bytes = photos.jpegs.get(p.id);
-      if (bytes) photoImages.set(p.id, await uploadJpeg(bytes, `Instruction photo ${p.id}.jpg`));
-    }
   const old = await childrenOf(pageId);
-  await appendBlocks(pageId, boardBlocks(board, images, updatedLabel(now), photoImages));
+  await appendBlocks(pageId, boardBlocks(board, images, updatedLabel(now)));
   for (const b of old) await notionPayout("DELETE", `/blocks/${normalId(b.id)}`);
 }
 
@@ -190,14 +176,12 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   }
   // Special Instructions (2026-12-10): the quote's stored instructions and the job's CompanyCam photos (pins, and any
   // photo tagged "installer"). A CompanyCam read that fails leaves the photos out; the rest still shows.
-  const photoStore: PhotoStore = { byId: new Map(), jpegs: new Map() };
   const camJobs = weekJobs.filter((j) => j.camUrl);
   for (let n = 0; n < camJobs.length; n += 4)
     await Promise.all(
       camJobs.slice(n, n + 4).map(async (j) => {
         const list = await instructionPhotosFor(j.camUrl ?? null);
         if (!list) return;
-        for (const p of list) photoStore.byId.set(p.id, p);
         const f = facts.get(j.id.replace(/-/g, ""));
         j.instructions = { data: f?.instructions ?? emptyInstructions(), scope: f?.scopeLines ?? [], photos: list };
       }),
@@ -235,6 +219,9 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
     const manual = (reason: string) => log.push({ memberId: member.id, name: member.name, status: "Needs Manual", channel: "None", test: !sendsLive(), jobs, reason });
     try {
       const board = buildBoard({ member, week, today, jobs: weekJobs, projects, lines, openWorkOrders: workOrders });
+      // Photos to read first (2026-12-10): Scope photos becomes the app gallery signed with this installer's own pins,
+      // even over a pasted CCAM Share Link. No key or customer address: the link stays as it was.
+      for (const bj of board.jobs) if (bj.instructions?.photos.length) bj.photoLink = galleryLink(bj.job.camUrl ?? null, bj.instructions.pinIds);
       // Against the last live text (changes.ts): the text's What's new and the page's What changed box.
       const snap = snapshotOf(board);
       const prev = parseSnapshot(member.lastSent);
@@ -263,7 +250,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
         result.notes.push(`${member.name}'s page couldn't be made.`);
         continue;
       }
-      await publish(board, page.id, cache, now, photoStore);
+      await publish(board, page.id, cache, now);
       result.pages.push({ name: member.name, url: page.url });
       jobs = board.jobs.length;
       if (!send || !wantsText) continue;

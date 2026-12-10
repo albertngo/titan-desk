@@ -13,7 +13,8 @@ import type { CompanyCamResult } from "@/lib/quotes/companycam";
  * tagging or describing a photo stays there ("Open in CompanyCam" in the header).
  *
  * Pin for installer (2026-12-10, Special Instructions): with `pin`, each photo has a pin that adds it, with its
- * description, to the installers' Project Week page (Quotes → Installer Instructions, saved at once, compare-and-swap).
+ * description, to the top of the installers' job photos (Quotes → Installer Instructions, saved at once, compare-and-swap;
+ * since 2026-12-10 "First in the gallery": the gallery shows it first, the Project Week page has one line pointing there).
  * Who it goes to is set on the Instructions tab. A photo tagged "installer" in CompanyCam is already pinned for everyone.
  */
 export function CompanyCamPhotos({ result, linkUrl, pin }: { result: CompanyCamResult; linkUrl: string; pin?: { quoteRecordId: string; raw: string } | null }) {
@@ -148,7 +149,7 @@ function Tile({ p, onOpen, pin }: { p: CamPhoto; onOpen: () => void; pin: PinSta
           className={`cam-pin${pin.on ? " on" : ""}`}
           aria-pressed={pin.on}
           disabled={pin.busy || pin.tagged}
-          title={pin.tagged ? "Tagged installer in CompanyCam: every installer on the job sees it" : pin.on ? "Pinned for the installer. Tap to unpin" : "Pin for the installer's Project Week page"}
+          title={pin.tagged ? "Tagged installer in CompanyCam: first in every installer's job photos" : pin.on ? "Pinned for the installer. Tap to unpin" : "Put first in the installer's job photos, with its description"}
           onClick={pin.toggle}
         >
           {pin.on ? "✓ Pinned for installer" : "Pin for installer"}

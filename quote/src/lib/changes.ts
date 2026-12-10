@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-10",
+    kind: "changed",
+    title: "Pinned photos go first in the installer's job photos",
+    details: [
+      "A photo pinned for the installer (or tagged installer in CompanyCam) now sits at the top of their job photos, under Read this first, with its description. The rest follow below.",
+      "Their Project Week page no longer copies the pictures in. The Special instructions dropdown has one line, for example 3 photos to read first, that opens them, and Scope photos opens the same page even if a CompanyCam share link was pasted.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     kind: "new",
     title: "Special instructions for installers",
     details: [

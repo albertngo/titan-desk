@@ -202,7 +202,7 @@ export function SpecialInstructions({
 
         <fieldset className="si-set" disabled={saving}>
           <legend className="si-h">Photos</legend>
-          <p className="faint si-intro">Pin a photo on the Photos tab, or tag it &ldquo;installer&rdquo; in CompanyCam. Its description goes with it.</p>
+          <p className="faint si-intro">Pin a photo on the Photos tab, or tag it &ldquo;installer&rdquo; in CompanyCam. It goes first in the installer&apos;s job photos with its description, and their page points to it.</p>
           {photosNote && <p className="banner warn">{photosNote}</p>}
           {pins.length === 0 && tagged.length === 0 ? (
             <p className="empty si-empty">No photos pinned.</p>

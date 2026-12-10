@@ -12,6 +12,8 @@
  * job, by their Titan Team row id; the others don't see it. A CompanyCam tag `installer` pins a photo for everyone.
  */
 
+import { taggedForInstaller } from "@/lib/companycam/photos";
+
 export const MAX_TEXT = 1000;
 export const MAX_ITEMS = 50;
 
@@ -143,13 +145,20 @@ export function scopeLines(copy: CopyLike | null | undefined): ScopeLine[] {
 /** A CompanyCam photo as this needs it (companycam/photos.ts's CamPhoto). */
 export type PhotoLike = { id: string; description: string | null; tags: string[] };
 
-/** A photo tagged `installer` in CompanyCam (case and spacing aside): pinned for everyone on the job. */
-export const taggedForInstaller = (p: Pick<PhotoLike, "tags">) => p.tags.some((t) => t.trim().toLowerCase() === "installer");
+/** A photo tagged `installer` in CompanyCam: read first by everyone on the job. One test, shared with the gallery. */
+export { taggedForInstaller };
 
 export type JobInstructions = {
   quote: { label: string; text: string }[];
+  /** Every photo this installer reads first (pinned for them or tagged), in CompanyCam's order. */
   photos: { id: string; description: string | null }[];
+  /**
+   * The pinned ones only, for the signed gallery link (2026-12-10): the gallery finds tagged photos itself. Only photos
+   * still on the project, so a deleted photo never rides in a link.
+   */
+  pinIds: string[];
   manual: string[];
+  /** Line notes + manual items + 1 for the photo pointer line when there are photos (Albert: "One pointer line"). */
   count: number;
 };
 
@@ -168,9 +177,11 @@ export function instructionsFor(i: Pick<Instructions, "lines" | "manual" | "pins
     .sort(([a], [b]) => (order.get(a) ?? 1e6) - (order.get(b) ?? 1e6))
     .map(([key, t]) => ({ label: labels.get(key) ?? key.split("|")[1] ?? "Line", text: t }));
   const pinnedForMe = new Set(i.pins.filter((p) => forMe(p.installer, memberId)).map((p) => p.photoId));
-  const shown = photos.filter((p) => pinnedForMe.has(p.id) || taggedForInstaller(p)).map((p) => ({ id: p.id, description: p.description?.trim() || null }));
+  const first = photos.filter((p) => pinnedForMe.has(p.id) || taggedForInstaller(p));
+  const shown = first.map((p) => ({ id: p.id, description: p.description?.trim() || null }));
+  const pinIds = first.filter((p) => pinnedForMe.has(p.id) && !taggedForInstaller(p)).map((p) => p.id);
   const manual = i.manual.filter((m) => forMe(m.installer, memberId)).map((m) => m.text);
-  return { quote, photos: shown, manual, count: quote.length + shown.length + manual.length };
+  return { quote, photos: shown, pinIds, manual, count: quote.length + (shown.length ? 1 : 0) + manual.length };
 }
 
 /** A stable fingerprint of what an installer sees, for Project Week's "What changed" (not for security). */

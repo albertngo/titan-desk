@@ -126,8 +126,8 @@ describe("Airtable boundary", () => {
       const keyed: string[] = rel === "lib/quotes/followup.ts" ? (text.match(/export async function (runAutoFollowUps|runRecheck)\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []) : [];
       // And (2026-11-24) the job's embed feed link for the key-gated Project Week run; only run.ts calls it (CompanyCam block).
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function embedFeedFor\(/g) ?? []));
-      // And (2026-12-10) Special Instructions' photos for the same run: the job's photo list and one pinned photo's JPEG.
-      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function (instructionPhotosFor|instructionPhotoJpeg)\(/g) ?? []));
+      // And (2026-12-10) Special Instructions' photo list for the same run (ids, tags and notes; no image download).
+      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function instructionPhotosFor\(/g) ?? []));
       // And (2026-11-27) the automatic payment reminder, key-gated by the follow-ups' key (Payment requests block).
       if (rel === "lib/quotes/paymentRequest.ts") keyed.push(...(text.match(/export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []));
       expect(exported.length).toBeGreaterThan(0);
@@ -235,9 +235,7 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // The loader downloads only the addresses CompanyCam gave for a photo on the quote's own project.
     const loader = code(all.find((f) => f.rel === LOADER)!.text);
     // Since 2026-11-03 the original (shrunk on the server when large), then the small web copy as a last resort.
-    expect(loader.match(/imageBytes\(([^)]*)\)/g)?.sort()).toEqual(["imageBytes(p.plain.original)", "imageBytes(p.plain.web)", "imageBytes(uri)"]);
-    // Special Instructions (2026-12-10): `uri` is only ever a pinned photo's own full or web address from CompanyCam's answer.
-    expect(loader).toMatch(/for \(const uri of \[p\.full, p\.web\]\) \{/);
+    expect(loader.match(/imageBytes\(([^)]*)\)/g)?.sort()).toEqual(["imageBytes(p.plain.original)", "imageBytes(p.plain.web)"]);
   });
 
   it("is read live and stored nowhere, reached only from the loader, and the loader only from the quote page", () => {
@@ -249,8 +247,10 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/sitesheet.ts"]);
     expect(all.filter((f) => /\bembedFeedFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
-    // Special Instructions' photo reads (2026-12-10): key-gated like the embed feed, so only the run may call them.
-    expect(all.filter((f) => /\binstructionPhoto(sFor|Jpeg)\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    // Special Instructions' photo list (2026-12-10): key-gated like the embed feed, so only the run may call it. Pinned
+    // photos are never downloaded or put on a Notion page (Albert, same day: "First in the gallery").
+    expect(all.filter((f) => /\binstructionPhotosFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /instructionPhotoJpeg/.test(f.text)).map((f) => f.rel)).toEqual([]);
     // Staff only: the tab is never drawn in Customer view.
     expect(all.find((f) => f.rel === "app/q/[id]/page.tsx")!.text).toMatch(/const showPhotos = opt === "photos" && !customer/);
   });
@@ -860,7 +860,7 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
 
   it("answers only on the customer deployment and only for a signed token, before asking CompanyCam anything", () => {
     const load = code(all.find((f) => f.rel === LOAD)!.text);
-    expect(load).toMatch(/export async function loadGallery\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const id = galleryProjectId\(token\);\s*if \(!id\) return null;/);
+    expect(load).toMatch(/export async function loadGallery\(token: string\)[^{]*\{\s*if \(!isCustomerDeployment\(\)\) return null;\s*const ref = galleryRef\(token\);\s*if \(!ref\) return null;/);
     expect((load.match(/export async function/g) ?? []).length).toBe(1);
   });
 
@@ -887,7 +887,7 @@ describe("installer photo gallery (2026-11-25: no sign-in, customer deployment o
 
   it("the proxy serves only a well-formed gallery link on the customer deployment", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}-[0-9a-f]{32})$/;");
+    expect(proxy).toContain("const CUSTOMER_PAGES = /^\\/(c\\/[A-Za-z0-9]+(\\/[^/]+)?|g\\/\\d{1,15}(~\\d{1,15}(\\.\\d{1,15}){0,49})?-[0-9a-f]{32})$/;");
   });
 });
 

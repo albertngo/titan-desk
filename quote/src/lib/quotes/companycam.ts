@@ -149,20 +149,3 @@ export async function instructionPhotosFor(companyCamUrl: string | null): Promis
     return null;
   }
 }
-
-/**
- * One pinned photo as a JPEG for the installer's page (2026-12-10), the PM's marked-up copy when there is one (the
- * markup is often the point), full size when small enough, else the web size. Only from an address CompanyCam's own answer gave for
- * that photo, never one a browser sent. Null when neither is a JPEG under the limit. Called only from run.ts.
- */
-export async function instructionPhotoJpeg(p: CamPhoto): Promise<Uint8Array | null> {
-  for (const uri of [p.full, p.web]) {
-    try {
-      const img = await imageBytes(uri);
-      if (img.bytes.length > 3 && img.bytes[0] === 0xff && img.bytes[1] === 0xd8 && img.bytes[2] === 0xff) return img.bytes;
-    } catch (e) {
-      console.error("instructionPhotoJpeg", e instanceof Error ? e.message.slice(0, 200) : typeof e);
-    }
-  }
-  return null;
-}

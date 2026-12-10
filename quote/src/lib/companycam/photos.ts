@@ -30,6 +30,22 @@ export type CamPhoto = {
   plain: { original: string | null; web: string | null };
 };
 
+/**
+ * A photo tagged `installer` in CompanyCam (case and spacing aside): read first by everyone on the job (Special
+ * Instructions, 2026-12-10). The gallery and the instructions both use this one test.
+ */
+export const taggedForInstaller = (p: Pick<CamPhoto, "tags">): boolean => p.tags.some((t) => t.trim().toLowerCase() === "installer");
+
+/**
+ * The installer gallery's split (2026-12-10): photos the signed link pins, and any tagged `installer`, read first, in
+ * CompanyCam's order; the rest below. No photo is in both.
+ */
+export function readFirst(photos: CamPhoto[], pins: readonly string[]): { first: CamPhoto[]; rest: CamPhoto[] } {
+  const pinned = new Set(pins);
+  const isFirst = (p: CamPhoto) => pinned.has(p.id) || taggedForInstaller(p);
+  return { first: photos.filter(isFirst), rest: photos.filter((p) => !isFirst(p)) };
+}
+
 /** A photo tagged or described as a site sheet (Albert, 2026-11-03: the PM tags them "Site Sheet"). Ticked first in the picker. */
 export const looksLikeSheet = (p: Pick<CamPhoto, "tags" | "description">): boolean => [...p.tags, p.description ?? ""].some((t) => /site\s*sheet/i.test(t));
 

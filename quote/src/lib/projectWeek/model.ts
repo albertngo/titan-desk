@@ -103,7 +103,19 @@ export type OpenWorkOrder = { projectId: string; contractorIds: string[] };
 
 export type Payout = { kind: "final"; amount: number } | { kind: "partial"; amount: number } | { kind: "pending" };
 
-export type BoardJob = { job: Job; payout: Payout; cardLineIds: string[]; work: Work | null; instructions?: JobInstructions | null };
+export type BoardJob = {
+  job: Job;
+  payout: Payout;
+  cardLineIds: string[];
+  work: Work | null;
+  instructions?: JobInstructions | null;
+  /**
+   * The app gallery signed with this installer's pins (2026-12-10, "App gallery when pinned"), set by the run when they
+   * have photos to read first. It replaces a pasted CCAM Share Link as Scope photos, since only the app's gallery can
+   * put those photos at the top.
+   */
+  photoLink?: string | null;
+};
 export type ReadyLine = { lineId: string; projectId: string; label: string; ended: string; amount: number; held: boolean };
 
 export type Board = {
@@ -368,27 +380,24 @@ const toggle = (label: string, value: string, children: object[]) => ({
 });
 const divider = () => ({ object: "block", type: "divider", divider: {} });
 const image = (uploadId: string) => ({ object: "block", type: "image", image: { type: "file_upload", file_upload: { id: uploadId } } });
-const plainBullet = (content: string) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content) } });
+const plainBullet = (content: string, link?: string | null) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content, link) } });
 const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
+
+/** "3 photos to read first, at the top of your job photos" (Albert, 2026-12-10: "One pointer line"). */
+export const photoPointer = (n: number) => `${n === 1 ? "1 photo" : `${n} photos`} to read first, at the top of your job photos`;
 
 /**
  * The Special instructions toggle (Albert, 2026-12-09: "Toggle after Work", "Count in toggle label", "Verbatim, grouped"):
- * closed until tapped, Quote / Photos / Manual, each word for word, no author or date. A photo shows its picture when
- * one was uploaded, then its description, or "(no description)". None: no toggle at all. Pure.
+ * closed until tapped, Quote / Photos / Manual, each word for word, no author or date. Photos are one line pointing at
+ * the job's gallery, where they sit first with their notes (2026-12-10, "First in the gallery"); they count as one.
+ * None: no toggle at all. Pure.
  */
-export function instructionBlocks(ins: JobInstructions | null | undefined, photoImages: Map<string, string> = new Map()): object[] {
+export function instructionBlocks(ins: JobInstructions | null | undefined, photoLink: string | null = null): object[] {
   if (!ins || !ins.count) return [];
   const children: object[] = [];
   if (ins.quote.length) children.push(groupHeading("Quote"), ...ins.quote.map((q) => plainBullet(`${q.label}: ${q.text}`)));
-  if (ins.photos.length) {
-    children.push(groupHeading("Photos"));
-    for (const p of ins.photos) {
-      const up = photoImages.get(p.id);
-      if (up) children.push(image(up));
-      children.push(plainBullet(p.description ?? "(no description)"));
-    }
-  }
-  if (ins.manual.length) children.push(groupHeading("Manual"), ...ins.manual.map(plainBullet));
+  if (ins.photos.length) children.push(groupHeading("Photos"), plainBullet(photoPointer(ins.photos.length), photoLink));
+  if (ins.manual.length) children.push(groupHeading("Manual"), ...ins.manual.map((m) => plainBullet(m)));
   return [
     {
       object: "block",
@@ -402,7 +411,7 @@ export function instructionBlocks(ins: JobInstructions | null | undefined, photo
  * The page's content, rebuilt whole each time. `images` maps a job's id to the card pictures already uploaded for this
  * page. `updated` is a plain "Nov 24, 9:15 pm" from the caller.
  */
-export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string, photoImages: Map<string, string> = new Map()): object[] {
+export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string): object[] {
   const out: object[] = [
     heading(1, openEnded(b.week) ? "Your upcoming jobs" : `Project week: ${periodLabel(b.week)}`),
     para(`For ${firstName(b.member.name)} only. Updated ${updated}. This page updates itself when your schedule or payouts change.`),
@@ -424,7 +433,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
   // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
   let lastWeek: string | null = null;
-  b.jobs.forEach(({ job, payout, work, instructions }, n) => {
+  b.jobs.forEach(({ job, payout, work, instructions, photoLink }, n) => {
     const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
     if (wk !== null && wk !== lastWeek) {
       out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
@@ -436,9 +445,10 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     if (job.phone) out.push(bullet("Customer phone", job.phone));
     if (job.type && !work) out.push(bullet("Type", job.type));
     if (work) out.push(bulletWith("Work", workKind(work, job.type), workLines(work).map((w) => bullet(w.label, w.text))));
-    out.push(...instructionBlocks(instructions, photoImages));
+    const scopeLink = photoLink ?? job.shareLink;
+    out.push(...instructionBlocks(instructions, scopeLink));
     out.push(bullet("Payment type", paymentTypeWords(job.deal)));
-    out.push(job.shareLink ? bullet("Scope photos", "Open the job photos", job.shareLink) : bullet("Scope photos", "Scope link coming"));
+    out.push(scopeLink ? bullet("Scope photos", "Open the job photos", scopeLink) : bullet("Scope photos", "Scope link coming"));
     // The card pictures fold under the payout line (Albert, 2026-11-25: "make the card picture a dropdown from the
     // your payout line"): a toggle, closed until tapped. No picture yet: a plain line.
     const pics = (images.get(job.id) ?? []).map(image);

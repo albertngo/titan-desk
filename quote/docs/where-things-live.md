@@ -1867,6 +1867,17 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   snapshot slot; a snapshot from before has none and never reads as a change). No automatic text. Never on the customer
   copy, `/c/`, `/g/` (`tests/boundary.test.ts`). The run reads each week job's CompanyCam photos with the key-gated
   `instructionPhotosFor()` / `instructionPhotoJpeg()` in `src/lib/quotes/companycam.ts`, called only from run.ts.
+- **Pinned photos go first in the job gallery (Albert, 2026-12-10; vault `05_decisions/2026-12-10-pinned-photos-first-in-gallery`,
+  amending the bullet above: "First in the gallery", "App gallery when pinned", "One pointer line").** Pinned photos are no
+  longer uploaded to the Project Week page (`instructionPhotoJpeg()` is gone; the run never downloads them). The gallery
+  link carries the installer's own pins, signed with the project: `/g/<project>~<photo>.<photo>-<sig>`, HMAC over
+  `gallery:<project>:<sorted ids>` (no pins: `gallery:<project>`, so every link made before still works), at most 50,
+  `galleryRef()` in `src/lib/gallery/token.ts`; the proxy's pattern matches. The gallery shows "Read this first" at the
+  top: the link's pins and any photo tagged `installer`, with their notes, in CompanyCam's order (`readFirst()` in
+  `src/lib/companycam/photos.ts`), then "All photos" by day without them. On the page, when an installer has photos to
+  read first, Scope photos is that signed app gallery even over a pasted CCAM Share Link (`BoardJob.photoLink`, set in
+  run.ts); no pins and no tags: unchanged. In the Special instructions toggle the Photos group is one linked line,
+  "N photos to read first, at the top of your job photos" (`photoPointer()`), counted as 1 in the toggle's N.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never
