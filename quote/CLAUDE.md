@@ -112,6 +112,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Photos (Albert, 2026-10-30: "display all those photos with their proper timestamps and descriptions, mirroring company cam itself").
 - A won job's Notion project is filled from the quote (Albert, 2026-12-06; vault `05_decisions/2026-12-06-quote-app-fills-won-notion-project`, amended `2026-12-06-change-order-contractor-swap-updates-notion`): Contractor, Assign Disposal, Assign Delivery, Project Type, address, Quote Link, CompanyCam Link, only when empty, on opening a won quote; a sent change moves people Notion still holds from before it. `src/lib/projects/wonFill.ts`.
 - Installer Project Week (Albert, 2026-11-24): Mark final writes the card to Notion Project Costs; each installer's own page, Send buttons in Notion.
+- The QA dispatch in the app (Albert, 2026-12-11; vault `05_decisions/2026-12-11-qa-board-in-quote-app`): Notify Contractor and the Sunday send rebuild each contractor's work orders board and text it with what changed; `src/lib/qaDispatch/`, `/api/qa-dispatch`, test phone until `QUOTE_QA_DISPATCH_SEND` is live.
 - Two contractors on different days (Albert, 2026-12-02; vault `05_decisions/2026-12-02-crew-schedule-two-contractors`): Notion Crew Schedule gives an installer their own dates on Project Week; no row, the project's; pay and customer messages stay on the project dates.
 - Job photos for installers (Albert, 2026-11-25; vault `05_decisions/2026-11-25-installer-photo-gallery`): `/g/<token>` on the customer deployment, every CompanyCam photo with its description, signed by QUOTE_GALLERY_KEY.
 - Special Instructions for installers (Albert, 2026-12-10; vault `05_decisions/2026-12-10-special-instructions-panel`): the Instructions tab (line notes on the accepted scope, manual items, pinned photos) in Quotes → Installer Instructions, staff only, shown word for word in a toggle on Project Week; the SMS only flags it.
@@ -219,7 +220,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `src/lib/quotes/wonContact.ts` (2026-11-29: a won job's Notion street and city onto its contact, reached only from
    `src/lib/quotes/refresh.ts`; never a site on the opportunity),
    `src/lib/quotes/activity.ts` (internal comments, and the one-off send notes as contact notes), `src/lib/projectWeek/run.ts` (Installer
-   Project Week texts, 2f'), `src/lib/accept/record.ts` (acceptance: Won,
+   Project Week texts, 2f'), `src/lib/qaDispatch/run.ts` (the QA dispatch's texts, 2f''), `src/lib/accept/record.ts` (acceptance: Won,
    cancel, and the acceptance messages), `src/lib/quotes/billing.ts` (the invoice or receipt email), `src/lib/quotes/companyFiles.ts` (2026-12-07, Email company files: the email and a GHL contact note), `src/lib/quotes/paymentRequest.ts` (a payment request's email
    and text, 2026-11-27: as the office by default, the PM cc'd; to the sender's own GHL contact until Settings' "Payment
    requests go to customers" is on) and `src/lib/quotes/followup.ts`
@@ -366,6 +367,18 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    (the only reader of `QUOTE_MAKE_DISPATCH_HOOK`, the QA dispatch's Make 5030370), and only to the test phone until
    `QUOTE_PROJECT_WEEK_SEND` is exactly `live`, which is Albert's switch, flipped only as a dated vault decision.
    `tests/boundary.test.ts` pins all of this.
+2f''. **The QA dispatch (Albert, 2026-12-11; vault `05_decisions/2026-12-11-qa-board-in-quote-app`)** uses the same
+   integration through `src/lib/notion/payoutApi.ts`, reached from `src/lib/qaDispatch/run.ts` and `log.ts` only, and
+   `/api/qa-dispatch` is **a sixth path without a sign-in** (same key and header as /api/project-week; POST only):
+   `?scope=notify` from the Notify Contractor button, `?scope=weekly` from `.github/workflows/quote-qa-dispatch.yml`
+   (Sunday 10 am Toronto, checked by the run). The run creates pages only under the boards page and deletes blocks only
+   on a board there; on Titan Team it sets only Work Orders Link (to a published address) and, through `log.ts`, QA
+   Dispatch Status, QA Dispatch Sent, QA Dispatch Snapshot and lines in the Dispatch Log's QA Dispatch (right) column;
+   on a QA Work Order, only a pressed one still on Sending...., and only Status, Contractor Notified Date and Sent
+   History. It never reads a customer's balance. Addresses are looked up only by `src/lib/qaDispatch/geo.ts`
+   (OpenStreetMap Nominatim, no key). Texts go through `sendDispatchMessage()` and only to the test phone until
+   `QUOTE_QA_DISPATCH_SEND` is exactly `live` (Albert's switch, a dated vault decision); the Sunday send does nothing
+   until then. `tests/boundary.test.ts` pins all of this.
 2g. **One file talks to CompanyCam, and it only reads (2026-10-30; the payout-card write, 2026-11-04 to 2026-11-24, is gone):** `src/lib/companycam/client.ts`, `server-only`,
    one request function, the only reader of `QUOTE_COMPANYCAM_TOKEN` (staff deployment, and since 2026-11-25 the customer
    one for the installer photo gallery only, 2d; `companyCamConfigured()` stays staff only) and the only file naming `api.companycam.com`. A CompanyCam access token is not scoped, so this

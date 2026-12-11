@@ -1,0 +1,34 @@
+name: Quote QA dispatch Sunday send
+
+# The QA dispatch's Sunday send, in the staff quote app (Albert, 2026-12-11: "move it into the app like Project Week";
+# vault 05_decisions/2026-12-11-qa-board-in-quote-app). This only calls /api/qa-dispatch?scope=weekly: every
+# contractor's work orders board under Contractor Boards is rebuilt, and each one with open work orders is texted on
+# their QA Dispatch Channels. The app checks for Sunday 10 am Toronto itself, so the UTC schedule runs twice and sends
+# once. It does nothing until QUOTE_QA_DISPATCH_SEND is live on the staff deployment (until then the titan-agents
+# routine still sends on Sundays). Off until QUOTE_STAFF_URL and QUOTE_PROJECT_WEEK_KEY are set in Actions secrets.
+
+on:
+  schedule:
+    - cron: "50 14,15 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: quote-qa-dispatch
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the QA dispatch run
+        env:
+          QUOTE_STAFF_URL: ${{ secrets.QUOTE_STAFF_URL }}
+          QUOTE_PROJECT_WEEK_KEY: ${{ secrets.QUOTE_PROJECT_WEEK_KEY }}
+        run: |
+          if [ -z "$QUOTE_STAFF_URL" ] || [ -z "$QUOTE_PROJECT_WEEK_KEY" ]; then
+            echo "QUOTE_STAFF_URL or QUOTE_PROJECT_WEEK_KEY is not set; the QA dispatch Sunday send is off."
+            exit 0
+          fi
+          curl -fsS --max-time 60 -X POST "${QUOTE_STAFF_URL%/}/api/qa-dispatch?scope=weekly" \
+            -H "x-project-week-key: $QUOTE_PROJECT_WEEK_KEY"

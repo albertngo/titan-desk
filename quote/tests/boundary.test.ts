@@ -169,11 +169,11 @@ describe("booking step (Make, no sign-in)", () => {
     const proxy = all.find((f) => f.rel === "proxy.ts")!.text;
     // /icons/ (2026-11-29) is the home-screen icons, static like /brand/; the manifest is the one page added, exact match only.
     expect(proxy).toContain('matcher: ["/((?!_next/|brand/|icons/|favicon\\\\.ico|robots\\\\.txt).*)"]');
-    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week|manifest\\.webmanifest$)/;");
+    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week|api\\/qa-dispatch|manifest\\.webmanifest$)/;");
     // Open tracking and acceptance (2026-10-27) are the other two key-gated routes; see their own blocks below.
     // Report a bug and Upload site sheet (2026-10-28) and Mark a payout card final (2026-11-04) are the API routes that are NOT open: the proxy signs people in first.
-    // Project Week (2026-11-24) is key-gated; see its own block below.
-    expect(all.filter((f) => f.rel.startsWith("app/api/")).map((f) => f.rel).sort()).toEqual(["app/api/accept/route.ts", "app/api/activity/route.ts", ROUTE, "app/api/bug/route.ts", "app/api/followups/payments/route.ts", "app/api/followups/recheck/route.ts", "app/api/followups/route.ts", "app/api/payout/route.ts", "app/api/project-week/route.ts", "app/api/sitesheet/route.ts"]);
+    // Project Week (2026-11-24) and the QA dispatch (2026-12-11) are key-gated; see their own blocks below.
+    expect(all.filter((f) => f.rel.startsWith("app/api/")).map((f) => f.rel).sort()).toEqual(["app/api/accept/route.ts", "app/api/activity/route.ts", ROUTE, "app/api/bug/route.ts", "app/api/followups/payments/route.ts", "app/api/followups/recheck/route.ts", "app/api/followups/route.ts", "app/api/payout/route.ts", "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts", "app/api/sitesheet/route.ts"]);
   });
 
   it("keeps the shared quote helpers away from pages and actions", () => {
@@ -306,7 +306,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts"].sort());
   });
 
   it("the sender on the contact (2026-12-07) is set from send.ts alone, with the owner.ts bodies only", () => {
@@ -691,7 +691,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/log.ts", "lib/qaDispatch/run.ts"].sort());
     // Payout cards; since 2026-12-02 materials bought outside and +Cost (the import of a type alone doesn't count).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/notion\/projectCosts["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/externalCosts.ts", "lib/quotes/payouts.ts", "lib/quotes/projectCost.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
@@ -817,7 +817,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(log).toMatch(/const keep = keepIt \? \{ \[col\]: \{ rich_text: chunks\(snap\) \} \} : \{\};/);
     expect(log).toMatch(/const sent = status === "Sent Successfully" \? \{ \[TEAM\.sentDate\]: \{ date: \{ start: at\.toISOString\(\) \} \} \} : \{\};/);
     expect(log).not.toMatch(/"DELETE"|"POST"/);
-    expect(all.filter((f) => /from ["'](@\/lib\/projectWeek\/|\.\/)log["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/log["']/.test(f.text) || (f.rel.startsWith("lib/projectWeek/") && /from ["']\.\/log["']/.test(f.text))).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
     const run = code(all.find((f) => f.rel === "lib/projectWeek/run.ts")!.text);
     expect(run).toMatch(/if \(send && log\.length\) \{/);
   });
@@ -1105,5 +1105,68 @@ describe("crew links (2026-12-10: one job for the crew, no pay, customer deploym
     expect(page).not.toMatch(/pay|deal|card|ready|total|amount/i);
     const build = /export function crewPageOf[\s\S]*?\n\}/.exec(model)![0];
     expect(build).not.toMatch(/payout|deal|cardLineIds|ready/);
+  });
+});
+
+describe("the QA dispatch in the app (Albert, 2026-12-11; vault 05_decisions/2026-12-11-qa-board-in-quote-app)", () => {
+  const RUN = "lib/qaDispatch/run.ts";
+  const LOG = "lib/qaDispatch/log.ts";
+  const ROUTE = "app/api/qa-dispatch/route.ts";
+  const text = (rel: string) => code(all.find((f) => f.rel === rel)!.text);
+
+  it("is reached only from its route, and its log and address lookup only from the run", () => {
+    expect(all.filter((f) => /from ["']@\/lib\/qaDispatch\/run["']/.test(f.text)).map((f) => f.rel)).toEqual([ROUTE]);
+    expect(all.filter((f) => /from ["']@\/lib\/qaDispatch\/log["']/.test(f.text) || (f.rel.startsWith("lib/qaDispatch/") && /from ["']\.\/log["']/.test(f.text))).map((f) => f.rel)).toEqual([RUN]);
+    expect(all.filter((f) => /from ["'](@\/lib\/qaDispatch\/|\.\/)geo["']/.test(f.text)).map((f) => f.rel)).toEqual([RUN]);
+    for (const f of [RUN, LOG, "lib/qaDispatch/geo.ts"]) expect(all.find((x) => x.rel === f)!.text).toMatch(/^import "server-only";/m);
+    // The model is pure: no requests.
+    expect(text("lib/qaDispatch/model.ts")).not.toMatch(/\bfetch\(|notionPayout|server-only/);
+  });
+
+  it("the route checks the key first, and 404s on the customer deployment", () => {
+    const route = text(ROUTE);
+    expect(route).toMatch(/export async function POST\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return[^\n]*\n\s*if \(!keyOk\(request\)\) return/);
+    expect(route).toMatch(/if \(!key\) return false;/);
+    expect(route).not.toMatch(/export async function GET/);
+  });
+
+  it("looks addresses up only at Nominatim, and nothing else fetches", () => {
+    const geo = text("lib/qaDispatch/geo.ts");
+    expect(geo.match(/\bfetch\(/g)?.length).toBe(1);
+    expect(geo).toMatch(/const URL_BASE = "https:\/\/nominatim\.openstreetmap\.org\/search";/);
+    expect(text(RUN)).not.toMatch(/\bfetch\(/);
+    expect(text(LOG)).not.toMatch(/\bfetch\(/);
+  });
+
+  it("deletes blocks only on a board under the boards page, creates pages only there, and texts only live or to the test phone", () => {
+    const run = text(RUN);
+    expect(run.match(/"DELETE"/g)?.length).toBe(1);
+    expect(run).toMatch(/if \(under === parent && !found\.archived && !found\.in_trash\) page = found;/);
+    expect(run.match(/notionPayout\("POST"/g)?.length).toBe(1);
+    expect(run).toMatch(/parent: \{ type: "page_id", page_id: parent \}/);
+    // On Titan Team the run itself sets only Work Orders Link, and only to a published address.
+    expect(run.match(/notionPayout\("PATCH"/g)?.length).toBe(1);
+    expect(run).toMatch(/if \(publicUrl && publicUrl !== c\.boardUrl\) await notionPayout\("PATCH", `\/pages\/\$\{c\.id\}`, \{ properties: \{ \[QA_TEAM\.boardUrl\]: \{ url: publicUrl \} \} \}\);/);
+    expect(run).toMatch(/const sendsLive = \(\) => process\.env\.QUOTE_QA_DISPATCH_SEND\?\.trim\(\) === "live";/);
+    expect(run).toMatch(/if \(!page\.publicUrl\) \{/);
+    // The Sunday send: the Toronto clock, and nothing at all until QA texts are live (the routine still sends).
+    expect(run).toMatch(/if \(scope\.kind === "weekly" && !\(clock\.weekday === 7 && clock\.hour === 10\)\) return/);
+    expect(run).toMatch(/if \(scope\.kind === "weekly" && !sendsLive\(\)\) return/);
+    // A press acts only on a QA Work Order still on Sending...., and is never left there.
+    expect(run).toMatch(/if \(ds !== DS\.workOrders\) return/);
+    expect(run).toMatch(/if \(pressed\.status !== SENDING\) return/);
+    expect(run).toMatch(/if \(pressed && !finished\) \{/);
+    // The customer's balance is never read.
+    expect(run + text("lib/qaDispatch/model.ts")).not.toMatch(/Balance Owing|Payment Status/);
+  });
+
+  it("the log sets only the QA fields on Titan Team and only Status, Contractor Notified Date and Sent History on a work order", () => {
+    const log = text(LOG);
+    expect(log.match(/notionPayout\(/g)?.length).toBe(2);
+    expect(log).toMatch(/notionPayout\("PATCH", `\/pages\/\$\{memberId\}`, \{ properties: \{ \[QA_TEAM\.status\]: \{ select: \{ name: status \} \}, \.\.\.sent, \.\.\.keep \} \}\)/);
+    expect(log).toMatch(/notionPayout\("PATCH", `\/pages\/\$\{woId\}`, \{ properties: \{ \[QA_WO\.status\]: \{ status: \{ name: status \} \}, \.\.\.notified, \[QA_WO\.history\]: \{ rich_text: chunks\(all\) \} \} \}\)/);
+    expect(log).toMatch(/const keepIt = status === "Sent Successfully" && list\.every\(\(e\) => !e\.test\) && snap;/);
+    expect(log).toMatch(/return cols\[1\]\.id;/);
+    expect(log).not.toMatch(/"DELETE"|"POST"|TEAM\.sendStatus|Done Manually/);
   });
 });
