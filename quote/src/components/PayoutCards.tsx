@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { savePayoutsAction } from "@/app/q/[id]/actions";
 import { payoutAmount } from "@/lib/calc";
 import { money } from "@/lib/format";
@@ -39,6 +39,7 @@ import {
 } from "@/lib/payout/cards";
 import { findPayee, payeeProblem, unmatchedRateNames, type Payee } from "@/lib/payout/team";
 import { cardJpeg } from "./payoutImage";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
 import { CrewNote } from "./CrewNote";
 
 /**
@@ -152,7 +153,6 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   const [notice, setNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ cardId: string; url: string } | null>(null);
   const [pushing, setPushing] = useState<string | null>(null);
-  const [saving, startSave] = useTransition();
 
   const dirty = !samePayouts(set, stored);
   // What Airtable holds differs from the screen: changes, or cards just linked to Titan Team. Mark final saves first.
@@ -175,12 +175,19 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   }
   const unreadable = Boolean(seen.trim()) && !stored;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // The cards save themselves like the editor (Albert, 2026-12-11, `useAutosave`); never while a card is being marked
+  // final, which saves first itself. Cards only linked to Titan Team as they opened wait for an edit or Mark final.
+  const write = useCallback(
+    async (cards: PayoutSet, current: () => boolean) => {
+      const r = await savePayoutsAction(quoteRecordId, seen, cards);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen, initialTeam],
+  );
+  const { auto, saving, error: autoError } = useAutosave({ value: set, dirty, save: write, enabled: pushing === null });
 
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
@@ -189,21 +196,6 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
     setSet(groupCards(candidates, versionId, options.filter((o) => picked.includes(o.id)).map((o) => o.id), stored, team));
     setNotice(null);
     setError(null);
-  }
-
-  function save() {
-    setError(null);
-    setNotice(null);
-    startSave(async () => {
-      const r = await savePayoutsAction(quoteRecordId, seen, set);
-      if (!r.ok) {
-        setError(r.message);
-        return;
-      }
-      setSeen(r.saved);
-      setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
-      setNotice("Saved.");
-    });
   }
 
   /**
@@ -499,8 +491,8 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
         )}
 
 
-        {error && <p className="ca-err rm-err" role="alert">{error}</p>}
-        {notice && !error && <p className="po-ok" role="status">{notice}</p>}
+        {(error ?? autoError) && <p className="ca-err rm-err" role="alert">{error ?? autoError}</p>}
+        {notice && !error && !autoError && <p className="po-ok" role="status">{notice}</p>}
 
         <div className="rm-foot">
           <select
@@ -517,10 +509,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
           {camUrl && (
             <a className="linkbtn" href={camUrl} target="_blank" rel="noreferrer">Open CompanyCam</a>
           )}
-          <span className="rm-state faint">{dirty ? "Unsaved changes" : stored?.at ? `Saved ${when(stored.at)}` : ""}</span>
-          <button type="button" className="btn primary" onClick={save} disabled={busy || !dirty}>
-            {saving ? "Saving…" : "Save cards"}
-          </button>
+          <AutosaveStatus auto={auto} dirty={dirty} idleLabel={stored?.at ? `Saved ${when(stored.at)}` : null} className="rm-state" />
         </div>
       </div>
     </section>

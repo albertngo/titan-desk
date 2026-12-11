@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { saveSiteSheetAction } from "@/app/q/[id]/actions";
 import { optionTotals } from "@/lib/calc";
 import { buildCatalogue, draftKey, type EditorQuote } from "@/lib/editor/model";
@@ -15,6 +15,7 @@ import { SheetSource } from "./SheetSource";
 import { FloorSheetPanel } from "./FloorSheetPanel";
 import { SiteSheetPaper } from "./SiteSheetPaper";
 import { useSheetPreviews } from "./useSheetPreviews";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
 
 /**
  * The Site sheet tab (Albert, 2026-10-28). Upload photos of the stair site sheet; Claude reads them into
@@ -89,6 +90,20 @@ export function SiteSheetTab({
   const unclear = new Set(sheet.unclear);
   const edit = (path: Path, v: unknown) => setSheet((s) => set(s, path, v));
 
+  // Edits save themselves like the editor (Albert, 2026-12-11, `useAutosave`), keeping the sheet's checked mark as it was
+  // (as Build does); Mark checked stays a button, since it says a person checked every field against the photo.
+  const write = useCallback(
+    async (next: SiteSheet, current: () => boolean) => {
+      const r = await saveSiteSheetAction(quoteRecordId, seen, next, stored?.checked === true);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) setSheet(parseStored(r.saved)?.sheet ?? next);
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen, stored?.checked],
+  );
+  const { auto, saving: autoSaving, error: autoError } = useAutosave({ value: clean, dirty, save: write, enabled: !saving });
+
   function save() {
     setMessage(null);
     startSave(async () => {
@@ -101,7 +116,7 @@ export function SiteSheetTab({
     });
   }
 
-  // The checks never stop a build (Albert, 2026-10-31: "just FYI … never a restrictor"): no Save check needed. Edits
+  // The checks never stop a build (Albert, 2026-10-31: "just FYI … never a restrictor"): no Mark checked needed. Edits
   // made here are kept first, without marking the sheet checked; if that save fails, the options are built anyway.
   function build() {
     if (!dirty) return buildIntoEditor();
@@ -195,7 +210,7 @@ export function SiteSheetTab({
               setSeen(r.saved);
               setSheet(parseStored(r.saved)?.sheet ?? emptySheet());
               if (r.photos) setPhotos(r.photos);
-              setMessage({ text: `${how === "companycam" ? "Drawn" : "Read"}. Check every field against the photo, then Save check.${r.note ? ` ${r.note}` : ""}`, bad: false });
+              setMessage({ text: `${how === "companycam" ? "Drawn" : "Read"}. Check every field against the photo, then Mark checked.${r.note ? ` ${r.note}` : ""}`, bad: false });
             }}
           />
           {message && <p className={message.bad ? "ss-msg bad" : "ss-msg ok"} role="status">{message.text}</p>}
@@ -279,11 +294,13 @@ export function SiteSheetTab({
                 </div>
               ))}
               <div className="ss-acts">
-                <button type="button" className="btn" disabled={saving || (!dirty && !!stored?.checked)} onClick={save}>{saving ? "Saving…" : "Save check"}</button>
-                <button type="button" className="btn primary" disabled={built.options.length === 0 || saving} onClick={build}>
+                <button type="button" className="btn" disabled={saving || autoSaving || (!dirty && !!stored?.checked)} onClick={save}>{saving ? "Saving…" : !dirty && stored?.checked ? "Checked" : "Mark checked"}</button>
+                <button type="button" className="btn primary" disabled={built.options.length === 0 || saving || autoSaving} onClick={build}>
                   Build stair options →
                 </button>
               </div>
+              <AutosaveStatus auto={auto} dirty={dirty} />
+              {autoError && <p className="ss-msg bad" role="alert">{autoError}</p>}
               <p className="faint">Build adds these as new options to this quote in the editor, priced at Standard. Review them there and save. The checks above are for your information; they never stop a build.</p>
             </div>
           </section>

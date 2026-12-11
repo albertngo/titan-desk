@@ -202,7 +202,7 @@ export async function saveSiteSheet(quoteRecordId: string, seen: string, input: 
   if (!REC_ID.test(quoteRecordId)) return { ok: false, message: "This quote isn't in Airtable any more." };
   const now = await current(quoteRecordId);
   if ("error" in now) return { ok: false, message: now.error };
-  if (now.raw !== seen) return { ok: false, message: "Someone else saved this site sheet since the page opened, so yours wasn't saved. Reload and check it again." };
+  if (now.raw !== seen) return { ok: false, message: "Someone else saved this site sheet since the page opened, so yours wasn't saved. Reload and check it again.", conflict: true };
   const was = parseStored(now.raw);
   const saved = serializeStored({ sheet: cleanSheet(input), by: email, at: new Date().toISOString(), checked, cam: was?.cam ?? [], files: was?.files ?? [] });
   try {
@@ -219,7 +219,7 @@ export async function saveFloorSheet(quoteRecordId: string, seen: string, input:
   if (!REC_ID.test(quoteRecordId)) return { ok: false, message: "This quote isn't in Airtable any more." };
   const now = await current(quoteRecordId);
   if ("error" in now) return { ok: false, message: now.error };
-  if (now.floorRaw !== seen) return { ok: false, message: "Someone else saved this flooring sheet since the page opened, so yours wasn't saved. Reload and check it again." };
+  if (now.floorRaw !== seen) return { ok: false, message: "Someone else saved this flooring sheet since the page opened, so yours wasn't saved. Reload and check it again.", conflict: true };
   const saved = serializeFloorStored({ sheet: cleanFloorSheet(input), by: email, at: new Date().toISOString(), checked, cam: parseFloorStored(now.floorRaw)?.cam ?? [], files: parseFloorStored(now.floorRaw)?.files ?? [] });
   try {
     await updateRecord(T.quotes, quoteRecordId, { [QUOTE.floorSheet]: saved });

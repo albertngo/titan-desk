@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { saveInstructionsAction } from "@/app/q/[id]/actions";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
 import { cleanInstructions, MAX_ITEMS, MAX_TEXT, parseInstructions, reviewState, taggedForInstaller, withEditorNotes, type ScopeLine, type Target } from "@/lib/instructions/model";
 
 /**
@@ -67,7 +68,7 @@ export function SpecialInstructions({
   const [cleared, setCleared] = useState<string[]>(stored.cleared);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState<string | null>(stored.at ? `Last saved by ${stored.by ?? "someone"}` : null);
-  const [saving, startSave] = useTransition();
+  const [reviewing, startReview] = useTransition();
 
   const byId = useMemo(() => new Map(team.map((t) => [t.id.replace(/-/g, "").toLowerCase(), t])), [team]);
   const toTarget = (id: string): Target | null => (id ? (byId.get(id) ?? stored.manual.find((m) => m.installer?.id === id)?.installer ?? stored.pins.find((p) => p.installer?.id === id)?.installer ?? null) : null);
@@ -99,12 +100,28 @@ export function SpecialInstructions({
   };
   const dirty = dirty0(draft, stored);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  /** The tab's drafts from what Airtable now holds. */
+  const takeSaved = (raw: string) => {
+    const back = parseInstructions(raw);
+    setLines(back.lines);
+    setManual(back.manual.map((m) => ({ id: m.id, text: m.text, installer: m.installer?.id ?? "" })));
+    setPins(back.pins.map((p) => ({ photoId: p.photoId, installer: p.installer?.id ?? "" })));
+    setCleared(back.cleared);
+  };
+  // Saves itself like the editor (Albert, 2026-12-11, `useAutosave`), keeping the last review as it was; Mark reviewed
+  // stays a button, since it signs what the installers will get.
+  const write = useCallback(
+    async (next: typeof draft, current: () => boolean) => {
+      const r = await saveInstructionsAction(quoteRecordId, seen, next, false);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) takeSaved(r.saved);
+      setLabel("Saved just now");
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen],
+  );
+  const { auto, saving, error: autoError } = useAutosave({ value: draft, dirty, save: write, enabled: !reviewing });
 
   const photoById = useMemo(() => new Map((photos ?? []).map((p) => [p.id, p])), [photos]);
   const tagged = (photos ?? []).filter((p) => taggedForInstaller(p) && !pins.some((x) => x.photoId === p.id));
@@ -129,23 +146,21 @@ export function SpecialInstructions({
     </select>
   );
 
-  function save(markReviewed = false) {
+  /** Mark reviewed (2026-12-10): saves what is on the tab and signs it, in one click. */
+  function markReviewed() {
     setError(null);
-    startSave(async () => {
-      const r = await saveInstructionsAction(quoteRecordId, seen, draft, markReviewed);
+    startReview(async () => {
+      const r = await saveInstructionsAction(quoteRecordId, seen, draft, true);
       if (!r.ok) {
         setError(r.message);
         return;
       }
-      const back = parseInstructions(r.saved);
       setSeen(r.saved);
-      setLines(back.lines);
-      setManual(back.manual.map((m) => ({ id: m.id, text: m.text, installer: m.installer?.id ?? "" })));
-      setPins(back.pins.map((p) => ({ photoId: p.photoId, installer: p.installer?.id ?? "" })));
-      setCleared(back.cleared);
-      setLabel(markReviewed ? "Reviewed just now" : "Saved just now");
+      takeSaved(r.saved);
+      setLabel("Reviewed just now");
     });
   }
+
 
   return (
     <section className="card si" aria-labelledby="si-h">
@@ -162,7 +177,7 @@ export function SpecialInstructions({
           Work. Check it over and mark it reviewed before the week goes out. Staff only: the customer never sees it.
         </p>
 
-        <fieldset className="si-set" disabled={saving}>
+        <fieldset className="si-set" disabled={reviewing}>
           <legend className="si-h">From the quote</legend>
           {scope.length === 0 && orphanKeys.length === 0 ? (
             <p className="empty si-empty">{accepted ? "The accepted option has no lines to note." : "Line notes open once the customer accepts an option. Manual items and photos work now."}</p>
@@ -201,7 +216,7 @@ export function SpecialInstructions({
           )}
         </fieldset>
 
-        <fieldset className="si-set" disabled={saving}>
+        <fieldset className="si-set" disabled={reviewing}>
           <legend className="si-h">Photos</legend>
           <p className="faint si-intro">Pin a photo on the Photos tab, or tag it &ldquo;installer&rdquo; in CompanyCam. It goes first in the installer&apos;s job photos with its description, and their page points to it.</p>
           {photosNote && <p className="banner warn">{photosNote}</p>}
@@ -235,7 +250,7 @@ export function SpecialInstructions({
           )}
         </fieldset>
 
-        <fieldset className="si-set" disabled={saving}>
+        <fieldset className="si-set" disabled={reviewing}>
           <legend className="si-h">Manual</legend>
           <p className="faint si-intro">Notes for the crew typed on a payout card land here, for that card&apos;s installer.</p>
           {teamError && <p className="banner warn">{teamError}</p>}
@@ -266,8 +281,9 @@ export function SpecialInstructions({
           </button>
         </fieldset>
 
-        {error && <p className="banner bad">{error}</p>}
+        {(error ?? autoError) && <p className="banner bad">{error ?? autoError}</p>}
         <div className="si-foot">
+          <AutosaveStatus auto={auto} dirty={dirty} idleLabel={label} />
           <span className={`si-review si-review-${review}`} role="status">
             {review === "reviewed" && stored.reviewed
               ? `Reviewed by ${stored.reviewed.by} ${when(stored.reviewed.at)}`
@@ -275,14 +291,9 @@ export function SpecialInstructions({
                 ? `Changed since reviewed by ${stored.reviewed.by} ${when(stored.reviewed.at)}`
                 : review === "never"
                   ? "Not reviewed yet"
-                  : review === "unsaved"
-                    ? "Not saved yet"
-                    : label ?? ""}
+                  : ""}
           </span>
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => save(false)}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-          <button type="button" className="btn primary" disabled={saving || review === "reviewed" || review === "empty"} onClick={() => save(true)} title="Save and mark these as checked before the week is sent">
+          <button type="button" className="btn primary" disabled={saving || reviewing || review === "reviewed" || review === "empty"} onClick={markReviewed} title="Save and mark these as checked before the week is sent">
             {review === "reviewed" ? "✓ Reviewed" : "Save and mark reviewed"}
           </button>
         </div>

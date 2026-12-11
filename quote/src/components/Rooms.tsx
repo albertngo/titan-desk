@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { saveRoomsAction } from "@/app/q/[id]/actions";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
 import { cleanRooms, LEVELS, MAX_ROOMS, METHODS, parseRooms, roomTotals, type Room } from "@/lib/rooms/log";
 
 /**
  * The Rooms tab (Albert, 2026-10-27): what was measured on site, room by room, typed in as a log.
  * Kept on the quote, so every version shows the same rooms. Nothing reads it to price or check the
- * quote. Edited here and saved with one button; the save is refused if someone else saved first.
+ * quote. Saves itself like the editor (2026-12-11, `useAutosave`); a save is refused if someone else saved first.
  */
 
 /** As typed: measurements stay text until they are saved, so "12." can be typed on the way to "12.5". */
@@ -16,6 +17,14 @@ type Draft = Omit<Room, "sqft" | "linearFt"> & { sqft: string; linearFt: string 
 const show = (n: number | null) => (n === null ? "" : String(n));
 const toDraft = (r: Room): Draft => ({ ...r, sqft: show(r.sqft), linearFt: show(r.linearFt) });
 const blank = (id: string): Draft => ({ id, name: "", level: "", method: "", sqft: "", linearFt: "", floor: "", notes: "" });
+/**
+ * Rooms is on the page twice (the side drawer and the Rooms tab) and Copy rooms on the flooring sheet writes it too: each
+ * save tells the others (2026-12-11), and a copy with nothing waiting takes the new rooms, so the next autosave there
+ * isn't refused as someone else's. A copy with edits waiting keeps them; its save is refused as before.
+ */
+export const ROOMS_SAVED = "titan:rooms-saved";
+export const announceRooms = (quoteRecordId: string, raw: string) => window.dispatchEvent(new CustomEvent(ROOMS_SAVED, { detail: { quoteRecordId, raw } }));
+
 const sameRooms = (a: Room[], b: Room[]) => JSON.stringify(a) === JSON.stringify(b);
 const one = (n: number) => n.toLocaleString("en-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -30,38 +39,41 @@ export function Rooms({ quoteRecordId, quoteNumber, raw, savedLabel }: { quoteRe
   const log = useMemo(() => parseRooms(seen), [seen]);
   const [drafts, setDrafts] = useState<Draft[]>(() => log.rooms.map(toDraft));
   const [label, setLabel] = useState(savedLabel);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSave] = useTransition();
 
   const cleaned = useMemo(() => cleanRooms(drafts), [drafts]);
   const dirty = !sameRooms(cleaned, log.rooms);
   const totals = roomTotals(cleaned);
 
-  // On site a reload or a back swipe would lose what was typed; the browser asks first.
+  // Saves itself (2026-12-11); a reload or back swipe with something waiting still asks first (`useAutosave`).
+  const write = useCallback(
+    async (rooms: Room[], current: () => boolean) => {
+      const r = await saveRoomsAction(quoteRecordId, seen, rooms);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) setDrafts(parseRooms(r.saved).rooms.map(toDraft));
+      setLabel("Saved just now");
+      announceRooms(quoteRecordId, r.saved);
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen],
+  );
+  const { auto, saving, error } = useAutosave({ value: cleaned, dirty, save: write });
+
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    const take = (e: Event) => {
+      const d = (e as CustomEvent<{ quoteRecordId: string; raw: string }>).detail;
+      if (d?.quoteRecordId !== quoteRecordId || d.raw === seen || dirty) return;
+      setSeen(d.raw);
+      setDrafts(parseRooms(d.raw).rooms.map(toDraft));
+      setLabel("Saved just now");
+    };
+    window.addEventListener(ROOMS_SAVED, take);
+    return () => window.removeEventListener(ROOMS_SAVED, take);
+  }, [quoteRecordId, seen, dirty]);
 
   const update = (id: string, patch: Partial<Draft>) => setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   const remove = (id: string) => setDrafts((ds) => ds.filter((d) => d.id !== id));
   const add = () => setDrafts((ds) => (ds.length >= MAX_ROOMS ? ds : [...ds, blank(nextId(ds))]));
-
-  function save() {
-    setError(null);
-    startSave(async () => {
-      const r = await saveRoomsAction(quoteRecordId, seen, drafts);
-      if (!r.ok) {
-        setError(r.message);
-        return;
-      }
-      setSeen(r.saved);
-      setDrafts(parseRooms(r.saved).rooms.map(toDraft));
-      setLabel("Saved just now");
-    });
-  }
 
   return (
     <section className="card rooms" aria-labelledby="rooms-h">
@@ -167,10 +179,7 @@ export function Rooms({ quoteRecordId, quoteNumber, raw, savedLabel }: { quoteRe
           <button type="button" className="chip-btn" onClick={add} disabled={saving || drafts.length >= MAX_ROOMS}>
             + Add room
           </button>
-          <span className="rm-state faint">{dirty ? "Unsaved changes" : (label ?? "")}</span>
-          <button type="button" className="btn primary" onClick={save} disabled={saving || !dirty}>
-            {saving ? "Saving…" : "Save rooms"}
-          </button>
+          <AutosaveStatus auto={auto} dirty={dirty} idleLabel={label} className="rm-state" />
         </div>
       </div>
     </section>

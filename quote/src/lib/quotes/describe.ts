@@ -29,7 +29,7 @@ export async function saveDescription(quoteRecordId: string, seen: string, input
     return { ok: false, message: `Airtable couldn't be read (${e instanceof Error ? e.message.slice(0, 120) : "error"}), so nothing was saved. Try again.` };
   }
   if ((current ?? "") !== (cleanDescription(seen) ?? "")) {
-    return { ok: false, message: `Someone changed this quote's description since the page opened (it now says "${current ?? "nothing"}"). Reload and try again.` };
+    return { ok: false, message: `Someone changed this quote's description since the page opened (it now says "${current ?? "nothing"}"). Reload and try again.`, conflict: true };
   }
   const saved = cleanDescription(input);
   if (saved === current) return { ok: true, saved };

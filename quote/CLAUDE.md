@@ -24,6 +24,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - `src/lib/calc.ts` is the only place money is computed
 - The editor keeps drafts on the device
 - Autosave and the Send guard (Albert, 2026-11-05: "grey out the send button if there is an outstanding unsaved version"; "yes build autosa…
+- Every panel autosaves like the editor (Albert, 2026-12-11; vault `05_decisions/2026-12-11-quote-panels-autosave-like-editor`): Payouts, crew notes, Rooms, Special Instructions, site sheets, description; `useAutosave()`; Mark final / reviewed / checked stay buttons.
 - Saving (milestone 3, 2026-10-14).
 - Linking (2026-10-15).
 - Confirm address (Albert, 2026-10-15).

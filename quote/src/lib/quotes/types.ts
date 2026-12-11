@@ -353,15 +353,15 @@ export type ConfirmAddressResult = { ok: true } | { ok: false; message: string }
 /* ---------- the Rooms tab (src/lib/quotes/rooms.ts) ---------- */
 
 /** `saved` is the field's new text, so the page carries on from it without reloading. */
-export type SaveRoomsResult = { ok: true; saved: string } | { ok: false; message: string };
+export type SaveRoomsResult = { ok: true; saved: string } | { ok: false; message: string; conflict?: boolean };
 
 /** The quote's description (src/lib/quotes/describe.ts): what is stored now, null when cleared. */
-export type SaveDescriptionResult = { ok: true; saved: string | null } | { ok: false; message: string };
+export type SaveDescriptionResult = { ok: true; saved: string | null } | { ok: false; message: string; conflict?: boolean };
 
 /* ---------- the Site sheet tab (src/lib/quotes/sitesheet.ts) ---------- */
 
 /** `saved` is the field's new text; `photos` the attachments as they now are. */
-export type SiteSheetResult = { ok: true; saved: string; photos?: { url: string; name: string }[]; note?: string } | { ok: false; message: string };
+export type SiteSheetResult = { ok: true; saved: string; photos?: { url: string; name: string }[]; note?: string } | { ok: false; message: string; conflict?: boolean };
 
 /* ---------- Address arrived (src/lib/quotes/address.ts) ---------- */
 

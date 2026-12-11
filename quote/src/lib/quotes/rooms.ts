@@ -26,7 +26,7 @@ export async function saveRooms(quoteRecordId: string, seen: string, input: unkn
     return { ok: false, message: `Airtable couldn't be read (${e instanceof Error ? e.message.slice(0, 120) : "error"}), so nothing was saved. Try again.` };
   }
   if (current !== seen) {
-    return { ok: false, message: "Someone else saved rooms on this quote since the page opened, so yours weren't saved. Copy what you typed, reload, and add it again." };
+    return { ok: false, message: "Someone else saved rooms on this quote since the page opened, so yours weren't saved. Copy what you typed, reload, and add it again.", conflict: true };
   }
   const saved = serializeRooms(cleanRooms(input), email, new Date().toISOString());
   try {

@@ -60,6 +60,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   for a version, its Send quote and Send again are greyed out with a note (`unsavedDraftAt()`, `SendQuote.tsx`);
   changes on another device are not seen. Tested in `tests/save.test.ts`, `tests/history.test.ts` and
   `tests/editor.test.ts`.
+- **One way to save: every panel autosaves like the editor (Albert, 2026-12-11; vault
+  `05_decisions/2026-12-11-quote-panels-autosave-like-editor`: "Can we also put an autosave on the payout cards. Should it
+  not simply follow the quotes save feature without its own separate one?… same for all the other separate save").**
+  The panels that keep their own field on the quote (Payouts and each card's Note for the crew, Rooms (drawer and tab),
+  Special Instructions, the Stair and Flooring site sheets, the quote description) have no Save button any more: each
+  saves itself through `useAutosave()` (`src/components/useAutosave.tsx`) exactly as a Draft does: 4 s after the last
+  change, while online, 30 s later when offline and at once when the connection is back, at once when the panel closes
+  or the tab is hidden, and the browser asks before leaving with something waiting. A refusal stops it: a conflict
+  (`conflict: true` on the compare-and-swap refusal of each save function) until a reload, any other until the next edit,
+  so nothing is saved over. `<AutosaveStatus>` shows the editor's line ("Saving…", "Saved 3:04 pm", "Unsaved
+  changes", "Offline…", "Not saved: see below"). They are a separate save from the version's because they live on
+  the quote, not the version, and stay editable once a version is sent. Buttons that do more than save stay buttons:
+  Mark final (Notion), Mark reviewed (signs the instructions), the sheets' **Mark checked** (was Save check; an autosave
+  keeps the sheet's checked mark as it was, as Build does), Build, Copy rooms, Confirm address. The description opens
+  as before; Done saves now and closes, Escape closes. Building Type already saved on pick. The two Rooms copies, and
+  Copy rooms, tell each other when they save (`announceRooms()`), and a copy with nothing waiting takes the new rooms.
+  Payout cards only linked to Titan Team as they open wait for an edit or Mark final. Tested in `tests/autosave.test.ts`.
 - **Saving (milestone 3, 2026-10-14).** What to write is decided in `src/lib/quotes/savePlan.ts`
   (pure, tested in `tests/save.test.ts`); `src/lib/quotes/save.ts` carries it out. Only a Draft
   version is overwritten, and only if Airtable still matches what the editor opened (a

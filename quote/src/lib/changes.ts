@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-11",
     kind: "changed",
+    title: "Everything on a quote saves itself, like the editor",
+    details: [
+      "Payout cards, each card's Note for the crew, Rooms, Special instructions, the Stair and Flooring site sheets and the quote description no longer have their own Save button. They save a few seconds after you stop typing, the same way a draft does, and the line at the bottom says Saving…, Saved, or why not.",
+      "If someone else saved the same thing first, nothing is saved over: it says so, and you reload. Offline, it saves when you're back online.",
+      "Buttons that do more than save are still buttons: Mark final, Mark reviewed, Build, Copy rooms. On the site sheets, Save check is now Mark checked. The description's Save is now Done.",
+    ],
+  },
+  {
+    date: "2026-12-11",
+    kind: "changed",
     title: "One payout card per contractor",
     details: [
       "A contractor now has only one payout card. Picking a name at the top of a card that another card already has merges the two into the higher card: its lines come first, then the other card's, and the notes are joined.",

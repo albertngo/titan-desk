@@ -1046,7 +1046,7 @@ describe("Special Instructions (2026-12-10)", () => {
     expect(writers).toEqual(["lib/quotes/payouts.ts"]);
     const text = code(all.find((f) => f.rel === "lib/quotes/payouts.ts")!.text);
     expect(text).toMatch(/export async function saveInstructions\([^)]*\)[^{]*\{\s*const email = await requireQuoter\(\);/);
-    expect(text).toMatch(/if \(current !== seen\) return \{ ok: false, message: INSTRUCTIONS_CHANGED \};/);
+    expect(text).toMatch(/if \(current !== seen\) return \{ ok: false, message: INSTRUCTIONS_CHANGED, conflict: true \};/);
   });
   it("never reaches the customer: the copy, the customer pages and the customer loader don't read it", () => {
     for (const f of all.filter((f) => f.rel.startsWith("app/c/") || f.rel.startsWith("app/g/") || f.rel.startsWith("lib/send/") || f.rel === "lib/quotes/customer.ts"))
