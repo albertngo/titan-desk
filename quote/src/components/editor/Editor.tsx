@@ -59,6 +59,7 @@ import { manualLine,
   setMaterialsHst,
   showsWaste,
   fullBoxes,
+  stepBoxes,
   boxOf,
   roundToBoxes,
   wasteMath,
@@ -1147,6 +1148,21 @@ export default function Editor({
                       <div className="boxmath">
                         {fb ? (
                           <>
+                            {/* One box more or less (Albert, 2026-12-11): moves this flooring's square feet only. */}
+                            {!readOnly && (() => {
+                              const less = stepBoxes(l, box, -1);
+                              const more = stepBoxes(l, box, 1);
+                              return (
+                                <span className="boxstep">
+                                  <button type="button" className="boxstep-b" aria-label="One box less" title="One box less" disabled={less === null} onClick={() => less !== null && apply(keepQty(updateLine(quote, option.id, l.id, { qty: less })))}>
+                                    −
+                                  </button>
+                                  <button type="button" className="boxstep-b" aria-label="One box more" title="One box more" disabled={more === null} onClick={() => more !== null && apply(keepQty(updateLine(quote, option.id, l.id, { qty: more })))}>
+                                    +
+                                  </button>
+                                </span>
+                              );
+                            })()}
                             {fmtQty(fb.boxes)} box{fb.boxes === 1 ? "" : "es"} of {boxIn} sf
                           </>
                         ) : (

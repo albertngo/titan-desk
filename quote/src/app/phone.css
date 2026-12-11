@@ -669,3 +669,5 @@
   .ed-choice-move { display: inline-flex; flex-direction: column; gap: 2px; }
   .ed-choice-move .linkbtn { min-width: 32px; min-height: 22px; font-size: 14px; }
 }
+/* One box more or less (2026-12-11): finger-sized on a phone. */
+@media (max-width: 640px) { .page.is-editor .boxmath .boxstep-b { width: 32px; height: 32px; font-size: 17px; } }
