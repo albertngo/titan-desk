@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { floorOptionsAction, saveFloorSheetAction, saveRoomsAction } from "@/app/q/[id]/actions";
 import { draftKey, type CardEntry, type EditorQuote } from "@/lib/editor/model";
 import { newOptionIds, withFees } from "@/lib/quotes/fees";
@@ -11,6 +11,8 @@ import { parseRooms } from "@/lib/rooms/log";
 import { SheetSource } from "./SheetSource";
 import { FloorSheetPaper } from "./FloorSheetPaper";
 import { useSheetPreviews } from "./useSheetPreviews";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
+import { announceRooms } from "./Rooms";
 
 /**
  * The Flooring Site Sheet on the Site sheet tab (Albert, 2026-11-03). At the top, "Draw from CompanyCam image": pick
@@ -84,6 +86,21 @@ export function FloorSheetPanel({
   const unclear = new Set(clean.unclear);
   const roomsNow = parseRooms(roomsSeen).rooms.length;
 
+  // Edits save themselves like the editor (Albert, 2026-12-11, `useAutosave`), keeping the checked mark as it was;
+  // Mark checked stays a button. Never while Build, Mark checked or Copy rooms is working.
+  const write = useCallback(
+    async (next: FloorSheet, current: () => boolean) => {
+      const r = await saveFloorSheetAction(quoteRecordId, seen, next, stored?.checked === true);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) setSheet(toRaw(parseFloorStored(r.saved)?.sheet ?? next));
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen, stored?.checked],
+  );
+  const { auto, saving: autoSaving, error: autoError } = useAutosave({ value: clean, dirty, save: write, enabled: !busy });
+
+
   // The same three ways in as the stair sheet (Albert, 2026-11-03): Take a photo, Choose photos, Draw from CompanyCam image.
   const source = (
     <SheetSource
@@ -104,7 +121,7 @@ export function FloorSheetPanel({
         setSeen(r.saved);
         setSheet(toRaw(parseFloorStored(r.saved)?.sheet ?? cleanFloorSheet({})));
         if (r.photos) setPhotos(r.photos);
-        setMessage({ text: `${how === "companycam" ? "Drawn" : "Read"}. Check every box against the photo (Open image), then Save check.${r.note ? ` ${r.note}` : ""}`, bad: false });
+        setMessage({ text: `${how === "companycam" ? "Drawn" : "Read"}. Check every box against the photo (Open image), then Mark checked.${r.note ? ` ${r.note}` : ""}`, bad: false });
       }}
     />
   );
@@ -143,6 +160,7 @@ export function FloorSheetPanel({
       const r = await saveRoomsAction(quoteRecordId, roomsSeen, roomsFromSheet(clean));
       if (!r.ok) return setMessage({ text: r.message, bad: true });
       setRoomsSeen(r.saved);
+      announceRooms(quoteRecordId, r.saved);
       setMessage({ text: `${clean.rooms.length} room${clean.rooms.length === 1 ? "" : "s"} put on the Rooms tab.`, bad: false });
     });
   }
@@ -264,12 +282,14 @@ export function FloorSheetPanel({
                 <button type="button" className="btn primary" disabled={busy || preview.works.length === 0} onClick={build} title={preview.works.length === 0 ? "Tick a new floor (W1) and give the rooms their square feet first" : undefined}>
                   Build flooring options →
                 </button>
-                <button type="button" className="btn" disabled={busy || (!dirty && stored.checked)} onClick={() => save(true)}>{busy ? "Working…" : stored.checked && !dirty ? "Checked" : "Save check"}</button>
+                <button type="button" className="btn" disabled={busy || autoSaving || (!dirty && stored.checked)} onClick={() => save(true)}>{busy ? "Working…" : stored.checked && !dirty ? "Checked" : "Mark checked"}</button>
                 <button type="button" className="btn" disabled={busy || clean.rooms.length === 0} onClick={copyRooms} title={clean.rooms.length === 0 ? "No rooms on the sheet yet" : roomsNow ? `Replaces the ${roomsNow} room${roomsNow === 1 ? "" : "s"} on the Rooms tab` : undefined}>
                   {roomsNow ? `Replace the Rooms tab (${roomsNow}) with these rooms` : "Copy rooms to the Rooms tab"}
                 </button>
               </div>
-              <p className="faint">Build prices the sheet the way a preliminary is priced (the quick form&apos;s choices and standard products) and adds the options to this quote in the editor, at Standard. Review them there and save. It never needs Save check first: edits are kept as it builds.</p>
+              <AutosaveStatus auto={auto} dirty={dirty} />
+              {autoError && <p className="ss-msg bad" role="alert">{autoError}</p>}
+              <p className="faint">Build prices the sheet the way a preliminary is priced (the quick form&apos;s choices and standard products) and adds the options to this quote in the editor, at Standard. Review them there and save. It never needs Mark checked first: edits are kept as it builds.</p>
             </div>
           </section>
         </div>

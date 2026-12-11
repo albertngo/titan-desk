@@ -22,7 +22,8 @@ import { str } from "./values";
  * so the tab can say whether Project Costs has the latest.
  */
 
-export type SavePayoutsResult = { ok: true; saved: string } | { ok: false; message: string };
+/** `conflict`: refused because someone else saved first (autosave then holds until a reload, 2026-12-11). */
+export type SavePayoutsResult = { ok: true; saved: string } | { ok: false; message: string; conflict?: boolean };
 export type PushPayoutResult = { ok: true; saved: string; warning: string | null } | { ok: false; message: string; saved?: string };
 
 const REC_ID = /^rec[A-Za-z0-9]{14}$/;
@@ -49,7 +50,7 @@ export async function savePayouts(quoteRecordId: string, seen: string, input: un
   const read = await readQuote(quoteRecordId);
   if (!read.ok) return read;
   const current = payoutsRaw(read.rec.fields[QUOTE.payouts]);
-  if (current !== seen) return { ok: false, message: CHANGED };
+  if (current !== seen) return { ok: false, message: CHANGED, conflict: true };
   const saved = serializePayouts(cleanPayouts(input, parsePayouts(current)), email, new Date().toISOString());
   try {
     await updateRecord(T.quotes, quoteRecordId, { [QUOTE.payouts]: saved });
@@ -78,7 +79,7 @@ export async function saveInstructions(quoteRecordId: string, seen: string, inpu
   const read = await readQuote(quoteRecordId);
   if (!read.ok) return read;
   const current = instructionsRaw(read.rec.fields[QUOTE.installerInstructions]);
-  if (current !== seen) return { ok: false, message: INSTRUCTIONS_CHANGED };
+  if (current !== seen) return { ok: false, message: INSTRUCTIONS_CHANGED, conflict: true };
   const cleaned = cleanInstructions(input);
   const at = new Date().toISOString();
   let reviewed = parseInstructions(current).reviewed;

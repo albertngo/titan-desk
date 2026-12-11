@@ -60,6 +60,23 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   for a version, its Send quote and Send again are greyed out with a note (`unsavedDraftAt()`, `SendQuote.tsx`);
   changes on another device are not seen. Tested in `tests/save.test.ts`, `tests/history.test.ts` and
   `tests/editor.test.ts`.
+- **One way to save: every panel autosaves like the editor (Albert, 2026-12-11; vault
+  `05_decisions/2026-12-11-quote-panels-autosave-like-editor`: "Can we also put an autosave on the payout cards. Should it
+  not simply follow the quotes save feature without its own separate one?… same for all the other separate save").**
+  The panels that keep their own field on the quote (Payouts and each card's Note for the crew, Rooms (drawer and tab),
+  Special Instructions, the Stair and Flooring site sheets, the quote description) have no Save button any more: each
+  saves itself through `useAutosave()` (`src/components/useAutosave.tsx`) exactly as a Draft does: 4 s after the last
+  change, while online, 30 s later when offline and at once when the connection is back, at once when the panel closes
+  or the tab is hidden, and the browser asks before leaving with something waiting. A refusal stops it: a conflict
+  (`conflict: true` on the compare-and-swap refusal of each save function) until a reload, any other until the next edit,
+  so nothing is saved over. `<AutosaveStatus>` shows the editor's line ("Saving…", "Saved 3:04 pm", "Unsaved
+  changes", "Offline…", "Not saved: see below"). They are a separate save from the version's because they live on
+  the quote, not the version, and stay editable once a version is sent. Buttons that do more than save stay buttons:
+  Mark final (Notion), Mark reviewed (signs the instructions), the sheets' **Mark checked** (was Save check; an autosave
+  keeps the sheet's checked mark as it was, as Build does), Build, Copy rooms, Confirm address. The description opens
+  as before; Done saves now and closes, Escape closes. Building Type already saved on pick. The two Rooms copies, and
+  Copy rooms, tell each other when they save (`announceRooms()`), and a copy with nothing waiting takes the new rooms.
+  Payout cards only linked to Titan Team as they open wait for an edit or Mark final. Tested in `tests/autosave.test.ts`.
 - **Saving (milestone 3, 2026-10-14).** What to write is decided in `src/lib/quotes/savePlan.ts`
   (pure, tested in `tests/save.test.ts`); `src/lib/quotes/save.ts` carries it out. Only a Draft
   version is overwritten, and only if Airtable still matches what the editor opened (a
@@ -348,7 +365,7 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `methodCost` too; both parts on the card = no override). A line typed before the split has no glue figure: its method
   reads as the card's and the glue as the rest, as it did. Swapping the glue keeps a typed method and brings the new
   glue in at its card figure; Back to the card, a method switch and a whole-line revert clear both. Payout cards pay
-  the Rate Card row's Labor Cost (`labourRate()`, since 2026-11-22).
+  the Rate Card row's Labor Cost (`labourRate()`, since 2026-11-22), or the typed method cost when there is one (2026-12-11).
   **Line words from Customer Wording** (same day: "draft the wordings, use everywhere"): Rate Card → **Customer
   Wording** names the work and Install Materials → **Customer Wording** the glue (both made that day; blank = the row's
   own "Labor Type | Specification" or Name). A line reads `entryWords()` + `materialPart()`, e.g. "Solid Hardwood T&G
@@ -1711,13 +1728,27 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Install, Stairs, Removal, Prep and Disposal lines start **ticked**; Delivery, Other, Private and unsorted lines are
   listed **unticked**; Materials, Discounts and Exclusions never appear; an add-on counts only when the customer took it.
   **The rate starts at our labour cost** (`labourRate()`): a Rate Card line pays the row's **Labor Cost**, only
-  (Albert, 2026-11-22: "Simply ONLY use the rate card's labor cost for labor payouts"; typed costs and the glue never
-  change it, a blank Labor Cost leaves the rate to type, a row since switched off falls back to the line's cost); a Stair Item pays its
+  (Albert, 2026-11-22: "Simply ONLY use the rate card's labor cost for labor payouts"; a blank Labor Cost leaves the rate
+  to type, a row since switched off falls back to the line's cost), **unless the line's cost was typed over** (Albert,
+  2026-12-11: "the payout values use the rate card values; even though there is an override… draw from the overrides";
+  vault `05_decisions/2026-12-11-payout-cards-use-typed-cost`): then the typed method cost, the glue left out
+  (`rateOverride()`: Cost Override less Material Unit Cost; a glue line typed before the split, or typed back to the
+  card's cost, keeps the Labor Cost; a whole-line cost counts only on a line with no glue); a Stair Item pays its
   Labor Cost without its Material Cost (a line snapped before 2026-10-31 already holds labour only; `getRateCard()` now
   carries `labourCost` on Stair Items); anything else pays the line's cost (override, then snap); a typed whole-line
   cost is spread over the quantity. The quantity is the line's own, **without waste**. Staff tick and untick, retype
   quantity, unit, words and rate (a changed rate shows "was $…" and goes back on a click), add a typed line, move a line
-  to another card, add or remove cards, and write a note. Money is `payoutAmount()` / `payoutTotal()` in `calc.ts`
+  to another card, add or remove cards, and write a note. **Possible double** (Albert, 2026-12-11: "there has been times
+  when we accidently double up on multiple payouts to one card… a simple flag if you see multiple of the same items with
+  similar quantities"): ticked lines on one card with the same words (any case or punctuation), quantities within 10%
+  or 1 unit, and no different area or unit are shaded and the card says so (`duplicateLines()`); a flag only, never a
+  block on Mark final. **One card per person** (Albert, 2026-12-11: "There should never be 2 sections of the same
+  contractor name. Changing the contractor name on the top of the section should automatically merge it with the top
+  most one"; vault `05_decisions/2026-12-11-payout-one-card-per-contractor`): `mergeSamePerson()` folds named cards that
+  are the same person (Titan Team row, else the name) into the topmost (its id and place, the lower cards' lines after
+  its own, notes joined, push history kept), run by `setPayeeMerged()` on a pick and by `linkCards()` as cards open or
+  are built; unnamed cards stay apart. On save `cleanPayouts()` keeps a push the browser moved only when it is one
+  already stored. Money is `payoutAmount()` / `payoutTotal()` in `calc.ts`
   (quantity × rate to the cent; ticked lines only). Kept on **Quotes → Payouts** (JSON, app-written, compare-and-swap
   like Rooms; `savePayouts()` in `src/lib/quotes/payouts.ts`), so every version shows the same cards; **Build cards
   again** replaces the lines and keeps each contractor's push history. **Push to CompanyCam** (saved cards only, a named

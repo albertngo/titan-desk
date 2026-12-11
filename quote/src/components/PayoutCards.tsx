@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { savePayoutsAction } from "@/app/q/[id]/actions";
 import { payoutAmount } from "@/lib/calc";
 import { money } from "@/lib/format";
@@ -10,6 +10,7 @@ import {
   assignOption,
   cardSheet,
   cardTotal,
+  duplicateLines,
   emptySet,
   groupCards,
   isCardOf,
@@ -28,7 +29,7 @@ import {
   scopeTotals,
   setCard,
   setLine,
-  setPayee,
+  setPayeeMerged,
   stairsOptions,
   type Candidate,
   type CardHeader,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/payout/cards";
 import { findPayee, payeeProblem, unmatchedRateNames, type Payee } from "@/lib/payout/team";
 import { cardJpeg } from "./payoutImage";
+import { AutosaveStatus, useAutosave } from "./useAutosave";
 import { CrewNote } from "./CrewNote";
 
 /**
@@ -151,7 +153,6 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   const [notice, setNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ cardId: string; url: string } | null>(null);
   const [pushing, setPushing] = useState<string | null>(null);
-  const [saving, startSave] = useTransition();
 
   const dirty = !samePayouts(set, stored);
   // What Airtable holds differs from the screen: changes, or cards just linked to Titan Team. Mark final saves first.
@@ -161,7 +162,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   /** A person picked for a card, a line, a staircase or a new card. */
   function apply(to: PickFor, p: Payee) {
     const w = who(p);
-    if (to.kind === "card") setSet((s) => setPayee(s, to.cardId, w));
+    if (to.kind === "card") setSet((s) => setPayeeMerged(s, to.cardId, w));
     else if (to.kind === "line") setSet((s) => moveLineTo(s, to.lineId, w));
     else if (to.kind === "stairs") setSet((s) => assignOption(s, to.option, w));
     else setSet((s) => (s.cards.some((c) => isCardOf(c, w)) ? s : addCard(s, w)));
@@ -174,12 +175,19 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   }
   const unreadable = Boolean(seen.trim()) && !stored;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // The cards save themselves like the editor (Albert, 2026-12-11, `useAutosave`); never while a card is being marked
+  // final, which saves first itself. Cards only linked to Titan Team as they opened wait for an edit or Mark final.
+  const write = useCallback(
+    async (cards: PayoutSet, current: () => boolean) => {
+      const r = await savePayoutsAction(quoteRecordId, seen, cards);
+      if (!r.ok) return r;
+      setSeen(r.saved);
+      if (current()) setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
+      return { ok: true as const };
+    },
+    [quoteRecordId, seen, initialTeam],
+  );
+  const { auto, saving, error: autoError } = useAutosave({ value: set, dirty, save: write, enabled: pushing === null });
 
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
@@ -188,21 +196,6 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
     setSet(groupCards(candidates, versionId, options.filter((o) => picked.includes(o.id)).map((o) => o.id), stored, team));
     setNotice(null);
     setError(null);
-  }
-
-  function save() {
-    setError(null);
-    setNotice(null);
-    startSave(async () => {
-      const r = await savePayoutsAction(quoteRecordId, seen, set);
-      if (!r.ok) {
-        setError(r.message);
-        return;
-      }
-      setSeen(r.saved);
-      setSet(linkCards(parsePayouts(r.saved) ?? emptySet(), initialTeam));
-      setNotice("Saved.");
-    });
   }
 
   /**
@@ -355,6 +348,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
               const total = cardTotal(card);
               const split = new Set(card.lines.map((l) => l.option).filter(Boolean)).size > 1;
               const scopes = scopeTotals(card);
+              const dups = duplicateLines(card);
               return (
                 <li key={card.id} className="po-card">
                   <div className="po-top">
@@ -373,6 +367,11 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                   {scopes.split && (
                     <p className="po-scopes faint num">
                       Flooring {money(scopes.flooring)} · Stairs {money(scopes.stairs)} · Total {money(total)}
+                    </p>
+                  )}
+                  {dups.size > 0 && (
+                    <p className="po-dup" role="note">
+                      Possible double payout: {dups.size} lines look like the same work with about the same quantity. Check them, then untick or remove the extra.
                     </p>
                   )}
                   <p className={`po-state ${state.kind}`}>
@@ -394,7 +393,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                       </thead>
                       <tbody>
                         {card.lines.map((l) => (
-                          <tr key={l.id} className={l.on ? "" : "off"}>
+                          <tr key={l.id} className={[l.on ? "" : "off", dups.has(l.id) ? "dup" : ""].filter(Boolean).join(" ")}>
                             <td className="po-c-on">
                               <input type="checkbox" aria-label={`${l.description || "Line"} on the card`} checked={l.on} onChange={(e) => setSet((s) => setLine(s, card.id, l.id, { on: e.target.checked }))} />
                             </td>
@@ -404,6 +403,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                                 {split && l.option ? `${l.option} · ` : ""}
                                 {l.ref ? l.section : "Typed on the card"}
                               </span>
+                              {dups.has(l.id) && <span className="flag" title="Same work, similar quantity as another line on this card">Possible double</span>}
                             </td>
                             <td className="po-c-area">
                               <input className="in" aria-label="Area" maxLength={160} value={l.area} onChange={(e) => setSet((s) => setLine(s, card.id, l.id, { area: e.target.value }))} />
@@ -491,8 +491,8 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
         )}
 
 
-        {error && <p className="ca-err rm-err" role="alert">{error}</p>}
-        {notice && !error && <p className="po-ok" role="status">{notice}</p>}
+        {(error ?? autoError) && <p className="ca-err rm-err" role="alert">{error ?? autoError}</p>}
+        {notice && !error && !autoError && <p className="po-ok" role="status">{notice}</p>}
 
         <div className="rm-foot">
           <select
@@ -509,10 +509,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
           {camUrl && (
             <a className="linkbtn" href={camUrl} target="_blank" rel="noreferrer">Open CompanyCam</a>
           )}
-          <span className="rm-state faint">{dirty ? "Unsaved changes" : stored?.at ? `Saved ${when(stored.at)}` : ""}</span>
-          <button type="button" className="btn primary" onClick={save} disabled={busy || !dirty}>
-            {saving ? "Saving…" : "Save cards"}
-          </button>
+          <AutosaveStatus auto={auto} dirty={dirty} idleLabel={stored?.at ? `Saved ${when(stored.at)}` : null} className="rm-state" />
         </div>
       </div>
     </section>
