@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-11",
+    kind: "changed",
+    title: "One payout card per contractor",
+    details: [
+      "A contractor now has only one payout card. Picking a name at the top of a card that another card already has merges the two into the higher card: its lines come first, then the other card's, and the notes are joined.",
+      "Quotes that already have two cards for the same person show them merged when the Payouts tab opens. Anything already marked final stays recorded.",
+    ],
+  },
+  {
+    date: "2026-12-11",
     kind: "fixed",
     title: "Payout cards use the cost you typed on a line",
     details: [

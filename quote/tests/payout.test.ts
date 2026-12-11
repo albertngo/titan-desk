@@ -30,6 +30,8 @@ import {
   setLine,
   setPayee,
   linkCards,
+  mergeSamePerson,
+  setPayeeMerged,
   withPush,
   type PayoutLine,
   type PayoutSet,
@@ -500,5 +502,61 @@ describe("duplicateLines: the same work twice on one card (2026-12-11)", () => {
 
   it("matches a typed line with no area against a quote line", () => {
     expect(duplicateLines({ lines: [pl("l1", { area: "Main floor", ref: "recL00000000000001" }), pl("l2", { area: "" })] }).size).toBe(2);
+  });
+});
+
+const emptySetFor = (): PayoutSet => ({ v: 1, versionId: null, options: [], cards: [], by: null, at: null });
+
+describe("one card per person (2026-12-11)", () => {
+  const ln = (id: string, description = "Install"): PayoutLine => ({ id, ref: null, option: null, section: "Install", description, area: "", uom: "sqft", qty: 10, rate: 2, cardRate: 2, on: true });
+  const push = (at: string, sig: string) => ({ at, by: "a", total: 1, sig, file: "f", camPhotoId: null });
+  const base = (): PayoutSet => ({
+    ...emptySetFor(),
+    cards: [
+      { id: "c1", contractor: "Crew A", memberId: M1, note: "Top note", lines: [ln("l1")], pushes: [push("2026-12-01T10:00:00Z", "x")] },
+      { id: "c2", contractor: "Crew B", memberId: M2, note: "", lines: [ln("l2", "Baseboard")], pushes: [] },
+      { id: "c3", contractor: "", note: "", lines: [ln("l3", "Stairs")], pushes: [] },
+    ],
+  });
+
+  it("picking a name already on a card above folds the card into it", () => {
+    const s = setPayeeMerged(base(), "c2", { name: "Crew A", id: M1 });
+    expect(s.cards.map((c) => c.id)).toEqual(["c1", "c3"]);
+    expect(s.cards[0].lines.map((l) => l.id)).toEqual(["l1", "l2"]);
+    expect(s.cards[0].note).toBe("Top note");
+    expect(s.cards[0].pushes).toHaveLength(1);
+  });
+
+  it("picking a name on a card lower down folds the lower card into the picked one, which is on top", () => {
+    const s = setPayeeMerged(base(), "c3", { name: "Crew B", id: M2 });
+    expect(s.cards.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(s.cards[1].lines.map((l) => l.id)).toEqual(["l2", "l3"]);
+    const up = setPayeeMerged(base(), "c1", { name: "Crew B", id: M2 });
+    expect(up.cards.map((c) => c.id)).toEqual(["c1", "c3"]);
+    expect(up.cards[0].lines.map((l) => l.id)).toEqual(["l1", "l2"]);
+    expect(up.cards[0].contractor).toBe("Crew B");
+  });
+
+  it("matches by name when there is no Titan Team row, leaves unnamed cards apart, and keeps push history", () => {
+    const s = mergeSamePerson({
+      ...emptySetFor(),
+      cards: [
+        { id: "c1", contractor: "crew a", note: "One", lines: [ln("l1")], pushes: [push("2026-12-02T10:00:00Z", "b")] },
+        { id: "c2", contractor: "", note: "", lines: [ln("l2")], pushes: [] },
+        { id: "c3", contractor: "", note: "", lines: [ln("l3")], pushes: [] },
+        { id: "c4", contractor: "Crew A", note: "Two", lines: [ln("l4")], pushes: [push("2026-12-01T10:00:00Z", "a")] },
+      ],
+    });
+    expect(s.cards.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(s.cards[0].note).toBe("One\nTwo");
+    expect(s.cards[0].pushes.map((p) => p.sig)).toEqual(["a", "b"]);
+  });
+
+  it("saving a merge keeps the merged-away card's push history", () => {
+    const stored = base();
+    stored.cards[1].pushes = [push("2026-12-03T10:00:00Z", "y")];
+    const merged = setPayeeMerged(stored, "c2", { name: "Crew A", id: M1 });
+    const clean = cleanPayouts(JSON.parse(JSON.stringify(merged)), stored);
+    expect(clean.cards[0].pushes.map((p) => p.sig)).toEqual(["x", "y"]);
   });
 });

@@ -29,7 +29,7 @@ import {
   scopeTotals,
   setCard,
   setLine,
-  setPayee,
+  setPayeeMerged,
   stairsOptions,
   type Candidate,
   type CardHeader,
@@ -162,7 +162,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
   /** A person picked for a card, a line, a staircase or a new card. */
   function apply(to: PickFor, p: Payee) {
     const w = who(p);
-    if (to.kind === "card") setSet((s) => setPayee(s, to.cardId, w));
+    if (to.kind === "card") setSet((s) => setPayeeMerged(s, to.cardId, w));
     else if (to.kind === "line") setSet((s) => moveLineTo(s, to.lineId, w));
     else if (to.kind === "stairs") setSet((s) => assignOption(s, to.option, w));
     else setSet((s) => (s.cards.some((c) => isCardOf(c, w)) ? s : addCard(s, w)));

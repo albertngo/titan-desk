@@ -266,6 +266,38 @@ export function groupCards(candidates: Candidate[], versionId: string | null, op
   return { v: PAYOUTS_VERSION, versionId, options: optionIds.filter((id) => known.has(id)), cards, by: null, at: null };
 }
 
+/** Pushes from several cards, oldest first, the last 20. */
+const mergePushes = (...lists: PayoutPush[][]) => lists.flat().sort((a, b) => a.at.localeCompare(b.at)).slice(-20);
+
+/**
+ * One card per person (Albert, 2026-12-11: "There should never be 2 sections of the same contractor name. Changing the
+ * contractor name on the top of the section should automatically merge it with the top most one"). Named cards that
+ * are the same person (`isCardOf`: Titan Team row, else the name) fold into the topmost: its id, name and place, the
+ * lower cards' lines after its own (up to MAX_LINES), notes joined, push history kept. Cards with no name stay apart.
+ */
+export function mergeSamePerson(set: PayoutSet): PayoutSet {
+  const out: PayoutCard[] = [];
+  let changed = false;
+  for (const c of set.cards) {
+    const top = c.contractor.trim() ? out.find((o) => o.contractor.trim() && isCardOf(o, { name: c.contractor, id: c.memberId })) : undefined;
+    if (!top) {
+      out.push(c);
+      continue;
+    }
+    changed = true;
+    const notes = [top.note.trim(), c.note.trim()].filter(Boolean);
+    const merged: PayoutCard = {
+      ...top,
+      ...(!top.memberId && c.memberId ? { memberId: c.memberId } : {}),
+      note: [...new Set(notes)].join("\n").slice(0, NOTE_MAX),
+      lines: [...top.lines, ...c.lines].slice(0, MAX_LINES),
+      pushes: mergePushes(top.pushes, c.pushes),
+    };
+    out[out.indexOf(top)] = merged;
+  }
+  return changed ? { ...set, cards: out } : set;
+}
+
 /**
  * Each card without a Titan Team row gets the one its name matches (Name, then the Old Card Name; exactly one), so
  * a card built from the Rate Card or saved before 2026-11-28 links by id from then on. A card never marked final also
@@ -273,15 +305,15 @@ export function groupCards(candidates: Candidate[], versionId: string | null, op
  * for staff to pick.
  */
 export function linkCards(set: PayoutSet, team: Payee[]): PayoutSet {
-  if (!team.length) return set;
-  return {
+  if (!team.length) return mergeSamePerson(set);
+  return mergeSamePerson({
     ...set,
     cards: set.cards.map((c) => {
       if (c.memberId) return c;
       const m = findPayee(team, c);
       return m.ok ? { ...c, memberId: m.payee.id, contractor: c.pushes.length ? c.contractor : m.payee.name } : c;
     }),
-  };
+  });
 }
 
 /* ---------- editing (the tab only calls these) ---------- */
@@ -315,6 +347,9 @@ export function setPayee(set: PayoutSet, cardId: string, who: Who): PayoutSet {
     return { ...rest, ...whoFields(who) };
   });
 }
+
+/** Who a card is for, then any other card for the same person folded into the topmost of them (2026-12-11). */
+export const setPayeeMerged = (set: PayoutSet, cardId: string, who: Who): PayoutSet => mergeSamePerson(setPayee(set, cardId, who));
 
 export type LinePatch = Partial<Pick<PayoutLine, "description" | "area" | "uom" | "qty" | "rate" | "on">>;
 
@@ -600,8 +635,8 @@ function cleanPush(v: unknown): PayoutPush | null {
 
 /**
  * The cards as the browser sent them, cleaned: text trimmed and capped, numbers checked, at most MAX_CARDS cards and
- * MAX_LINES lines each, unique ids. Push history is never taken from the browser: each card keeps the pushes the
- * stored copy has for the same card id.
+ * MAX_LINES lines each, unique ids. Push history is never made in the browser: each card keeps the pushes the
+ * stored copy has for the same card id, plus any stored push the browser moved onto it by merging cards (2026-12-11).
  */
 export function cleanPayouts(input: unknown, stored: PayoutSet | null): PayoutSet {
   const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
@@ -623,6 +658,19 @@ export function cleanPayouts(input: unknown, stored: PayoutSet | null): PayoutSe
     }
     const memberId = typeof c.memberId === "string" && MEMBER.test(c.memberId) ? c.memberId : null;
     cards.push({ id: c.id, contractor: text(c.contractor, 80), ...(memberId ? { memberId } : {}), note: text(c.note, NOTE_MAX, true), lines, pushes: pushes.get(c.id) ?? [] });
+  }
+  // A card merged into another in the browser (one card per person, 2026-12-11) brings its push history with it: a push
+  // the browser lists is kept only when it is one already stored (same time and signature), so none can be made up.
+  const known = new Map((stored?.cards ?? []).flatMap((c) => c.pushes.map((p) => [`${p.at}|${p.sig}`, p] as const)));
+  const rawCards = new Map((Array.isArray(o.cards) ? o.cards : []).flatMap((c) => (c && typeof c === "object" && typeof (c as { id?: unknown }).id === "string" ? [[(c as { id: string }).id, c as Record<string, unknown>]] : [])));
+  for (const c of cards) {
+    const listed = rawCards.get(c.id)?.pushes;
+    const carried = (Array.isArray(listed) ? listed : []).flatMap((p) => {
+      const x = p && typeof p === "object" ? (p as Record<string, unknown>) : {};
+      const hit = known.get(`${String(x.at)}|${String(x.sig)}`);
+      return hit && !c.pushes.includes(hit) ? [hit] : [];
+    });
+    if (carried.length) c.pushes = mergePushes(c.pushes, carried);
   }
   const options = (Array.isArray(o.options) ? o.options : []).filter((x): x is string => typeof x === "string" && REC.test(x)).slice(0, 20);
   const versionId = typeof o.versionId === "string" && REC.test(o.versionId) ? o.versionId : null;

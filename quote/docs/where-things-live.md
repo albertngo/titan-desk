@@ -1725,7 +1725,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   when we accidently double up on multiple payouts to one card… a simple flag if you see multiple of the same items with
   similar quantities"): ticked lines on one card with the same words (any case or punctuation), quantities within 10%
   or 1 unit, and no different area or unit are shaded and the card says so (`duplicateLines()`); a flag only, never a
-  block on Mark final. Money is `payoutAmount()` / `payoutTotal()` in `calc.ts`
+  block on Mark final. **One card per person** (Albert, 2026-12-11: "There should never be 2 sections of the same
+  contractor name. Changing the contractor name on the top of the section should automatically merge it with the top
+  most one"; vault `05_decisions/2026-12-11-payout-one-card-per-contractor`): `mergeSamePerson()` folds named cards that
+  are the same person (Titan Team row, else the name) into the topmost (its id and place, the lower cards' lines after
+  its own, notes joined, push history kept), run by `setPayeeMerged()` on a pick and by `linkCards()` as cards open or
+  are built; unnamed cards stay apart. On save `cleanPayouts()` keeps a push the browser moved only when it is one
+  already stored. Money is `payoutAmount()` / `payoutTotal()` in `calc.ts`
   (quantity × rate to the cent; ticked lines only). Kept on **Quotes → Payouts** (JSON, app-written, compare-and-swap
   like Rooms; `savePayouts()` in `src/lib/quotes/payouts.ts`), so every version shows the same cards; **Build cards
   again** replaces the lines and keeps each contractor's push history. **Push to CompanyCam** (saved cards only, a named
