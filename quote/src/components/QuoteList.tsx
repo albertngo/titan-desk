@@ -388,22 +388,21 @@ function Pulse({ groups, now, filter, onFilter, unit, back, onPeriod, scope, onS
   );
 }
 
-/** A row's Conversation button (2026-12-07): opens the customer's GHL thread in the side panel, as Follow up does. */
-function ConvButton({ g, onOpen, label }: { g: QuoteGroup; onOpen: (g: QuoteGroup) => void; label?: string }) {
+/** A row's Conversation button (2026-12-07): opens the customer's GHL thread in the side panel, as Follow up does.
+ * The same icon beside the name on every view, Won and Complete included (Albert, 2026-12-11). */
+function ConvButton({ g, onOpen }: { g: QuoteGroup; onOpen: (g: QuoteGroup) => void }) {
   if (!g.ghlContactId) return null;
   return (
     <button
       type="button"
-      className={label ? "btn small" : "ql-conv"}
+      className="ql-conv"
       title="Conversation from GHL"
       aria-label={`Conversation with ${g.customerName ?? "this customer"}`}
       onClick={() => onOpen(g)}
     >
-      {label ?? (
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
-          <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
-        </svg>
-      )}
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+        <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+      </svg>
     </button>
   );
 }
@@ -611,6 +610,7 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
         next,
         request: kind ? { kind, versionId: g.versions[0].id, requests, live: projects.requestsLive, onDone: readProjects } : null,
         sub: [displayPhone(g.phone), g.siteCity].filter(Boolean).join(" · "),
+        conv: <ConvButton g={g} onOpen={openConv} />,
         appts:
           appts?.ok && apptWords(apptOf(g), appts.today).length > 0 ? (
             <span className="ql-appt">
@@ -807,7 +807,6 @@ export function QuoteList({ groups }: { groups: QuoteGroup[] }) {
                     v{it.g.versions[0].version ?? "?"} <Status status={it.g.versions[0].status} />
                   </span>
                   <LastOpened versions={it.g.versions} now={now} />
-                  <ConvButton g={it.g} onOpen={openConv} label="Conversation" />
                 </div>
                 <ProjectVersions id={`v-${it.k}`} g={it.g} now={now} />
                 {it.g.projectNumber && it.g.quoteRecordId && <ProjectChanges id={`c-${it.k}`} quoteRecordId={it.g.quoteRecordId} />}

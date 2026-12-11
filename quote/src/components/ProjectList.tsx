@@ -28,6 +28,8 @@ export type ProjectItem = {
   request: { kind: RequestKind; versionId: string; requests: PaymentRequest[]; live: boolean; onDone: () => void } | null;
   sub: string;
   appts: ReactNode;
+  /** The row's Conversation button, the same one every other view shows beside the name (2026-12-11). */
+  conv: ReactNode;
 };
 
 /** Money to ask for now (not a day-one amount still ahead): Won's "due", Complete's "ready". Red, and in Act now's total. */
@@ -147,6 +149,7 @@ function Row({ it, view, today, act, expanded, onToggle, details }: { it: Projec
             <span className="ql-name">
               <Link className="cust" href={`/q/${latest.id}`}>{g.customerName ?? "No customer"}</Link>
               {p && <DealTag deal={p.deal} />}
+              {it.conv}
             </span>
             {g.description && <span className="ql-desc" title={g.description}>{g.description}</span>}
             {it.sub && <span className="mt">{it.sub}</span>}

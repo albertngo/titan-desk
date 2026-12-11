@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-11",
+    kind: "changed",
+    title: "The conversation button is the same on every view",
+    details: [
+      "On Won and Complete, the speech-bubble button now sits beside the customer's name, as it does on every other view of All quotes. It opens the customer's GHL conversation in the side panel without opening the row.",
+    ],
+  },
+  {
+    date: "2026-12-11",
     kind: "new",
     title: "One box more or less on a flooring",
     details: [
