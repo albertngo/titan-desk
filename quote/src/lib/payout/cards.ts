@@ -131,11 +131,13 @@ function takenAddOns(q: Pick<Quote, "acceptance">): Set<string> {
  * (Manual Cost) is spread over the quantity.
  */
 export function labourRate(l: QuoteLine, card: RateCard): number | null {
-  // A Rate Card line pays the row's Labor Cost, only (Albert, 2026-11-22: "Simply ONLY use the rate card's labor cost
-  // for labor payouts"): no typed cost, no glue, nothing subtracted. A blank Labor Cost leaves the rate blank to type.
-  // Only a row no longer on the card (switched off since) falls through to the line's own cost below.
+  // A Rate Card line pays the row's Labor Cost (Albert, 2026-11-22: "Simply ONLY use the rate card's labor cost for
+  // labor payouts"), unless the line's cost was typed over (Albert, 2026-12-11: "the payout values use the rate card
+  // values; even though there is an override… draw from the overrides"): then the typed method cost, glue left out.
+  // A blank Labor Cost with nothing typed leaves the rate blank to type. Only a row no longer on the card (switched off
+  // since) falls through to the line's own cost below.
   const rateRow = l.sourceKind === "rate" ? card.rates.find((r) => r.id === l.sourceId) : undefined;
-  if (rateRow) return rateRow.labourCost ?? null;
+  if (rateRow) return rateOverride(l, rateRow) ?? rateRow.labourCost ?? null;
   const qty = l.qty ?? 0;
   // A typed 0 is a cost of nothing, as in calc.ts (2026-11-21); only a blank box falls back.
   if (isTyped(l.manualCost)) return qty > 0 ? round2(l.manualCost / qty) : l.manualCost;
@@ -152,6 +154,29 @@ export function labourRate(l: QuoteLine, card: RateCard): number | null {
     }
   }
   return used;
+}
+
+/**
+ * The labour a Rate Card line's typed cost sets, or null when nothing typed changes the method (the card's Labor Cost
+ * then stands). The line's Cost Override holds method + glue, and Material Unit Cost the glue as typed (`materialSplit()`
+ * in the editor), so the method is the override less the glue. A line with a glue picked but no glue figure was typed
+ * before the split: its method reads as the card's, as the editor shows it. A typed whole-line cost on a line with no
+ * glue is spread over the quantity; with a glue it can't be split, so the card stands.
+ */
+function rateOverride(l: QuoteLine, row: RateCard["rates"][number]): number | null {
+  const glue = !!l.materialId;
+  if (isTyped(l.costOverride)) {
+    let method: number | null;
+    if (isTyped(l.materialCost)) method = round2(l.costOverride - l.materialCost);
+    else method = glue ? null : l.costOverride;
+    if (method === null || Math.abs(method - row.cost) < 0.005) return null;
+    return Math.max(0, method);
+  }
+  if (isTyped(l.manualCost) && !glue) {
+    const qty = l.qty ?? 0;
+    return qty > 0 ? round2(l.manualCost / qty) : l.manualCost;
+  }
+  return null;
 }
 
 /* ---------- building the cards ---------- */
@@ -381,6 +406,34 @@ export function scopeTotals(c: Pick<PayoutCard, "lines">): { split: boolean; flo
   const on = c.lines.filter((l) => l.on);
   return { split: on.some((l) => lineScope(l) === "Stairs") && on.some((l) => lineScope(l) === "Flooring"), flooring: of("Flooring"), stairs: of("Stairs") };
 }
+/**
+ * Lines on one card that look like the same work twice (Albert, 2026-12-11: "there has been times when we accidently
+ * double up on multiple payouts to one card… a simple flag if you see multiple of the same items with similar
+ * quantities"). Ticked lines only. Two lines match when their work reads the same (any case or punctuation), their
+ * quantities are within 10% (or 1 unit) of each other, and they don't name different areas or units. A flag only:
+ * it never stops a card going final. Returns each flagged line's id with the other lines it matches.
+ */
+export const DUP_QTY_SHARE = 0.1;
+export function duplicateLines(c: Pick<PayoutCard, "lines">): Map<string, string[]> {
+  const on = c.lines.filter((l) => l.on && key(l.description));
+  const differ = (a: string, b: string) => !!key(a) && !!key(b) && key(a) !== key(b);
+  const near = (a: number | null, b: number | null) => {
+    if (a === null || b === null) return a === b;
+    return Math.abs(a - b) <= Math.max(1, DUP_QTY_SHARE * Math.max(Math.abs(a), Math.abs(b)));
+  };
+  const out = new Map<string, string[]>();
+  for (let i = 0; i < on.length; i++) {
+    for (let j = i + 1; j < on.length; j++) {
+      const a = on[i];
+      const b = on[j];
+      if (key(a.description) !== key(b.description) || differ(a.area, b.area) || differ(a.uom, b.uom) || !near(a.qty, b.qty)) continue;
+      out.set(a.id, [...(out.get(a.id) ?? []), b.id]);
+      out.set(b.id, [...(out.get(b.id) ?? []), a.id]);
+    }
+  }
+  return out;
+}
+
 export const rateChanged = (l: Pick<PayoutLine, "rate" | "cardRate">) => l.cardRate !== null && l.rate !== null && Math.abs(l.rate - l.cardRate) >= 0.005;
 
 /** What is on the card as the contractor sees it: two cards that read the same have the same signature. */

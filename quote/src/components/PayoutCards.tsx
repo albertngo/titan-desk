@@ -10,6 +10,7 @@ import {
   assignOption,
   cardSheet,
   cardTotal,
+  duplicateLines,
   emptySet,
   groupCards,
   isCardOf,
@@ -355,6 +356,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
               const total = cardTotal(card);
               const split = new Set(card.lines.map((l) => l.option).filter(Boolean)).size > 1;
               const scopes = scopeTotals(card);
+              const dups = duplicateLines(card);
               return (
                 <li key={card.id} className="po-card">
                   <div className="po-top">
@@ -373,6 +375,11 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                   {scopes.split && (
                     <p className="po-scopes faint num">
                       Flooring {money(scopes.flooring)} · Stairs {money(scopes.stairs)} · Total {money(total)}
+                    </p>
+                  )}
+                  {dups.size > 0 && (
+                    <p className="po-dup" role="note">
+                      Possible double payout: {dups.size} lines look like the same work with about the same quantity. Check them, then untick or remove the extra.
                     </p>
                   )}
                   <p className={`po-state ${state.kind}`}>
@@ -394,7 +401,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                       </thead>
                       <tbody>
                         {card.lines.map((l) => (
-                          <tr key={l.id} className={l.on ? "" : "off"}>
+                          <tr key={l.id} className={[l.on ? "" : "off", dups.has(l.id) ? "dup" : ""].filter(Boolean).join(" ")}>
                             <td className="po-c-on">
                               <input type="checkbox" aria-label={`${l.description || "Line"} on the card`} checked={l.on} onChange={(e) => setSet((s) => setLine(s, card.id, l.id, { on: e.target.checked }))} />
                             </td>
@@ -404,6 +411,7 @@ export function PayoutCards({ quoteRecordId, versionId, raw, options, defaultIds
                                 {split && l.option ? `${l.option} · ` : ""}
                                 {l.ref ? l.section : "Typed on the card"}
                               </span>
+                              {dups.has(l.id) && <span className="flag" title="Same work, similar quantity as another line on this card">Possible double</span>}
                             </td>
                             <td className="po-c-area">
                               <input className="in" aria-label="Area" maxLength={160} value={l.area} onChange={(e) => setSet((s) => setLine(s, card.id, l.id, { area: e.target.value }))} />

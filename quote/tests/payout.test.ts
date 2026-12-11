@@ -16,6 +16,7 @@ import {
   cardTotal,
   cleanPayouts,
   defaultOptionIds,
+  duplicateLines,
   labourRate,
   moveLine,
   moveLineTo,
@@ -30,6 +31,7 @@ import {
   setPayee,
   linkCards,
   withPush,
+  type PayoutLine,
   type PayoutSet,
 } from "../src/lib/payout/cards";
 import { findPayee, payeeList, payeeProblem, unmatchedRateNames, type Payee } from "../src/lib/payout/team";
@@ -98,17 +100,36 @@ describe("labourRate: what Titan pays for one unit, labour only", () => {
     expect(labourRate(line({ costOverride: 2.25 }), card)).toBe(2.25);
   });
 
-  it("pays a Rate Card line the row's Labor Cost, only (2026-11-22)", () => {
+  it("pays a Rate Card line the row's Labor Cost when nothing is typed over (2026-11-22)", () => {
     const l = line({ sourceKind: "rate", sourceId: "recRATE0000000001", materialId: "recMAT00000000001", unitCostSnap: 1.9 });
     expect(labourRate(l, card)).toBe(1.2);
-    // Nothing typed on the line moves it: a cost override, the glue's cost, a whole-line cost.
-    expect(labourRate({ ...l, costOverride: 2.6, materialCost: 0.5 }, card)).toBe(1.2);
-    expect(labourRate({ ...l, manualCost: 900, qty: 300 }, card)).toBe(1.2);
     expect(labourRate({ ...l, materialId: null, unitCostSnap: 1.5 }, card)).toBe(1.2);
+    // Only the glue typed: the method is still the card's.
+    expect(labourRate({ ...l, costOverride: 2.0, materialCost: 0.5 }, card)).toBe(1.2);
+    // A glue line typed before the split (no glue figure): the method reads as the card's.
+    expect(labourRate({ ...l, costOverride: 2.6 }, card)).toBe(1.2);
+    // A whole-line cost can't be split from the glue.
+    expect(labourRate({ ...l, manualCost: 900, qty: 300 }, card)).toBe(1.2);
     // A blank Labor Cost leaves the rate blank to type.
     expect(labourRate(l, { ...card, rates: [{ ...card.rates[0], labourCost: null }] })).toBeNull();
     // A row no longer on the card: the line's own cost.
     expect(labourRate({ ...l, sourceId: "recRATE0000000099" }, card)).toBe(1.9);
+  });
+
+  it("pays a Rate Card line's typed cost over the card (2026-12-11)", () => {
+    const l = line({ sourceKind: "rate", sourceId: "recRATE0000000001", materialId: "recMAT00000000001", unitCostSnap: 1.9 });
+    // Method + glue typed: the method, glue left out.
+    expect(labourRate({ ...l, costOverride: 2.6, materialCost: 0.5 }, card)).toBe(2.1);
+    // No glue on the line: the typed cost is the method.
+    const bare = { ...l, materialId: null, unitCostSnap: 1.5 };
+    expect(labourRate({ ...bare, costOverride: 1.75 }, card)).toBe(1.75);
+    expect(labourRate({ ...bare, costOverride: 0 }, card)).toBe(0);
+    // Typed back to the card's cost: the Labor Cost stands.
+    expect(labourRate({ ...bare, costOverride: 1.5 }, card)).toBe(1.2);
+    // A typed whole-line cost with no glue, spread over the quantity.
+    expect(labourRate({ ...bare, manualCost: 540, qty: 300 }, card)).toBe(1.8);
+    // A typed cost wins even when the Labor Cost is blank.
+    expect(labourRate({ ...bare, costOverride: 1.75 }, { ...card, rates: [{ ...card.rates[0], labourCost: null }] })).toBe(1.75);
   });
 
   it("takes a Stair Item's material cost out, and leaves a labour-only snap from before 2026-10-31 alone", () => {
@@ -456,5 +477,28 @@ describe("labourRate on a typed line with a material (2026-12-06)", () => {
   it("pays the unit cost less the material typed beside it", () => {
     expect(labourRate(line({ sourceKind: "manual", sourceId: null, costOverride: 1.5, materialCost: 0.5 }), card)).toBe(1);
     expect(labourRate(line({ sourceKind: "manual", sourceId: null, costOverride: 1.5 }), card)).toBe(1.5);
+  });
+});
+
+describe("duplicateLines: the same work twice on one card (2026-12-11)", () => {
+  const pl = (id: string, o: Partial<PayoutLine> = {}): PayoutLine => ({ id, ref: null, option: null, section: "Install", description: "Install vinyl plank", area: "", uom: "sqft", qty: 400, rate: 2, cardRate: 2, on: true, ...o });
+
+  it("flags lines with the same work and a similar quantity", () => {
+    const d = duplicateLines({ lines: [pl("l1"), pl("l2", { description: "install  VINYL plank.", qty: 380 }), pl("l3", { description: "Baseboard", uom: "lf", qty: 200 })] });
+    expect([...d.keys()].sort()).toEqual(["l1", "l2"]);
+    expect(d.get("l1")).toEqual(["l2"]);
+  });
+
+  it("leaves apart different quantities, areas, units and unticked lines", () => {
+    expect(duplicateLines({ lines: [pl("l1"), pl("l2", { qty: 250 })] }).size).toBe(0);
+    expect(duplicateLines({ lines: [pl("l1", { area: "Kitchen" }), pl("l2", { area: "Basement" })] }).size).toBe(0);
+    expect(duplicateLines({ lines: [pl("l1"), pl("l2", { uom: "lf" })] }).size).toBe(0);
+    expect(duplicateLines({ lines: [pl("l1"), pl("l2", { on: false })] }).size).toBe(0);
+    // A small quantity: within one unit counts as close.
+    expect(duplicateLines({ lines: [pl("l1", { qty: 2, uom: "" }), pl("l2", { qty: 3, uom: "" })] }).size).toBe(2);
+  });
+
+  it("matches a typed line with no area against a quote line", () => {
+    expect(duplicateLines({ lines: [pl("l1", { area: "Main floor", ref: "recL00000000000001" }), pl("l2", { area: "" })] }).size).toBe(2);
   });
 });

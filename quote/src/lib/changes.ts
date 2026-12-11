@@ -21,6 +21,23 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-11",
+    kind: "fixed",
+    title: "Payout cards use the cost you typed on a line",
+    details: [
+      "When a Rate Card line's unit cost was typed over in the editor, its payout card still showed the Rate Card's Labor Cost. The card now starts at the typed cost (the method only, the glue left out). Lines nobody typed over still pay the Labor Cost.",
+      "Cards already built keep their rates. Press Build cards again on the Payouts tab to pick up the typed costs.",
+    ],
+  },
+  {
+    date: "2026-12-11",
+    kind: "new",
+    title: "Payout cards flag a possible double",
+    details: [
+      "If a payout card has two ticked lines for the same work with about the same quantity (within 10%), they are marked Possible double and the card says so. Check them and untick or remove the extra. It never stops a card going final.",
+    ],
+  },
+  {
     date: "2026-12-10",
     kind: "new",
     title: "A crew link on Project Week, in the crew's language",
