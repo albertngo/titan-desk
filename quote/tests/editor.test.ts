@@ -4,6 +4,7 @@ import { OPTION } from "../src/lib/airtable/fields";
 import {
   boxText,
   fullBoxes,
+  stepBoxes,
   productLine,
   rankProducts,
   unsavedDraftAt,
@@ -850,6 +851,26 @@ describe("box size beside a catalogue product (2026-11-17)", () => {
     expect(boxText(22.456)).toBe("22.46 sf/box");
     expect(boxText(20)).toBe("20 sf/box");
     expect([boxText(null), boxText(undefined), boxText(0)]).toEqual(["", "", ""]);
+  });
+});
+
+describe("one box more or less (2026-12-11)", () => {
+  it("steps a whole count by one box, waste kept, and lands on whole boxes", () => {
+    // 100 sf + 20% = 120 sf = 6 boxes of 20.
+    const more = stepBoxes({ qty: 100, waste: 0.2 }, 20, 1)!;
+    const less = stepBoxes({ qty: 100, waste: 0.2 }, 20, -1)!;
+    expect(fullBoxes({ qty: more, waste: 0.2 }, 20)).toMatchObject({ boxes: 7, whole: true });
+    expect(fullBoxes({ qty: less, waste: 0.2 }, 20)).toMatchObject({ boxes: 5, whole: true });
+  });
+  it("from part of a box goes to the next whole box either way", () => {
+    // 100 sf + 10% = 110 sf = 5.5 boxes: + gives 6, - gives 5.
+    expect(fullBoxes({ qty: stepBoxes({ qty: 100, waste: 0.1 }, 20, 1)!, waste: 0.1 }, 20)).toMatchObject({ boxes: 6, whole: true });
+    expect(fullBoxes({ qty: stepBoxes({ qty: 100, waste: 0.1 }, 20, -1)!, waste: 0.1 }, 20)).toMatchObject({ boxes: 5, whole: true });
+  });
+  it("never goes below one box, and nothing without a box size or quantity", () => {
+    expect(stepBoxes({ qty: 20, waste: 0 }, 20, -1)).toBeNull();
+    expect(stepBoxes({ qty: 100, waste: 0.1 }, null, 1)).toBeNull();
+    expect(stepBoxes({ qty: null, waste: 0.1 }, 20, 1)).toBeNull();
   });
 });
 

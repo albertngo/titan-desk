@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-11",
+    kind: "new",
+    title: "One box more or less on a flooring",
+    details: [
+      "Under a flooring's quantity, beside \"6 boxes of 20 sf\", the - and + buttons order one box less or one box more. The square feet change to match and the waste stays as typed.",
+      "On a flooring with other choices, only the flooring you change moves.",
+    ],
+  },
+  {
     date: "2026-12-10",
     kind: "new",
     title: "A crew link on Project Week, in the crew's language",
