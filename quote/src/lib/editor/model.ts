@@ -358,9 +358,25 @@ export function fullBoxes(l: Pick<EditorLine, "qty" | "waste">, boxSf: number | 
   const near = Math.round(exact);
   if (near > 0 && Math.abs(m.actual - near * boxSf) < 0.02) return { boxes: near, up: near, qty: m.typed, whole: true };
   const up = Math.ceil(exact);
-  const factor = 1 + (l.waste ?? 0);
-  const qty = Math.ceil(Math.round(((up * boxSf) / factor) * 1e6) / 1e4) / 100;
-  return { boxes: Math.round(exact * 100) / 100, up, qty, whole: false };
+  return { boxes: Math.round(exact * 100) / 100, up, qty: qtyForBoxes(up, boxSf, l.waste), whole: false };
+}
+
+/** The quantity that orders exactly `boxes` boxes of `boxSf` with this waste, rounded up to the cent so it is never short. */
+function qtyForBoxes(boxes: number, boxSf: number, waste: number | null): number {
+  return Math.ceil(Math.round(((boxes * boxSf) / (1 + (waste ?? 0))) * 1e6) / 1e4) / 100;
+}
+
+/**
+ * One box more or one box less (Albert, 2026-12-11: "give me the option to increase or decrease the number of boxes that
+ * is finalized by one box"): the quantity that orders the next whole box count up or down from what the line orders now,
+ * its waste kept as typed. Null without a quantity or box size, or when one box less would leave none.
+ */
+export function stepBoxes(l: Pick<EditorLine, "qty" | "waste">, boxSf: number | null | undefined, dir: 1 | -1): number | null {
+  const fb = fullBoxes(l, boxSf);
+  if (!fb || !boxSf) return null;
+  const exact = fb.whole ? fb.boxes : (wasteMath(l)?.actual ?? 0) / boxSf;
+  const target = fb.whole ? fb.boxes + dir : dir > 0 ? Math.floor(exact) + 1 : Math.ceil(exact) - 1;
+  return target >= 1 ? qtyForBoxes(target, boxSf, l.waste) : null;
 }
 
 /** A line's square feet per box: its own typed figure (2026-12-01), else its catalogue product's; null = none. */
