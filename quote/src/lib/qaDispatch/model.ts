@@ -418,8 +418,14 @@ export function whatChanged(prevStr: string | null, b: QaBoard, pressedId: strin
 // ---------- texts ----------
 
 /** The fixed contractor text (Albert, 2026-11-08); a Notify press says the board was just updated (2026-12-10). */
+/**
+ * The first line of every QA work orders text, so it can't be mistaken for the Project Week text (Albert, 2026-12-11,
+ * emoji + label). Project Week's is PW_LABEL in lib/projectWeek/model.ts.
+ */
+export const QA_LABEL = "\u{1F527} TITAN WORK ORDERS (fix-ups)";
+
 export function nudgeText(b: QaBoard, link: string, notify: boolean): string {
-  const hello = `[Automated] Hello ${firstName(b.contractor.name) || "there"}. This is Titan Flooring.\n\n`;
+  const hello = `${QA_LABEL}\n[Automated] Hello ${firstName(b.contractor.name) || "there"}. This is Titan Flooring.\n\n`;
   if (!notify) return `${hello}${owingLine(b)}\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: ${link}`;
   const what =
     b.changes === null
@@ -432,7 +438,7 @@ export function nudgeText(b: QaBoard, link: string, notify: boolean): string {
 
 export function emailText(b: QaBoard, link: string, notify: boolean): { subject: string; text: string } {
   const n = b.items.length;
-  const subject = `Titan Flooring - ${n} open work order${n === 1 ? "" : "s"} to schedule (week of ${short(weekOf(b.today))})`;
+  const subject = `\u{1F527} Titan Flooring work orders - ${n} open work order${n === 1 ? "" : "s"} to schedule (week of ${short(weekOf(b.today))})`;
   const L: string[] = [`Hi ${firstName(b.contractor.name) || "there"},`, ""];
   if (notify) L.push(b.changes?.length ? `Your work orders board was just updated. What changed since our last message:\n${b.changes.map((c) => `- ${c}`).join("\n")}` : "Your work orders board was just updated.", "");
   if (b.thanks) L.push(b.thanks, "");

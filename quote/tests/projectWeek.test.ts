@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { snapshotOf, changesSince, needsHeadsUp } from "@/lib/projectWeek/changes";
-import { boardBlocks, buildBoard, crewProblems, datesFor, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
+import { boardBlocks, buildBoard, crewProblems, datesFor, membersToBuild, messagesFor, messageText, nextWeek, PW_LABEL, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
 import { cardMark, cleanGroupId, costLineOf, crewOf, jobOf, memberOf, payeeOf, snapshotKey } from "@/lib/projectWeek/rows";
+import { QA_LABEL } from "@/lib/qaDispatch/model";
 
 /** Installer Project Week (Albert, 2026-11-24). Invented people, jobs and amounts only. */
 
@@ -162,7 +163,7 @@ describe("texts", () => {
   it("email goes to their Titan Team Email with a subject, only when Email is ticked", () => {
     const withEmail = { ...board, member: { ...board.member, channels: ["Email"], email: "alex@example.test" } };
     expect(messagesFor(withEmail, "https://x.test/a")).toEqual([
-      { channel: "Email", phone: null, whatsapp_group_id: null, email: "alex@example.test", subject: "Your project week, Mon Nov 30 to Sun Dec 6", text: messageText(withEmail, "https://x.test/a") , cc: [], reply_to: [] },
+      { channel: "Email", phone: null, whatsapp_group_id: null, email: "alex@example.test", subject: "\u{1F4C5} Your project week, Mon Nov 30 to Sun Dec 6", text: messageText(withEmail, "https://x.test/a") , cc: [], reply_to: [] },
     ]);
     expect(messagesFor({ ...withEmail, member: { ...withEmail.member, email: "not-an-email" } }, "https://x.test/a")).toEqual([]);
     expect(messagesFor({ ...withEmail, member: { ...withEmail.member, channels: ["SMS"], phone: null } }, "https://x.test/a")).toEqual([]);
@@ -173,9 +174,10 @@ describe("texts", () => {
     expect(messagesFor(noPhone, "https://x.test/a").map((x) => x.channel)).toEqual(["WhatsApp Group"]);
   });
 
-  it("opens like the QA dispatch and carries no em dash", () => {
+  it("opens with its own label, unlike the QA dispatch, and carries no em dash", () => {
     const t = messageText(board, "https://x.test/a");
-    expect(t.startsWith("[Automated] Hello Alex. This is Titan Flooring.")).toBe(true);
+    expect(t.startsWith("\u{1F4C5} TITAN PROJECT WEEK (your schedule)\n[Automated] Hello Alex. This is Titan Flooring.")).toBe(true);
+    expect(PW_LABEL).not.toBe(QA_LABEL);
     expect(t).toContain("Mon Nov 30 to Sun Dec 6");
     expect(t).not.toMatch(/[—–]/);
     expect(JSON.stringify(boardBlocks(board, new Map(), "now"))).not.toMatch(/[—–]/);

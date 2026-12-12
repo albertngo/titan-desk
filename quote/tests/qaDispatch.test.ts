@@ -103,7 +103,7 @@ describe("QA dispatch in the app (2026-12-11)", () => {
   it("the weekly text is the fixed one", () => {
     const b = board([wo(1)], [line(id(101))]);
     expect(nudgeText(b, "https://example.notion.site/x", false)).toBe(
-      "[Automated] Hello Ana. This is Titan Flooring.\n\nYou have 1 open work order to complete before $400 in funds can be released to you.\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: https://example.notion.site/x",
+      "\u{1F527} TITAN WORK ORDERS (fix-ups)\n[Automated] Hello Ana. This is Titan Flooring.\n\nYou have 1 open work order to complete before $400 in funds can be released to you.\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: https://example.notion.site/x",
     );
   });
 
@@ -138,7 +138,7 @@ describe("QA dispatch in the app (2026-12-11)", () => {
     const b = board([wo(1)], [], [], { ...ANA, channels: ["SMS", "WhatsApp Group", "Email"] });
     const { messages, skipped } = qaMessages(b, "https://example.notion.site/x", false);
     expect(messages.map((m) => m.channel)).toEqual(["SMS", "Email"]);
-    expect(messages[1].subject).toBe("Titan Flooring - 1 open work order to schedule (week of Dec 14)");
+    expect(messages[1].subject).toBe("\u{1F527} Titan Flooring work orders - 1 open work order to schedule (week of Dec 14)");
     expect(skipped).toEqual(["WhatsApp Group is selected but there is no WhatsApp Group ID in Titan Team."]);
     expect(qaMessages(board([wo(1)], [], [], { ...ANA, channels: [] }), "L", false).messages).toEqual([]);
   });
