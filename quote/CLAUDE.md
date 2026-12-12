@@ -435,7 +435,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    email, customer words or money; a ledger failure never fails the change. Pure rules in `src/lib/staff/playbook.ts`.
    Since 2026-12-12 (vault `05_decisions/2026-12-12-staff-roles-link-titan-team`) a Staff Roles row's Team Member links
    their Titan Team row, and the same token (now also shared with Titan Team) GETs that one page for `staff_playbook`'s
-   `you`: name, role(s), phone, Lightspeed account, Active, nothing else (`teamMemberOf()`).
+   `you`: name, role(s), phone, Lightspeed account, Active, nothing else (`teamMemberOf()`). Since the same day (vault
+   `05_decisions/2026-12-12-staff-roles-email-from-titan-team`) Staff Roles keeps no typed contact details: its Email is a
+   rollup of the linked Titan Team row's Email, so that row must hold the address the person signs in with.
 
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again

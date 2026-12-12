@@ -23,6 +23,17 @@ describe("Staff Roles (2026-12-12)", () => {
     ]);
   });
 
+  it("reads the email drawn from Titan Team (a rollup), first value only", () => {
+    const fromTeam = (emails: string[]) => ({
+      properties: {
+        ...row("", "desk", "Office").properties,
+        Email: { type: "rollup", rollup: { type: "array", array: emails.map((email) => ({ type: "email", email })) } },
+      },
+    });
+    expect(parseRoles([fromTeam(["Desk@Titan.test", "other@titan.test"])]).map((x) => x.email)).toEqual(["desk@titan.test"]);
+    expect(parseRoles([fromTeam([])])).toEqual([]);
+  });
+
   it("a slug is never an email", () => {
     expect(slugOf("Jo Smith")).toBe("jo-smith");
     expect(slugOf("jo@titan.test")).toBeNull();

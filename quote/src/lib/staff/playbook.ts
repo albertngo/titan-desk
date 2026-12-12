@@ -25,6 +25,11 @@ export type RolePage = { properties?: Record<string, Prop> };
 const plain = (p: Prop | undefined): string => {
   if (!p) return "";
   if (p.type === "email") return typeof p.email === "string" ? p.email : "";
+  // Email drawn from the linked Titan Team row (2026-12-12): a rollup of that row's Email, first value only.
+  if (p.type === "rollup") {
+    const r = p.rollup as { type?: string; array?: Prop[] } | undefined;
+    return r?.type === "array" && Array.isArray(r.array) ? plain(r.array[0]) : "";
+  }
   if (p.type === "select") return ((p.select as { name?: string } | null)?.name ?? "").toString();
   const rich = (p[p.type ?? ""] as { plain_text?: string }[] | undefined) ?? [];
   return Array.isArray(rich) ? rich.map((r) => r.plain_text ?? "").join("") : "";
@@ -40,7 +45,8 @@ export function slugOf(raw: string): string | null {
 
 /**
  * Staff Roles rows → entries. A row missing an email, a known role or a usable slug is left out, so a half-filled row
- * gives nobody a role. Property names: Email (email), Slug (text), Role (select: Office, PM, Admin), Paused (checkbox).
+ * gives nobody a role. Property names: Email (a rollup of the linked Titan Team row's Email since 2026-12-12; a plain
+ * email still reads), Slug (text), Role (select: Office, PM, Admin), Paused (checkbox).
  */
 export function parseRoles(pages: RolePage[]): StaffEntry[] {
   const out: StaffEntry[] = [];
