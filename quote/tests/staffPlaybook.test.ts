@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksToText, lookup, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, writeRefusal } from "../src/lib/staff/playbook";
+import { blocksToText, lookup, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, teamMemberOf, writeRefusal } from "../src/lib/staff/playbook";
 import { staffEventRow } from "../src/lib/ledger/client";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -18,8 +18,8 @@ describe("Staff Roles (2026-12-12)", () => {
   it("reads complete rows and leaves out half-filled ones", () => {
     const e = parseRoles([row("Desk@Titan.test", "desk", "Office"), row("pm@titan.test", "pat", "PM", true), row("x@titan.test", "", "Office"), row("nope", "n", "PM"), row("y@titan.test", "y", "Boss")]);
     expect(e).toEqual([
-      { email: "desk@titan.test", slug: "desk", role: "office", paused: false },
-      { email: "pm@titan.test", slug: "pat", role: "pm", paused: true },
+      { email: "desk@titan.test", slug: "desk", role: "office", paused: false, teamId: null },
+      { email: "pm@titan.test", slug: "pat", role: "pm", paused: true, teamId: null },
     ]);
   });
 
@@ -45,6 +45,21 @@ describe("Staff Roles (2026-12-12)", () => {
   it("turns playbook blocks into plain text", () => {
     const t = (type: string, s: string) => ({ type, [type]: { rich_text: [{ plain_text: s }] } });
     expect(blocksToText([t("heading_2", "Rules"), t("bulleted_list_item", "Draft customer texts"), { type: "image" }, t("paragraph", "Done")])).toBe("## Rules\n- Draft customer texts\nDone");
+  });
+
+  it("links a row to its Titan Team member and reads only who they are", () => {
+    const linked = { properties: { ...row("desk@titan.test", "desk", "Office").properties, "Team Member": { type: "relation", relation: [{ id: "01234567-89ab-cdef-0123-456789abcdef" }] } } };
+    expect(parseRoles([linked])[0].teamId).toBe("0123456789abcdef0123456789abcdef");
+    const you = teamMemberOf({ properties: {
+      Name: { type: "title", title: [{ plain_text: "Pat Example" }] },
+      Role: { type: "multi_select", multi_select: [{ name: "Project Manager" }] },
+      Phone: { type: "phone_number", phone_number: "555-0100" },
+      "Lightspeed Account": { type: "rich_text", rich_text: [{ plain_text: "Pat-0000" }] },
+      Active: { type: "checkbox", checkbox: true },
+      "Pay Method": { type: "multi_select", multi_select: [{ name: "Cash" }] },
+    } });
+    expect(you).toEqual({ name: "Pat Example", roles: ["Project Manager"], phone: "555-0100", lightspeedAccount: "Pat-0000", active: true });
+    expect(playbookAnswer(lookup(parseRoles([linked]), "desk@titan.test"), "Rules", you)).toMatchObject({ you: { name: "Pat Example" } });
   });
 
   it("reads role page ids", () => {

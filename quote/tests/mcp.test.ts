@@ -176,7 +176,7 @@ describe("the staff list (2026-12-12, staff Duet)", () => {
   const entries: Record<string, { paused: boolean }> = { [QUOTER]: { paused: false } };
   let unreadable = false;
   const server = new McpServer(tools, KEY, {
-    lookup: async (email) => (unreadable ? { kind: "unreadable", message: "Notion 500" } : entries[email] ? { kind: "listed", entry: { email, slug: "desk", role: "office", paused: entries[email].paused } } : { kind: "unlisted" }),
+    lookup: async (email) => (unreadable ? { kind: "unreadable", message: "Notion 500" } : entries[email] ? { kind: "listed", entry: { email, slug: "desk", role: "office", paused: entries[email].paused, teamId: null } } : { kind: "unlisted" }),
     log: async (e) => void logs.push(e),
   });
   const who = { email: QUOTER, name: null };

@@ -1,13 +1,14 @@
 import "server-only";
-import { blocksToText, lookup, parsePlaybookPages, parseRoles, type Role, type RolePage, type StaffEntry, type StaffLookup } from "@/lib/staff/playbook";
+import { blocksToText, lookup, parsePlaybookPages, parseRoles, teamMemberOf, type Role, type RolePage, type StaffEntry, type StaffLookup, type TeamMember } from "@/lib/staff/playbook";
 
 /**
  * The staff playbook and Staff Roles, read live from Notion for the Claude connector (Albert, 2026-12-12; vault
  * `05_decisions/2026-12-12-staff-duet-admin-control`). The only file that reads QUOTE_NOTION_STAFF_TOKEN: a Notion
  * internal integration with read content only, shared with the admin-only Staff Playbook page (its role pages) and the
- * Staff Roles database alone, set on the staff deployment only. Two kinds of request, both reads: a query of Staff
- * Roles (QUOTE_STAFF_ROLES_DS) and the block children of one role's playbook page (QUOTE_STAFF_PLAYBOOK_PAGES). Never a
- * write. Answers are kept 30 seconds, so a change in Notion reaches every staff login within half a minute.
+ * Staff Roles database alone, and since 2026-12-12 Titan Team (vault `05_decisions/2026-12-12-staff-roles-link-titan-team`),
+ * set on the staff deployment only. Three kinds of request, all reads: a query of Staff Roles (QUOTE_STAFF_ROLES_DS),
+ * the block children of one role's playbook page (QUOTE_STAFF_PLAYBOOK_PAGES), and the one Titan Team page a Staff
+ * Roles row links to (Team Member). Never a write. Answers are kept 30 seconds, so a change in Notion reaches every staff login within half a minute.
  */
 
 const API = "https://api.notion.com/v1";
@@ -22,6 +23,7 @@ export const staffListOn = () => token() !== null && /^[0-9a-f]{32}$/i.test(role
 
 let rolesCache: { at: number; entries: StaffEntry[] } | null = null;
 const pageCache = new Map<Role, { at: number; text: string }>();
+const teamCache = new Map<string, { at: number; member: TeamMember }>();
 
 async function notionGet(path: string, init?: { body: object }): Promise<Record<string, unknown>> {
   const t = token();
@@ -79,4 +81,18 @@ export async function playbookFor(role: Role): Promise<string | null> {
   const text = blocksToText(blocks);
   pageCache.set(role, { at: Date.now(), text });
   return text;
+}
+
+/** The Titan Team row a Staff Roles entry links to: name, role, phone, Lightspeed account. Null when it can't be read. */
+export async function teamMemberFor(teamId: string | null): Promise<TeamMember | null> {
+  if (!teamId || !/^[0-9a-f]{32}$/i.test(teamId)) return null;
+  const hit = teamCache.get(teamId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.member;
+  try {
+    const member = teamMemberOf((await notionGet(`/pages/${teamId}`)) as RolePage);
+    teamCache.set(teamId, { at: Date.now(), member });
+    return member;
+  } catch {
+    return null;
+  }
 }

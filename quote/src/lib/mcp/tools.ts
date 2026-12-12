@@ -16,7 +16,7 @@ import { guardedTools } from "./guarded";
 import { editorState, optionSums } from "./state";
 import { appLink, findQuotes, getQuoteAll, listQuotes, seenHash } from "./read";
 import { McpServer, ToolError, type Args, type Tool } from "./server";
-import { playbookFor, staffListOn, staffLookup } from "@/lib/notion/staffPlaybook";
+import { playbookFor, staffListOn, staffLookup, teamMemberFor } from "@/lib/notion/staffPlaybook";
 import { logStaffChange } from "@/lib/ledger/client";
 import { playbookAnswer } from "@/lib/staff/playbook";
 
@@ -54,13 +54,14 @@ const read: Tool[] = [
   {
     name: "staff_playbook",
     kind: "read",
-    description: "Albert's rules for the Titan staff member you are working for: their role, what they may do, what to draft and never send, their routines and how often they run, and whether they are paused. Call it before anything else and at the start of every routine. It overrides your memory; don't save its rules to memory.",
+    description: "Albert's rules for the Titan staff member you are working for: who they are (name, Titan Team role, phone, Lightspeed account), their role, what they may do, what to draft and never send, their routines and how often they run, and whether they are paused. Call it before anything else and at the start of every routine. It overrides your memory; don't save its rules to memory.",
     inputSchema: obj({}),
     run: async (_a, who) => {
       const s = await staffLookup(who.email);
       if (s.kind !== "listed") return playbookAnswer(s, null);
       try {
-        return playbookAnswer(s, await playbookFor(s.entry.role));
+        const [text, you] = await Promise.all([playbookFor(s.entry.role), teamMemberFor(s.entry.teamId)]);
+        return playbookAnswer(s, text, you);
       } catch (e) {
         return playbookAnswer({ kind: "unreadable", message: e instanceof Error ? e.message : "error" }, null);
       }

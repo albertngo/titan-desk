@@ -433,6 +433,9 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    Each listed person's change appends one Titan Ledger row through `src/lib/ledger/client.ts` (the only reader of
    `QUOTE_LEDGER_*`, one `append_event` request, `ledger_writer` only): `person:<slug>`, ids and the tool name, never an
    email, customer words or money; a ledger failure never fails the change. Pure rules in `src/lib/staff/playbook.ts`.
+   Since 2026-12-12 (vault `05_decisions/2026-12-12-staff-roles-link-titan-team`) a Staff Roles row's Team Member links
+   their Titan Team row, and the same token (now also shared with Titan Team) GETs that one page for `staff_playbook`'s
+   `you`: name, role(s), phone, Lightspeed account, Active, nothing else (`teamMemberOf()`).
 
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again
