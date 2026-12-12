@@ -581,11 +581,32 @@ describe("the PDF on the customer's page (2026-10-27: only when the sender offer
   });
 });
 
+describe("Staff playbook and roles (2026-12-12, staff Duet: read-only Notion, append-only ledger)", () => {
+  const READER = "lib/notion/staffPlaybook.ts";
+  const LEDGER = "lib/ledger/client.ts";
+  it("one file reads the staff token, and it only reads: a query of Staff Roles and a role page's blocks", () => {
+    expect(all.filter((f) => code(f.text).includes("QUOTE_NOTION_STAFF_TOKEN")).map((f) => f.rel)).toEqual([READER]);
+    const text = code(all.find((f) => f.rel === READER)!.text);
+    expect(text.match(/\bfetch\(/g)?.length).toBe(1);
+    expect([...text.matchAll(/notionGet\(`([^`]+)`/g)].map((m) => m[1].split("?")[0])).toEqual(["/data_sources/${rolesSource()}/query", "/blocks/${id}/children", "/pages/${teamId}"]);
+    expect(text).not.toMatch(/PATCH|DELETE/);
+    expect(all.filter((f) => /from ["']@\/lib\/notion\/staffPlaybook["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/mcp/tools.ts"]);
+  });
+
+  it("one file writes the ledger, one append_event request, never an email", () => {
+    expect(all.filter((f) => /QUOTE_LEDGER_(URL|ANON|JWT)/.test(code(f.text))).map((f) => f.rel)).toEqual([LEDGER]);
+    const text = code(all.find((f) => f.rel === LEDGER)!.text);
+    expect(text.match(/\bfetch\(/g)?.length).toBe(1);
+    expect(text).toMatch(/\/rest\/v1\/rpc\/append_event`/);
+    expect(all.filter((f) => /from ["']@\/lib\/ledger\/client["']/.test(f.text) && !/^import type/m.test(f.text.match(/^.*@\/lib\/ledger\/client.*$/m)![0])).map((f) => f.rel)).toEqual(["lib/mcp/tools.ts"]);
+  });
+});
+
 describe("Notion payments (2026-10-30: read-only, for invoices and receipts)", () => {
   const READER = "lib/notion/payments.ts";
   it("one file reads the payments token, and it only queries the Master Payments Log", () => {
     expect(all.filter((f) => code(f.text).includes("QUOTE_NOTION_PAYMENTS_TOKEN")).map((f) => f.rel)).toEqual([READER]);
-    expect(all.filter((f) => code(f.text).includes("api.notion.com")).map((f) => f.rel).sort()).toEqual(["lib/bug/notion.ts", READER, "lib/notion/payoutApi.ts"].sort());
+    expect(all.filter((f) => code(f.text).includes("api.notion.com")).map((f) => f.rel).sort()).toEqual(["lib/bug/notion.ts", READER, "lib/notion/payoutApi.ts", "lib/notion/staffPlaybook.ts"].sort());
     const text = code(all.find((f) => f.rel === READER)!.text);
     expect(text.match(/\bfetch\(/g)?.length).toBe(1);
     expect(text).toMatch(/fetch\(`\$\{API\}\/data_sources\/\$\{PAYMENTS_LOG\}\/query`/);

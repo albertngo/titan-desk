@@ -28,6 +28,31 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-12-12",
+    kind: "changed",
+    title: "Your email for Claude comes from Titan Team",
+    details: [
+      "Claude matches you to Albert's playbook by the email on your Titan Team row, so it is kept in one place. If Claude says you aren't listed, check that row has the email you sign in with.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
+    title: "Claude knows who you are from Titan Team",
+    details: [
+      "When Claude reads Albert's playbook for you, it also reads your Titan Team row: your name, role, phone and Lightspeed account. You don't need to tell it who you are.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "new",
+    title: "Albert's staff playbook in Claude",
+    details: [
+      "If you use Claude with the Titan Quotes connector, Claude now reads Albert's playbook for your role before it starts: what it may do for you, what it drafts for you to send yourself, and your routines. When Albert changes the playbook, Claude follows the new version straight away.",
+      "Albert can pause changes through Claude for one person. Reading still works; make changes in the app itself until he turns it back on.",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "new",
     title: "A short table of jobs at the top of Project Week",
     details: [

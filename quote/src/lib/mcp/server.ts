@@ -4,6 +4,9 @@ import { isQuoter, quoterAllowlist } from "@/lib/access";
 import { AirtableError } from "@/lib/airtable/client";
 import { NotAllowed, runAs } from "./acting";
 import { CONFIRM_TTL, sign, verify } from "./tokens";
+import type { StaffLookup } from "@/lib/staff/playbook";
+import { writeRefusal } from "@/lib/staff/playbook";
+import type { StaffEvent } from "@/lib/ledger/client";
 
 /**
  * The Quotes connector's MCP server (Albert, 2026-12-12; vault
@@ -36,6 +39,15 @@ export type Tool = {
 
 export class ToolError extends Error {}
 
+/**
+ * The staff list (Albert, 2026-12-12; vault `05_decisions/2026-12-12-staff-duet-admin-control`): who is on Staff Roles,
+ * and where a listed person's changes are logged. Without it the server behaves as before.
+ */
+export type StaffHooks = {
+  lookup: (email: string) => Promise<StaffLookup>;
+  log: (e: StaffEvent) => Promise<void>;
+};
+
 export const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS =
@@ -44,7 +56,10 @@ const INSTRUCTIONS =
   "start quotes, edit details and lines, save new versions and make change orders, all through the app's own rules. " +
   "Sending to a customer, payment requests, invoices, accepting, marking lost and marking a payout card final are " +
   "two steps: call once for a preview, show it to the person, and only if they say yes call again with the confirm " +
-  "code. Never confirm on your own. Nothing here can delete a quote. Every change is logged as made via Claude.";
+  "code. Never confirm on your own, and never in a scheduled or proactive run: only after the person says yes in this " +
+  "chat. Nothing here can delete a quote. Every change is logged as made via Claude. If you are working for a Titan " +
+  "staff member, call staff_playbook before anything else and at the start of every routine: its rules are Albert's " +
+  "and override your memory; if it says paused, stop.";
 
 /** The arguments a confirm code is bound to: everything but the code itself, in a stable order. */
 export function argsDigest(tool: string, args: Args): string {
@@ -63,6 +78,7 @@ export class McpServer {
   constructor(
     readonly tools: Tool[],
     readonly key: Buffer,
+    readonly staff: StaffHooks | null = null,
   ) {
     const names = new Set<string>();
     for (const t of tools) {
@@ -94,9 +110,19 @@ export class McpServer {
     const code = t.kind === "guarded" && typeof args.confirm === "string" ? args.confirm : "";
     // A preview changes nothing: it runs as a read, so the Airtable client refuses any write it might reach.
     const scope = t.kind === "read" || (t.kind === "guarded" && !code) ? "read" : "write";
+    // Staff Roles (2026-12-12): a paused person, or a list that can't be read, changes nothing through Claude.
+    const staff = scope === "write" && this.staff ? await this.staff.lookup(who.email) : null;
+    const refusal = staff ? writeRefusal(staff) : null;
+    if (refusal) return text(refusal, true);
+    const logged = async (out: unknown) => {
+      if (staff?.kind === "listed") {
+        await this.staff!.log({ slug: staff.entry.slug, role: staff.entry.role, tool: t.name, quoteId: typeof args.quote_id === "string" ? args.quote_id : null, versionId: typeof args.version_id === "string" ? args.version_id : null, confirmed: t.kind === "guarded" });
+      }
+      return text(out);
+    };
     return runAs({ email: who.email, name: who.name, scope, via: "Claude" }, async () => {
       try {
-        if (t.kind !== "guarded") return text(await t.run(args, who));
+        if (t.kind !== "guarded") return scope === "write" ? logged(await t.run(args, who)) : text(await t.run(args, who));
         const digest = argsDigest(t.name, args);
         if (!code) {
           const p = await t.preview!(args, who);
@@ -107,7 +133,7 @@ export class McpServer {
         const c = verify<{ t: string; d: string; e: string }>(this.key, "confirm", code);
         if (!c || c.t !== t.name || c.e !== who.email) return text("That confirm code is not valid or has expired. Call again without it for a fresh preview.", true);
         if (c.d !== digest) return text("The arguments changed since the preview. Call again without confirm for a fresh preview of what you now mean.", true);
-        return text(await t.run(args, who));
+        return logged(await t.run(args, who));
       } catch (e) {
         if (e instanceof ToolError || e instanceof NotAllowed) return text(e.message, true);
         if (e instanceof AirtableError) return text(`Airtable: ${e.message.slice(0, 300)}`, true);
