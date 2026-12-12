@@ -54,6 +54,13 @@ deployment with a write token.
    uploads images, nothing else. `src/lib/bug/report.ts` and `shrink.ts` are copies in both apps;
    `quote/tests/bug.test.ts` fails if they drift, and `web/tests/bug.test.ts` guards the desk's side.
 
+9. **Every build says what it puts in the Titan Ledger (Albert, 2026-12-12: "yes add the rule, start with the
+   quote app").** A build that writes to an app, or makes or carries out a decision, either adds its ledger event
+   types or its plan says why not, and Albert is asked either way. Prefer a daily read of the app's own history
+   (the Quotes App's Edit Log is read by titan-agents' staff-activity ingest) over a live write. The rule's full
+   text is titan-agents `contracts/ledger-schema.md` § Every new writer; vault
+   `05_decisions/2026-12-12-ledger-rule-every-build`.
+
 ## Layout
 
 - `db/` — Supabase project (`supabase --workdir db`): migrations, seed, pgTAP tests.
