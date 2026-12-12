@@ -24,7 +24,10 @@ export const CHANGES: Change[] = [
     date: "2026-12-12",
     kind: "changed",
     title: "QA and Project Week texts drop [Automated]",
-    details: ["The contractor texts no longer say [Automated] before Hello. They open with their label (\u{1F527} TITAN WORK ORDERS or \u{1F4C5} TITAN PROJECT WEEK), then Hello."],
+    details: [
+      "The contractor texts no longer say [Automated] before Hello. They open with their label (\u{1F527} TITAN WORK ORDERS or \u{1F4C5} TITAN PROJECT WEEK), then Hello.",
+      "The Project Week email no longer repeats the label in its first line, since the subject already starts with \u{1F4C5}.",
+    ],
   },
   {
     date: "2026-12-12",

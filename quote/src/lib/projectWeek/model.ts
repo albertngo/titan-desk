@@ -368,7 +368,10 @@ export function messagesFor(b: Board, link: string): OutMessage[] {
   if (b.member.channels.includes("Email") && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     // From info@, the job's project manager on CC and as Reply-To (Albert, 2026-11-25), every PM on their jobs.
     const pms = (b.pms ?? []).map((p) => ({ address: p.email, name: p.name }));
-    out.push({ channel: "Email", phone: null, whatsapp_group_id: null, email, subject: emailSubject(b), text, cc: pms, reply_to: pms });
+    // The label line is for texts, which have no subject; the email's subject already carries it (Albert, 2026-12-12:
+    // "I also dont like how the subject in the email shows a repeat").
+    const body = text.startsWith(`${PW_LABEL}\n`) ? text.slice(PW_LABEL.length + 1) : text;
+    out.push({ channel: "Email", phone: null, whatsapp_group_id: null, email, subject: emailSubject(b), text: body, cc: pms, reply_to: pms });
   }
   return out;
 }
