@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { isTimeViewer } from "@/lib/activity/timeReport";
+import { staffQuoteLink } from "@/lib/accept/settings";
 import { listByIds, listRecords, type AirtableRecord } from "@/lib/airtable/client";
 import { LINE, OPTION, QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { ToolError, type Who } from "./server";
@@ -64,10 +65,7 @@ export function customerLink(token: unknown): string | null {
   return typeof token === "string" && /^[A-Za-z0-9]+$/.test(token) && base ? `${base}/c/${token}` : null;
 }
 
-export function appLink(versionId: string): string | null {
-  const base = process.env.QUOTE_STAFF_URL?.trim().replace(/\/+$/, "");
-  return base ? `${base}/q/${versionId}` : null;
-}
+export const appLink = (versionId: string): string | null => staffQuoteLink(versionId);
 
 const lit = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 const REC = /^rec[A-Za-z0-9]{14}$/;

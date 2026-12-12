@@ -2617,4 +2617,4 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the follow-up note. Guarded (`src/lib/mcp/guarded.ts`): preview then confirm code for sends, payment requests,
   invoices, accept, lost and payout card final; test mode emails the person's own GHL contact until Settings' Claude
   connector switch is on, and accept is refused until then. Env: `QUOTE_MCP_SIGNING_KEY` (32+ chars), `QUOTE_MCP_READERS`
-  (`@titanfloors.ca`), `QUOTE_STAFF_URL`. Hard rule 2i.
+  (`@titanfloors.ca`); the address is `QUOTE_STAFF_URL`, else the production domain, as `staffUrl()`. Hard rule 2i.

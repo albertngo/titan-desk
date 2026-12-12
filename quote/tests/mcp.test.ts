@@ -36,6 +36,7 @@ describe("tokens", () => {
   it("is not configured without a long signing key", () => {
     expect(mcpConfig({ ...ENV, QUOTE_MCP_SIGNING_KEY: "short" })).toBeNull();
     expect(mcpConfig(ENV)).not.toBeNull();
+    expect(mcpConfig({ ...ENV, QUOTE_STAFF_URL: "", VERCEL_PROJECT_PRODUCTION_URL: "quotes.example.test" })?.base).toBe("https://quotes.example.test");
   });
 });
 

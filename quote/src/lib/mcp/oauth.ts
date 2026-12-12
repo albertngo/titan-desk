@@ -34,7 +34,10 @@ type Env = Record<string, string | undefined>;
 export type McpConfig = { base: string; key: Buffer; supabaseUrl: string; supabaseAnon: string };
 
 export function mcpConfig(env: Env = process.env): McpConfig | null {
-  const base = (env.QUOTE_STAFF_URL ?? "").trim().replace(/\/+$/, "");
+  // The staff app's own address: QUOTE_STAFF_URL when set, else the production domain Vercel gives this project, as
+  // staffUrl() in src/lib/accept/settings.ts reads it.
+  const host = (env.VERCEL_PROJECT_PRODUCTION_URL ?? "").trim();
+  const base = ((env.QUOTE_STAFF_URL ?? "").trim() || (/^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : "")).replace(/\/+$/, "");
   const key = signingKey(env);
   const supabaseUrl = (env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
   const supabaseAnon = (env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
