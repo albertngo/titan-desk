@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-11",
+    kind: "new",
+    title: "Contractors' QA work order boards are built by the app",
+    details: [
+      "Notify Contractor on a QA Work Order now rebuilds that contractor's whole work orders board under Contractor Boards and texts them the link on their QA Dispatch Channels, with what changed since their last message (new, updated, completed, and the money held for them). The work order then shows Notified Contractor, or Error: Manual Send Needed with the reason in Sent History. It never stays on Sending.....",
+      "Each send is logged in the QA Dispatch column of the Dispatch Log on the contractor's Titan Team page. Until QA texts are switched live, every text goes to the test phone and the Sunday weekly send stays with the old routine.",
+    ],
+  },
+  {
+    date: "2026-12-11",
     kind: "changed",
     title: "Everything on a quote saves itself, like the editor",
     details: [

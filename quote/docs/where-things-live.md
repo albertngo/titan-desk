@@ -1944,6 +1944,30 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   shows the English under it. A failed translation leaves new lines in English; a failed save leaves that job's crew line
   off. The page is `src/app/w/[token]/`, which reaches only `src/lib/crew/load.ts` (one row's Page field, customer
   deployment only, signature checked first) and the pure model.
+- **The QA dispatch in the app (Albert, 2026-12-11: "move it into the app like Project Week"; vault
+  `05_decisions/2026-12-11-qa-board-in-quote-app`, superseding the routine path of
+  `2026-12-10-notify-contractor-via-qa-dispatch`).** `src/lib/qaDispatch/` does what the titan-agents
+  `qa-weekly-dispatch` skill did for boards and texts, in the same words. **Notify Contractor** on a QA Work Order (the
+  button sets Sending.... and calls `POST /api/qa-dispatch?scope=notify` with `x-project-week-key`, Notion sending the
+  work order as `data`): only a QA Work Order still on Sending.... is acted on; that contractor's whole board (every open
+  work order of theirs, completed ones in the last 7 days thanked) is rewritten on their page under Contractor Boards
+  ("<Name> - Titan work orders", found by Titan Team's Work Orders Link or its title, made when missing); they are texted
+  through Make 5030370 on their QA Dispatch Channels with what changed since their last text, compared against Titan
+  Team's QA Dispatch Snapshot (New, Updated with fix budget / new notes / new photos, Completed, Off your list, Held for
+  you), and the board marks those cards New or Updated. The work order becomes Notified Contractor with today's
+  Contractor Notified Date when a live text went out, else Error: Manual Send Needed, and Sent History gets a dated line
+  either way; a run that fails still sets Error: Manual Send Needed, so nothing stays on Sending..... **Sunday**
+  (`.github/workflows/quote-qa-dispatch.yml`, `?scope=weekly`, the app checks for 10 am Toronto) every board is rebuilt
+  and each contractor with open work orders is texted, but only once `QUOTE_QA_DISPATCH_SEND` is `live`; until then the
+  routine still sends on Sundays and Notify texts go to the Project Week test phone. Money shown: only what Titan owes
+  that contractor (Calculated, unpaid Project Costs lines on the work order's project) and the work order's Budget
+  Expense; never the customer's balance. Nearby jobs: the contractor's own Titan Projects on site now (started in the
+  last 60 days, not ended, Final Walkthrough not Completed or None) or starting in the next 35 days, within 35 minutes
+  (straight line x 1.3 at 42 km/h), addresses placed by OpenStreetMap Nominatim (`geo.ts`, one a second, at most 120 a
+  run, kept in memory only); a Google Maps route link under each card. The skill's map pictures are not drawn. Every send
+  is logged like Project Week's: QA Dispatch Status (select), QA Dispatch Sent, QA Dispatch Snapshot (after a live text
+  that fully went out) and a dated line in the QA Dispatch (right) column of the Dispatch Log. The weekly Tactical Task
+  and its "Needs Albert" list stay the routine's; the app's notes go to the function log.
 - **Typed lines saved for next time, and logged (Albert, 2026-11-01: "When we add custom items and the quote ends
   up being SENT… make it so that those items are created for next time use and make them 'require review'… There
   should be a log of where it was used so I can ensure it wasn't wrongly charged").** After a quote is sent (never

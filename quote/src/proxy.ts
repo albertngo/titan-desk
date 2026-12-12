@@ -7,10 +7,11 @@ import { isCustomerDeployment } from "@/lib/mode";
  * Pages a staff member reaches before signing in, the booking step Make calls, open tracking
  * (2026-10-27), which the customer deployment and the daily run call, and the accept step the customer
  * deployment calls (2026-10-27), the app's automatic follow-ups (2026-11-09, /api/followups) and Installer Project Week
- * (2026-11-24, /api/project-week: the Notion buttons and the nightly rebuild). Each checks its own key. The
+ * (2026-11-24, /api/project-week: the Notion buttons and the nightly rebuild), and the QA dispatch (2026-12-11,
+ * /api/qa-dispatch: the Notify Contractor button and the Sunday send). Each checks its own key. The
  * web app manifest (2026-11-29) too, so a phone can add the app to its home screen from the sign-in page.
  */
-const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|manifest\.webmanifest$)/;
+const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|api\/qa-dispatch|manifest\.webmanifest$)/;
 /**
  * The only pages the customer deployment serves: customer links, job photo galleries for installers (2026-11-25) and
  * crew pages (2026-12-10, `/w/<installer>-<job>-<signature>`).
