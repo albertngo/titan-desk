@@ -536,8 +536,16 @@ describe("the summary table at the top (Albert, 2026-12-12)", () => {
 
   it("sizes a job by its install square feet and steps", () => {
     expect(jobSize(null)).toBe("");
-    expect(jobSize({ install: ["650sf Oak", "120sf Vinyl", "80lf Quarter round"], remove: ["650sf Carpet"], stairTypes: [], stairs: { steps: 0, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("770 sf");
+    expect(jobSize({ install: ["650sf Oak", "120sf Vinyl", "80lf Quarter round"], remove: ["650sf Carpet"], stairTypes: [], stairs: { steps: 0, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("650 sf");
+    // Material and labour both carry the area: the labour lines count, once each.
+    const both = { install: ["500sqft Vinyl click install", "200 linear ft Moulding", "500sqft Install | VINYL | LAMINATE"], remove: [], stairTypes: ["New Steps"], stairs: { steps: 1, spindles: 0, posts: 0, handrails: 0, nosings: 0 } };
+    expect(jobSize(both)).toBe("500 sf, 1 step");
+    expect(jobSize({ install: ["400sf Install | HARDWOOD - Nail", "300sf Install | VINYL - Click", "700sf Oak"], remove: [], stairTypes: [], stairs: { steps: 0, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("700 sf");
     expect(jobSize({ install: [], remove: [], stairTypes: ["New Steps"], stairs: { steps: 14, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("14 steps");
+  });
+
+  it("says Updated once, with no double full stop after p.m.", () => {
+    expect(JSON.stringify(boardTop(board, "Dec 12, 1:10 p.m."))).toContain("Updated Dec 12, 1:10 p.m. This page");
   });
 
   it("links to a block on the page", () => {

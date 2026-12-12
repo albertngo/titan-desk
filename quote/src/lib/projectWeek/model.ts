@@ -420,15 +420,17 @@ export function instructionBlocks(ins: JobInstructions | null | undefined, photo
 }
 
 /**
- * A job's size for the summary table (Albert, 2026-12-12: "Size"): the install square feet added up, and the steps.
+ * A job's size for the summary table (Albert, 2026-12-12: "Size"): the floor's square feet, and the steps.
  * Moulding and other units are left out. Nothing known: "". Pure.
  */
 export function jobSize(work: Work | null | undefined): string {
   if (!work) return "";
-  const sf = work.install.reduce((s, t) => {
-    const m = t.match(/^(\d+(?:\.\d+)?)sf\b/i);
-    return m ? s + Number(m[1]) : s;
-  }, 0);
+  // A line's square feet: "500sf" or "500sqft", as work.ts writes them.
+  const sfOf = (t: string) => Number(t.match(/^(\d+(?:\.\d+)?)\s*(?:sf|sq\s?ft)\b/i)?.[1] ?? 0);
+  // The material and its install both carry the area, so counting both would double it: the labour lines
+  // ("Install | ...") are added up when there are any, else the largest line is the floor.
+  const labour = work.install.filter((t) => /\binstall\s*\|/i.test(t)).map(sfOf).filter((n) => n > 0);
+  const sf = labour.length ? labour.reduce((a, b) => a + b, 0) : Math.max(0, ...work.install.map(sfOf));
   const parts = [sf > 0 ? `${Math.round(sf)} sf` : "", work.stairs.steps > 0 ? `${work.stairs.steps} step${work.stairs.steps === 1 ? "" : "s"}` : ""];
   return parts.filter(Boolean).join(", ");
 }
@@ -479,7 +481,7 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
 export function boardTop(b: Board, updated: string): object[] {
   const out: object[] = [
     heading(1, openEnded(b.week) ? "Your upcoming jobs" : `Project week: ${periodLabel(b.week)}`),
-    para(`For ${firstName(b.member.name)} only. Updated ${updated}. This page updates itself when your schedule or payouts change.`),
+    para(`For ${firstName(b.member.name)} only. Updated ${updated.replace(/\.$/, "")}. This page updates itself when your schedule or payouts change.`),
   ];
   // What changed since their last update, at the top (Albert, 2026-11-25).
   if (b.details?.length) {
