@@ -1,6 +1,7 @@
 import "server-only";
 import type { GhlRequest } from "@/lib/link/ghlRequest";
 import type { GhlMessage } from "@/lib/send/plan";
+import { viaMark } from "@/lib/mcp/acting";
 
 /**
  * The ONLY file in quote/ that sends anything to Make, and the only reader of
@@ -78,7 +79,9 @@ export async function sendToGhl(req: GhlRequest): Promise<{ contactId: string; o
  * Send one email or text to a GHL contact through Make. Returns GHL's message id; throws
  * MakeError unless Make confirms GHL accepted it.
  */
-export async function sendMessage(message: GhlMessage): Promise<string> {
+export async function sendMessage(sent: GhlMessage): Promise<string> {
+  // An internal comment made through the Claude connector says so (2026-12-12); an Email or SMS to the customer never does.
+  const message: GhlMessage = sent.type !== "Email" && sent.type !== "SMS" && "message" in sent ? { ...sent, message: sent.message + viaMark() } : sent;
   const { res, text, d } = await post({ mode: "message", contactId: message.contactId, messageBody: JSON.stringify(message) });
   const messageId = typeof d.messageId === "string" ? d.messageId : "";
   if (!res.ok || d.ok !== true || !GHL_ID.test(messageId)) {
@@ -92,8 +95,10 @@ export async function sendMessage(message: GhlMessage): Promise<string> {
  * through the scenario's `note` route, whose filter takes only `{"body":"..."}` on one line. Throws MakeError unless
  * Make confirms it with the new note's id.
  */
-export async function addContactNote(contactId: string, body: string): Promise<string> {
+export async function addContactNote(contactId: string, rawBody: string): Promise<string> {
   if (!GHL_ID.test(contactId)) throw new MakeError("No GHL contact for the note.");
+  // A note made through the Claude connector says so (2026-12-12); customer emails and texts never do.
+  const body = rawBody + viaMark();
   const { res, text, d } = await post({ mode: "note", contactId, noteBody: JSON.stringify({ body }) });
   const noteId = typeof d.noteId === "string" ? d.noteId : "";
   if (!res.ok || d.ok !== true || !GHL_ID.test(noteId)) throw new MakeError(`Make didn't confirm the note (${res.status}: ${text.slice(0, 120)})`);

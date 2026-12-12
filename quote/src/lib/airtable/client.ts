@@ -1,5 +1,6 @@
 import "server-only";
 import { isCustomerDeployment } from "@/lib/mode";
+import { acting } from "@/lib/mcp/acting";
 import { BASE_ID, COPY_MARKS, QUOTE, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, T, VERSION, WRITABLE_TABLES } from "./fields";
 
 /**
@@ -56,6 +57,8 @@ async function get(path: string, params: URLSearchParams): Promise<unknown> {
 async function write(method: "POST" | "PATCH", table: string, path: string, body: unknown, review = false): Promise<unknown> {
   if (!WRITABLE_TABLES.includes(table) && !(review && method === "POST" && path === table && REVIEW_TABLES.includes(table))) throw new AirtableError(`Refused: the quote app never writes to ${table}`, 403);
   if (isCustomerDeployment()) throw new AirtableError("Refused: the customer deployment never writes", 403);
+  // A Claude connector read (2026-12-12) never writes, whatever it calls.
+  if (acting()?.scope === "read") throw new AirtableError("Refused: a read through Claude never writes", 403);
   const res = await fetch(`${API}/${BASE_ID}/${path}`, {
     method,
     headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
@@ -77,6 +80,7 @@ async function write(method: "POST" | "PATCH", table: string, path: string, body
 export async function uploadAttachment(table: string, id: string, fieldId: string, file: { contentType: string; filename: string; base64: string }): Promise<void> {
   if (!WRITABLE_TABLES.includes(table)) throw new AirtableError(`Refused: the quote app never writes to ${table}`, 403);
   if (isCustomerDeployment()) throw new AirtableError("Refused: the customer deployment never writes", 403);
+  if (acting()?.scope === "read") throw new AirtableError("Refused: a read through Claude never writes", 403);
   if (!/^rec[A-Za-z0-9]{14}$/.test(id) || !/^fld[A-Za-z0-9]{14}$/.test(fieldId)) throw new AirtableError("Not a record or field id", 404);
   const res = await fetch(`${UPLOAD}/${BASE_ID}/${id}/${fieldId}/uploadAttachment`, {
     method: "POST",
@@ -179,15 +183,22 @@ export async function getRecord(table: string, id: string): Promise<AirtableReco
 
 export async function listRecords(
   table: string,
-  opts: { fields?: string[]; filterByFormula?: string } = {},
+  opts: { fields?: string[]; filterByFormula?: string; includeDeleted?: boolean; maxRecords?: number; sort?: { field: string; direction: "asc" | "desc" }[] } = {},
 ): Promise<AirtableRecord[]> {
   const out: AirtableRecord[] = [];
   let offset: string | undefined;
   do {
     const p = new URLSearchParams({ pageSize: "100" });
     opts.fields?.forEach((f) => p.append("fields[]", f));
-    const formula = withoutDeleted(table, opts.filterByFormula);
+    // `includeDeleted` (2026-12-12): only the Claude connector's reads ask for deleted quotes, and only when a person
+    // asked to see them (src/lib/mcp/read.ts); they come back marked, and nothing ever writes from them.
+    const formula = opts.includeDeleted ? opts.filterByFormula : withoutDeleted(table, opts.filterByFormula);
     if (formula) p.set("filterByFormula", formula);
+    if (opts.maxRecords) p.set("maxRecords", String(Math.max(1, Math.min(opts.maxRecords, 1000))));
+    opts.sort?.forEach((s, i) => {
+      p.set(`sort[${i}][field]`, s.field);
+      p.set(`sort[${i}][direction]`, s.direction);
+    });
     if (offset) p.set("offset", offset);
     const page = (await get(table, p)) as { records: AirtableRecord[]; offset?: string };
     out.push(...page.records);
@@ -197,13 +208,13 @@ export async function listRecords(
 }
 
 /** Fetch specific records by id, in chunks that keep the formula short. Ids are validated, never interpolated raw. */
-export async function listByIds(table: string, ids: string[], fields?: string[]): Promise<AirtableRecord[]> {
+export async function listByIds(table: string, ids: string[], fields?: string[], includeDeleted = false): Promise<AirtableRecord[]> {
   const valid = ids.filter((id) => /^rec[A-Za-z0-9]{14}$/.test(id));
   const out: AirtableRecord[] = [];
   for (let i = 0; i < valid.length; i += 40) {
     const chunk = valid.slice(i, i + 40);
     const formula = `OR(${chunk.map((id) => `RECORD_ID()='${id}'`).join(",")})`;
-    out.push(...(await listRecords(table, { fields, filterByFormula: formula })));
+    out.push(...(await listRecords(table, { fields, filterByFormula: formula, includeDeleted })));
   }
   return out;
 }

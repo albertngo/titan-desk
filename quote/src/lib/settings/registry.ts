@@ -34,6 +34,7 @@ export const DEFS = [
   { key: "paymentRequestsLive", group: "Payment requests", label: "Payment requests go to customers", help: "Off: Request payment on All quotes sends the email and the text to your own GHL contact (found by your sign-in email), marked Test, so the wording can be read first. On: they go to the customer.", kind: "switch" },
   { key: "autoPaymentReminders", group: "Payment requests", label: "Automatic payment reminders", help: "The first-day text at 8 am on the start day: what to expect and prepare, the project manager, and the payment due by the end of the day (3 or more installments) or when we finish (2). The deposit reminder before the start, 9 am to 7 pm, Monday to Saturday. Once per project, as the office. Follows the switch above: in test they go to the office's own GHL contact.", kind: "switch" },
   { key: "lsCoReturns", group: "Lightspeed", label: "C/O credits park a Lightspeed return", help: "Boxes coming back on a +C/O credit park a return sale in Lightspeed: the job's pack customer and price, PP number in the note. Staff complete it when the boxes are in, as a refund or store credit (Lightspeed won't put a return on account). Off, or when it can't (no pack sale yet, product not on it): the RETURN post to copy, as before.", kind: "switch" },
+  { key: "claudeSendsLive", group: "Claude connector", label: "Claude's sends go to customers", help: "Off: when someone confirms a send through the Claude connector (a quote, a payment request, an invoice email), nothing goes to the customer and nothing changes; they get a Test email at their own GHL contact (found by their sign-in email) showing what would have gone. Accept through Claude is refused. On: Claude's confirmed sends go to customers, the same as the app's buttons.", kind: "switch" },
   { key: "adminEmails", group: "Access", label: "Who sees Performance and Settings", help: "Comma-separated sign-in emails. They must also be allowed into the app.", kind: "emails" },
 ] as const satisfies readonly Def[];
 
@@ -63,6 +64,7 @@ export type Settings = {
   paymentRequestsLive: boolean;
   autoPaymentReminders: boolean;
   lsCoReturns: boolean;
+  claudeSendsLive: boolean;
 };
 
 /** The settings that are lists of sign-in emails. */
@@ -101,6 +103,8 @@ export function defaults(env: Record<string, string | undefined>): Settings {
     autoPaymentReminders: true,
     // 2026-12-06: off until Albert turns it on; nothing goes until QUOTE_MAKE_LSRETURN_HOOK and _KEY are set either.
     lsCoReturns: false,
+    // Albert, 2026-12-12: "test first", he switches it live (vault 05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app).
+    claudeSendsLive: false,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { CardSheet } from "@/lib/payout/cards";
+import { CARD_BAND, CARD_BAND_KICKER, CARD_BLUE, CARD_DIM, CARD_INK, CARD_MIN_H, CARD_PAD, CARD_RULE, CARD_TOTAL_BG, CARD_W } from "@/lib/payout/cardStyle";
 
 /**
  * A payout card drawn as a picture (2026-11-04), in the browser, from `cardSheet()`: a phone-shaped page a contractor
@@ -6,12 +7,12 @@ import type { CardSheet } from "@/lib/payout/cards";
  * exactly what the tab shows. White page, the logo's blue, system fonts (no web font to load).
  */
 
-const W = 1080;
-const PAD = 64;
-const BLUE = "#283890";
-const INK = "#1c2230";
-const DIM = "#5b6475";
-const RULE = "#d9dde5";
+const W = CARD_W;
+const PAD = CARD_PAD;
+const BLUE = CARD_BLUE;
+const INK = CARD_INK;
+const DIM = CARD_DIM;
+const RULE = CARD_RULE;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 type Op = (ctx: CanvasRenderingContext2D, y: number) => void;
@@ -64,13 +65,13 @@ export function drawCard(sheet: CardSheet): HTMLCanvasElement {
   };
 
   // Band
-  const band = 150;
+  const band = CARD_BAND;
   ops.push((ctx, top) => {
     ctx.fillStyle = BLUE;
     ctx.fillRect(0, top, W, band);
   });
   y = 40;
-  text("TITAN FLOORING", PAD, 24, "#cfd6ff", 700);
+  text("TITAN FLOORING", PAD, 24, CARD_BAND_KICKER, 700);
   y += 36;
   text(sheet.title, PAD, 46, "#ffffff", 700);
   if (sheet.ref) text(sheet.ref, W - PAD, 28, "#ffffff", 600, "right");
@@ -123,7 +124,7 @@ export function drawCard(sheet: CardSheet): HTMLCanvasElement {
   y += 6;
   const totalTop = y;
   ops.push((ctx, top) => {
-    ctx.fillStyle = "#eef1fb";
+    ctx.fillStyle = CARD_TOTAL_BG;
     ctx.fillRect(PAD, top + totalTop - 18, W - PAD * 2, 92);
   });
   y += 6;
@@ -143,7 +144,7 @@ export function drawCard(sheet: CardSheet): HTMLCanvasElement {
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
-  canvas.height = Math.max(Math.ceil(y), 600);
+  canvas.height = Math.max(Math.ceil(y), CARD_MIN_H);
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
