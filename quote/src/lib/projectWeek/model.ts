@@ -332,7 +332,7 @@ export function messageText(b: Board, link: string): string {
   const flagged = b.jobs.filter((j) => (j.instructions?.count ?? 0) > 0).length;
   const instr = flagged ? `\n\n${flagged === 1 ? "1 job has" : `${flagged} jobs have`} special instructions. Check your page.` : "";
   return (
-    `[Automated] Hello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
+    `${PW_LABEL}\n[Automated] Hello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
     `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}${instr}\n\n` +
     `Your schedule, scope photos and payouts: ${link}`
   );
@@ -340,8 +340,15 @@ export function messageText(b: Board, link: string): string {
 
 export type OutMessage = { channel: string; phone: string | null; whatsapp_group_id: string | null; email: string | null; subject: string | null; text: string; cc?: { address: string; name: string }[]; reply_to?: { address: string; name: string }[] };
 
-/** The email's subject. */
-export const emailSubject = (b: Board) => (openEnded(b.week) ? "Your upcoming jobs with Titan Flooring" : `Your project week, ${periodLabel(b.week)}`);
+/**
+ * The first line of every Project Week text, so it can't be mistaken for the QA work orders text (Albert, 2026-12-11:
+ * "Since QA dispatch and Project Week is on different messages. can we make them more distinct?", emoji + label). The
+ * QA dispatch's label is QA_LABEL in lib/qaDispatch/model.ts.
+ */
+export const PW_LABEL = "\u{1F4C5} TITAN PROJECT WEEK (your schedule)";
+
+/** The email's subject, led by the same emoji as the text. */
+export const emailSubject = (b: Board) => `\u{1F4C5} ${openEnded(b.week) ? "Your upcoming jobs with Titan Flooring" : `Your project week, ${periodLabel(b.week)}`}`;
 
 /**
  * One message per selected channel, as the QA dispatch's Make scenario (5030370) takes them. Email (since 2026-11-24)
