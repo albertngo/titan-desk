@@ -48,6 +48,15 @@ const nextConfig: NextConfig = {
   // /files/<kind> reads the PDF from quote/sheets/ at request time, so only that route carries the files.
   outputFileTracingIncludes: { "/files/*": ["./sheets/*.pdf"] },
   poweredByHeader: false,
+  // The Claude connector's sign-in metadata (2026-12-12) lives under /mcp/meta; OAuth clients look for it here.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-authorization-server", destination: "/mcp/meta/server" },
+      { source: "/.well-known/oauth-authorization-server/mcp", destination: "/mcp/meta/server" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/mcp/meta/resource" },
+      { source: "/.well-known/oauth-protected-resource/mcp", destination: "/mcp/meta/resource" },
+    ];
+  },
   async headers() {
     // Quotes carry customer addresses and margins: never let a shared cache or a frame hold them.
     return [

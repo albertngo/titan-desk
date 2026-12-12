@@ -9,9 +9,10 @@ import { isCustomerDeployment } from "@/lib/mode";
  * deployment calls (2026-10-27), the app's automatic follow-ups (2026-11-09, /api/followups) and Installer Project Week
  * (2026-11-24, /api/project-week: the Notion buttons and the nightly rebuild), and the QA dispatch (2026-12-11,
  * /api/qa-dispatch: the Notify Contractor button and the Sunday send). Each checks its own key. The
- * web app manifest (2026-11-29) too, so a phone can add the app to its home screen from the sign-in page.
+ * web app manifest (2026-11-29) too, so a phone can add the app to its home screen from the sign-in page. The Claude
+ * connector (2026-12-12, `/mcp` and its sign-in metadata) checks its own signed Bearer token (src/lib/mcp/oauth.ts).
  */
-const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|api\/qa-dispatch|manifest\.webmanifest$)/;
+const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/accept|api\/followups|api\/project-week|api\/qa-dispatch|manifest\.webmanifest$|mcp(\/|$)|\.well-known\/oauth-)/;
 /**
  * The only pages the customer deployment serves: customer links, job photo galleries for installers (2026-11-25) and
  * crew pages (2026-12-10, `/w/<installer>-<job>-<signature>`).

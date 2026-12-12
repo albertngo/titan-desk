@@ -169,7 +169,7 @@ describe("booking step (Make, no sign-in)", () => {
     const proxy = all.find((f) => f.rel === "proxy.ts")!.text;
     // /icons/ (2026-11-29) is the home-screen icons, static like /brand/; the manifest is the one page added, exact match only.
     expect(proxy).toContain('matcher: ["/((?!_next/|brand/|icons/|favicon\\\\.ico|robots\\\\.txt).*)"]');
-    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week|api\\/qa-dispatch|manifest\\.webmanifest$)/;");
+    expect(proxy).toContain("const OPEN_ON_STAFF = /^\\/(login|auth\\/|denied|api\\/booking|api\\/activity|api\\/accept|api\\/followups|api\\/project-week|api\\/qa-dispatch|manifest\\.webmanifest$|mcp(\\/|$)|\\.well-known\\/oauth-)/;");
     // Open tracking and acceptance (2026-10-27) are the other two key-gated routes; see their own blocks below.
     // Report a bug and Upload site sheet (2026-10-28) and Mark a payout card final (2026-11-04) are the API routes that are NOT open: the proxy signs people in first.
     // Project Week (2026-11-24) and the QA dispatch (2026-12-11) are key-gated; see their own blocks below.
@@ -306,7 +306,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts", "lib/mcp/guarded.ts"].sort());
   });
 
   it("the sender on the contact (2026-12-07) is set from send.ts alone, with the owner.ts bodies only", () => {
@@ -407,7 +407,7 @@ describe("acceptance (2026-10-27): the one write path from a customer link", () 
   it("the writes are reached only through the keyed step and the signed-in staff side", () => {
     expect(importers("accept/record")).toEqual([ACCEPT, STAFF]);
     expect(importers("accept/accept")).toEqual([ROUTE]);
-    expect(importers("accept/staff")).toEqual(["app/q/[id]/actions.ts", "app/q/[id]/page.tsx"]);
+    expect(importers("accept/staff")).toEqual(["app/q/[id]/actions.ts", "app/q/[id]/page.tsx", "lib/mcp/guarded.ts"]);
     // Nothing the request says about money is used: the acceptance is built from the frozen copy.
     expect(text(ACCEPT)).toMatch(/buildAcceptance\(target\.copy, input,/);
   });
@@ -550,7 +550,7 @@ describe("open tracking (2026-10-27: no sign-in, key-gated, the customer deploym
     expect(relay).toMatch(/if \(!isCustomerDeployment\(\) \|\|/);
     // The staff app's address is read on the customer deployment by the relay and, since 2026-10-27, by the accept client;
     // since 2026-10-28 also by accept/settings, on the staff app only, for the Notion project's Quote Link.
-    expect(all.filter((f) => /QUOTE_STAFF_URL/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/accept/settings.ts", "lib/quotes/acceptClient.ts", RELAY].sort());
+    expect(all.filter((f) => /QUOTE_STAFF_URL/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/accept/settings.ts", "lib/quotes/acceptClient.ts", RELAY, "lib/mcp/oauth.ts"].sort());
     expect(all.filter((f) => /QUOTE_ACTIVITY_KEY/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([RELAY, TRACK].sort());
     const importers = all.filter((f) => /from ["']@\/lib\/activity\/relay["']/.test(f.text)).map((f) => f.rel).sort();
     expect(importers).toEqual(["app/c/[token]/[file]/route.ts", "app/c/[token]/seen/route.ts", "app/c/[token]/time/route.ts"]);
@@ -621,7 +621,7 @@ describe("Payment requests (2026-11-27)", () => {
     expect(text()).toMatch(/const facts = await projectFacts\(link\.notionProjectUrl\)/);
     expect(text()).toMatch(/const live = \(await settings\(\)\)\.paymentRequestsLive;/);
     expect(text()).toMatch(/if \(live\) \{[\s\S]{0,160}contactId: link\.ghlContactId/);
-    expect(all.filter((f) => /from ["']@\/lib\/quotes\/paymentRequest["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/actions/paymentRequest.ts", "app/api/followups/payments/route.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/paymentRequest["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/actions/paymentRequest.ts", "app/api/followups/payments/route.ts", "lib/mcp/guarded.ts"]);
   });
   it("the automatic reminder (2026-11-27) is key-gated, goes only as the office, and to customers only with the switch on", () => {
     const route = code(all.find((f) => f.rel === "app/api/followups/payments/route.ts")!.text);
@@ -952,7 +952,7 @@ describe("staff time (2026-11-28: stored only, for Albert)", () => {
 
   it("is reached only from the editor's server action, and read only by Albert's Time on quotes page (2026-12-01)", () => {
     expect(all.filter((f) => /@\/lib\/quotes\/staffTime/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/edit/actions.ts"]);
-    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([rel, "lib/quotes/timeOnQuotes.ts"].sort());
+    expect(all.filter((f) => /VERSION\.staff(Time|MinutesBeforeSend)/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([rel, "lib/mcp/read.ts", "lib/quotes/timeOnQuotes.ts"].sort());
   });
 });
 
@@ -972,7 +972,7 @@ describe("Time on quotes (Albert, 2026-12-01: \"just me\")", () => {
 
   it("is reached only from its page, and only the server-side top bar names the link", () => {
     expect(all.filter((f) => /@\/lib\/quotes\/timeOnQuotes/.test(f.text)).map((f) => f.rel)).toEqual(["app/toq/page.tsx"]);
-    expect(all.filter((f) => /isTimeViewer\(/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["components/TopBar.tsx", "lib/quotes/timeOnQuotes.ts"].sort());
+    expect(all.filter((f) => /isTimeViewer\(/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["components/TopBar.tsx", "lib/mcp/read.ts", "lib/quotes/timeOnQuotes.ts"].sort());
     // Called TOQ on screen and at /toq (Albert, 2026-12-01: "so staff doesnt easily see I have the option"): the full name is
     // in comments only, never in words a screen shows.
     expect(all.filter((f) => /Time on quotes/i.test(code(f.text))).map((f) => f.rel)).toEqual([]);
@@ -1008,7 +1008,9 @@ describe("Delete quote, project and opportunity (Albert, 2026-12-01: Albert only
   });
   it("the Airtable client hides deleted quotes and versions on every read", () => {
     const text = code(all.find((f) => f.rel === CLIENT)!.text);
-    expect(text).toMatch(/const formula = withoutDeleted\(table, opts\.filterByFormula\)/);
+    // The one way round it (2026-12-12): the Claude connector's reads, only when the person asked for deleted quotes.
+    expect(text).toMatch(/const formula = opts\.includeDeleted \? opts\.filterByFormula : withoutDeleted\(table, opts\.filterByFormula\)/);
+    expect(all.filter((f) => /includeDeleted: *(true|bool|includeDeleted)|, *includeDeleted\)/.test(code(f.text)) && f.rel !== CLIENT).map((f) => f.rel)).toEqual(["lib/mcp/read.ts"]);
     expect(text).toMatch(/if \(h && r\.fields\?\.\[h\] === true\) throw new AirtableError/);
   });
 });
