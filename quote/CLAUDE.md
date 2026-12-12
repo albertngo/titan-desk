@@ -423,6 +423,16 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    Albert's switch, off): until on, a confirmed send writes nothing and emails only the person's own GHL contact, marked
    TEST, and accepting through Claude is refused. Marking a payout card final draws its picture on the server
    (`src/lib/payout/serverImage.tsx`). `tests/mcp.test.ts` and `tests/boundary.test.ts` pin this.
+   **Staff playbook and roles (Albert, 2026-12-12; vault `05_decisions/2026-12-12-staff-duet-admin-control`):** staff Claude
+   logins get their rules live from Albert's admin-only Notion. `src/lib/notion/staffPlaybook.ts`, `server-only`, is the only
+   reader of `QUOTE_NOTION_STAFF_TOKEN` (read content only, shared with the Staff Playbook page and Staff Roles alone) and
+   only reads: a query of Staff Roles and one role page's blocks, kept 30 seconds; imported only by `src/lib/mcp/tools.ts`.
+   The `staff_playbook` tool (read) returns the caller's role, playbook and Paused; an unlisted person gets none. Before any
+   change (a write, or a guarded tool's confirmed call, never a read or a preview) the server refuses a listed person who is
+   Paused (never an Admin) and everyone when Staff Roles can't be read (fails closed); unlisted quoters write as before.
+   Each listed person's change appends one Titan Ledger row through `src/lib/ledger/client.ts` (the only reader of
+   `QUOTE_LEDGER_*`, one `append_event` request, `ledger_writer` only): `person:<slug>`, ids and the tool name, never an
+   email, customer words or money; a ledger failure never fails the change. Pure rules in `src/lib/staff/playbook.ts`.
 
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again

@@ -16,6 +16,9 @@ import { guardedTools } from "./guarded";
 import { editorState, optionSums } from "./state";
 import { appLink, findQuotes, getQuoteAll, listQuotes, seenHash } from "./read";
 import { McpServer, ToolError, type Args, type Tool } from "./server";
+import { playbookFor, staffListOn, staffLookup } from "@/lib/notion/staffPlaybook";
+import { logStaffChange } from "@/lib/ledger/client";
+import { playbookAnswer } from "@/lib/staff/playbook";
 
 /**
  * The Quotes connector's tools (Albert, 2026-12-12; vault `05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app`).
@@ -48,6 +51,21 @@ function result<T extends { ok: boolean }>(r: T): T {
 }
 
 const read: Tool[] = [
+  {
+    name: "staff_playbook",
+    kind: "read",
+    description: "Albert's rules for the Titan staff member you are working for: their role, what they may do, what to draft and never send, their routines and how often they run, and whether they are paused. Call it before anything else and at the start of every routine. It overrides your memory; don't save its rules to memory.",
+    inputSchema: obj({}),
+    run: async (_a, who) => {
+      const s = await staffLookup(who.email);
+      if (s.kind !== "listed") return playbookAnswer(s, null);
+      try {
+        return playbookAnswer(s, await playbookFor(s.entry.role));
+      } catch (e) {
+        return playbookAnswer({ kind: "unreadable", message: e instanceof Error ? e.message : "error" }, null);
+      }
+    },
+  },
   {
     name: "find_quotes",
     kind: "read",
@@ -259,7 +277,7 @@ export function allTools(): Tool[] {
 }
 
 export function quotesServer(key: Buffer): McpServer {
-  return new McpServer(allTools(), key);
+  return new McpServer(allTools(), key, staffListOn() ? { lookup: staffLookup, log: logStaffChange } : null);
 }
 
 export type { Args };
