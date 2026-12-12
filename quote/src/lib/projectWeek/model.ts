@@ -386,6 +386,8 @@ const toggle = (label: string, value: string, children: object[]) => ({
   toggle: { rich_text: [{ type: "text", text: { content: `${label}: ` }, annotations: { bold: true } }, ...rich(value)], children },
 });
 const divider = () => ({ object: "block", type: "divider", divider: {} });
+/** Before a larger section: an empty line for room, then a line, so it stands apart more than the line between two jobs. */
+const sectionBreak = () => [{ object: "block", type: "paragraph", paragraph: { rich_text: [] } }, divider()];
 const image = (uploadId: string) => ({ object: "block", type: "image", image: { type: "file_upload", file_upload: { id: uploadId } } });
 const plainBullet = (content: string, link?: string | null) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content, link) } });
 const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
@@ -418,10 +420,63 @@ export function instructionBlocks(ins: JobInstructions | null | undefined, photo
 }
 
 /**
+ * A job's size for the summary table (Albert, 2026-12-12: "Size"): the install square feet added up, and the steps.
+ * Moulding and other units are left out. Nothing known: "". Pure.
+ */
+export function jobSize(work: Work | null | undefined): string {
+  if (!work) return "";
+  const sf = work.install.reduce((s, t) => {
+    const m = t.match(/^(\d+(?:\.\d+)?)sf\b/i);
+    return m ? s + Number(m[1]) : s;
+  }, 0);
+  const parts = [sf > 0 ? `${Math.round(sf)} sf` : "", work.stairs.steps > 0 ? `${work.stairs.steps} step${work.stairs.steps === 1 ? "" : "s"}` : ""];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** The summary table's columns, and the last one's words. */
+export const SUMMARY_COLUMNS = ["Date", "Name", "Address", "City", "Size", ""] as const;
+export const GO_TO_JOB = "Go to job";
+
+/**
+ * The short table at the top (Albert, 2026-12-12: "a smaller more condensed table at the top for simple details like
+ * Name, Address, Date, City, Size ... and a 'go to section' and it scrolls to the project section"): one row per job,
+ * in page order. `anchors[n]` is the link to job n's own section (the page's address and that heading's block id); the
+ * run fills them once the page is written, and a missing one leaves the cell plain. No jobs: nothing. Pure.
+ */
+export function summaryTable(b: Board, anchors: (string | null)[] = []): object[] {
+  if (!b.jobs.length) return [];
+  const cell = (t: string, link?: string | null) => (t ? rich(t, link) : []);
+  const header = { object: "block", type: "table_row", table_row: { cells: SUMMARY_COLUMNS.map((c) => (c ? [{ type: "text", text: { content: c }, annotations: { bold: true } }] : [])) } };
+  const rows = b.jobs.map(({ job, work }, n) => ({
+    object: "block",
+    type: "table_row",
+    table_row: {
+      cells: [
+        cell(job.start ? dayLabel(job.start) : "To be confirmed"),
+        cell(firstName(job.customer)),
+        cell(job.street ?? "To be confirmed"),
+        cell(job.city ?? ""),
+        cell(jobSize(work)),
+        cell(GO_TO_JOB, anchors[n] ?? null),
+      ],
+    },
+  }));
+  return [{ object: "block", type: "table", table: { table_width: SUMMARY_COLUMNS.length, has_column_header: true, has_row_header: false, children: [header, ...rows] } }];
+}
+
+/** A link to one block on the page: Notion scrolls to it. */
+export const anchorLink = (pageUrl: string, blockId: string) => `${pageUrl.split("#")[0]}#${blockId.replace(/-/g, "")}`;
+
+/**
  * The page's content, rebuilt whole each time. `images` maps a job's id to the card pictures already uploaded for this
  * page. `updated` is a plain "Nov 24, 9:15 pm" from the caller.
  */
-export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string): object[] {
+export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string, anchors: (string | null)[] = []): object[] {
+  return [...boardTop(b, updated), ...summaryTable(b, anchors), ...boardBody(b, images)];
+}
+
+/** The page's top: title, who it's for, and What changed. The summary table goes right under it. Pure. */
+export function boardTop(b: Board, updated: string): object[] {
   const out: object[] = [
     heading(1, openEnded(b.week) ? "Your upcoming jobs" : `Project week: ${periodLabel(b.week)}`),
     para(`For ${firstName(b.member.name)} only. Updated ${updated}. This page updates itself when your schedule or payouts change.`),
@@ -439,16 +494,25 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
       },
     });
   }
+  return out;
+}
+
+/** Everything under the summary table: the jobs (one heading_3 each, in order), Ready to be paid, the closing line. Pure. */
+export function boardBody(b: Board, images: Map<string, string[]>): object[] {
+  const out: object[] = [];
+  // Separators (Albert, 2026-12-12: "have a separator between jobs and larger sections so its easy to read. Especially on
+  // mobile"): a line between every two jobs, and a gap plus a line before each larger section.
+  out.push(...sectionBreak());
   if (!openEnded(b.week)) out.push(heading(2, "This week"));
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
-  // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
-  let lastWeek: string | null = null;
+  // No "Week of" headings (Albert, 2026-12-12): each job's own date says when. Jobs already started sit under
+  // "In progress", and the rest under "Coming up" when there are both.
+  const started = (j: Job) => openEnded(b.week) && !(j.start && j.start >= b.week.mon);
+  const anyStarted = b.jobs.some(({ job }) => started(job));
   b.jobs.forEach(({ job, payout, work, instructions, photoLink, crewLink }, n) => {
-    const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
-    if (wk !== null && wk !== lastWeek) {
-      out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
-      lastWeek = wk;
-    } else if (n > 0) out.push(divider());
+    if (anyStarted && n === 0) out.push(heading(2, "In progress"));
+    else if (anyStarted && !started(job) && started(b.jobs[n - 1].job)) out.push(...sectionBreak(), heading(2, "Coming up"));
+    else if (n > 0) out.push(divider());
     out.push(heading(3, `${job.start ? dayLabel(job.start) : "Date to be confirmed"}: ${job.city ?? "City to be confirmed"}`));
     if (firstName(job.customer)) out.push(bullet("Customer", firstName(job.customer)));
     out.push(bullet("Address", [job.street, job.city].filter(Boolean).join(", ") || "To be confirmed"));
@@ -466,11 +530,11 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     // The crew link (2026-12-10): the address itself, so it can be copied and pasted to the crew.
     if (crewLink) out.push(bullet(CREW_LINE, crewLink, crewLink));
   });
-  if (b.jobs.length) out.push(para(`${openEnded(b.week) ? "Total" : "Week total"}, confirmed: ${money(b.weekTotal)}${b.pending ? ` (plus ${b.pending} pending)` : ""}.`));
-  out.push(divider(), heading(2, "Ready to be paid"));
+  // No total at the bottom (Albert, 2026-12-12: "No 'total confirmed' price at the bottom"); each job shows its own payout.
+  out.push(...sectionBreak(), heading(2, "Ready to be paid"));
   if (!b.ready.length) out.push(para("Nothing waiting right now."));
   for (const r of b.ready) out.push(bullet(`${r.label} (finished ${dayLabel(r.ended)})`, r.held ? "Done. Payment on hold until your open work order there is closed" : "Done. Payment is on the way"));
-  out.push({ object: "block", type: "divider", divider: {} }, para("Questions about a job or a payout? Ask your project manager."));
+  out.push(...sectionBreak(), para("Questions about a job or a payout? Ask your project manager."));
   return out;
 }
 
