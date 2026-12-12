@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-12",
+    kind: "new",
+    title: "Claude can work in the Quotes App",
+    details: [
+      "Add Titan Quotes as a connector in Claude (sign in with Microsoft) and Claude can find and read any quote: the customer, every version, prices, cost and margin, lines, payout cards, special instructions and the customer link. Everyone at Titan can read; people on the Quotes App's list can also make changes.",
+      "Claude can start quotes, add and change options and lines, save new versions and make change orders, all through the app's own rules. Sending a quote, payment requests, invoices, accepting, marking lost and marking a payout card final always show you a preview first and only happen after you say yes. Every change shows (via Claude) in the history. Nothing can be deleted through Claude.",
+      "Until Albert switches it on in Settings (Claude connector), a send confirmed through Claude goes only to your own GHL contact as a Test email, and accepting through Claude is off.",
+    ],
+  },
+  {
     date: "2026-12-11",
     kind: "new",
     title: "Contractors' QA work order boards are built by the app",

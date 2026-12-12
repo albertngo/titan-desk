@@ -184,6 +184,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - No payment plan on Won (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-won-no-payment-plan`): a job won outside the app with no contract shows its balance as No payment plan, never Paid up to date.
 - The editor header's ⋯ menu (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-editor-header-more-menu`): Duplicate quote and Create CompanyCam + folder in a ⋯ beside Discard on a computer; a phone unchanged.
 - Delete quote, project and opportunity (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-delete-quote-project-opportunity`): last in the ⋯ menu, Albert only, type Delete; hard rule 2h.
+- The Claude connector (Albert, 2026-12-12; vault `05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app`): `/mcp`, Microsoft sign-in, reads everything (staff time Albert only), quoters write through the app's own functions, sends and other one-way actions preview then confirm, test until Settings says live; hard rule 2i.
 
 ## Hard rules
 
@@ -399,9 +400,29 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    after reading that it is a Titan Projects row, and move one folder directly in TITAN FILES/PROJECT FILES to the OneDrive
    recycle bin. A part another live quote still uses is skipped. In Airtable nothing is deleted: the quote and its versions
    get **Deleted** ticked and Quotes → Deleted Log a dated line, and the Airtable client never reads a ticked row
-   (`withoutDeleted()` on every list, a 404 on a read by id), so the list, links, acceptance, tracking, follow-ups, bookings
+   (`withoutDeleted()` on every list, a 404 on a read by id; the one exception, since 2026-12-12, is a Claude connector read that asks for deleted quotes, `includeDeleted`, which shows them marked, 2i), so the list, links, acceptance, tracking, follow-ups, bookings
    and crons all skip it; unticking brings it back. Money on the quote is shown and logged, never a block. `tests/boundary.test.ts`
    and `tests/deleteQuote.test.ts` pin all of this.
+
+2i. **The Claude connector (Albert, 2026-12-12; vault `05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app`:
+   "I want it to be able to do all this actually. Just no delete features"; "writing is okay too").** A seventh path
+   without a sign-in cookie: `/mcp` and its OAuth routes (`/mcp/register`, `/mcp/authorize`, `/mcp/token`, the two
+   `/.well-known/oauth-*` documents), for claude.ai's custom connector. Sign-in is the app's own Microsoft sign-in through
+   Supabase; `/auth/callback` hands a request carrying a valid `mcp_flow` cookie to `callback()` in `src/lib/mcp/oauth.ts`
+   and makes no app session. Tokens are HMAC-signed by `QUOTE_MCP_SIGNING_KEY` (`src/lib/mcp/tokens.ts`), nothing is
+   stored. Who may read: `QUOTE_MCP_READERS` (an email or `@domain`) or a quoter; who may write: `QUOTE_ALLOWED_EMAILS`
+   only, checked by the server and again by `requireQuoter()`, which reads the person from `src/lib/mcp/acting.ts`
+   (AsyncLocalStorage, set only by `src/lib/mcp/server.ts`). A read, and a guarded tool's preview, run in read scope and
+   the Airtable client refuses any write then. Every write is a call to the same lib function the app's button calls; the
+   Edit Log and GHL internal notes add "(via Claude)" (`setLogMark()`), customer emails and texts never do. Staff time is
+   shown only to `isTimeViewer()`. **No delete:** `McpServer` refuses any tool whose name says delete, remove, trash,
+   destroy, purge, undelete or restore, and deleting stays 2h's. **Guarded** (`src/lib/mcp/guarded.ts`): send a quote or a
+   change, request payment, issue or email an invoice, accept for a customer, mark lost, mark a payout card final. The
+   first call answers a preview and a confirm code (10 minutes, bound to the person, the tool and the exact arguments);
+   only the second call, with it, acts. **Test until live:** Settings → "Claude's sends go to customers" (`claudeSendsLive`,
+   Albert's switch, off): until on, a confirmed send writes nothing and emails only the person's own GHL contact, marked
+   TEST, and accepting through Claude is refused. Marking a payout card final draws its picture on the server
+   (`src/lib/payout/serverImage.tsx`). `tests/mcp.test.ts` and `tests/boundary.test.ts` pin this.
 
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again

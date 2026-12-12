@@ -34,8 +34,17 @@ export function stamp(now: Date): string {
   return `${p("year")}-${p("month")}-${p("day")} ${p("hour") === "24" ? "00" : p("hour")}:${p("minute")}`;
 }
 
+/**
+ * What a line adds about how it was made (2026-12-12): " (via Claude)" while a Claude connector call runs, set by
+ * src/lib/mcp/acting.ts on the server; "" everywhere else, so this file stays pure.
+ */
+let logMark: () => string = () => "";
+export function setLogMark(fn: () => string): void {
+  logMark = fn;
+}
+
 export function logLine(now: Date, who: string, what: string): string {
-  return `${stamp(now)} · ${who} · ${what.replace(/\s+/g, " ").trim()}`;
+  return `${stamp(now)} · ${who} · ${(what + logMark()).replace(/\s+/g, " ").trim()}`;
 }
 
 /** The log with a line added at the end; the oldest lines go once it is very long, never the newest. */

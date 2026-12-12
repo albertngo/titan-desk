@@ -2607,3 +2607,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   will be parked", or "No Lightspeed id". In Make every park route requires `check != "1"`, so the check reads only. It needs
   the hook and key but not the Settings switch, and it informs: a credit off the pack can still be saved (the RETURN post
   is used). No PP number, no pack yet or no answer: no marks, with the reason when Make gave one.
+- **The Claude connector (Albert, 2026-12-12; vault `05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app`,
+  amending `2026-12-12-quotes-app-claude-connector`).** The read-only Python connector in titan-agents is retired; the
+  connector lives in this app at `<QUOTE_STAFF_URL>/mcp`. Reads (`src/lib/mcp/read.ts`): every field of a quote, its
+  versions, options and lines by fields.ts names, cost, profit, margin, payouts, instructions, the customer link; staff
+  time to Albert only; deleted quotes only when asked, marked. Writes (`src/lib/mcp/tools.ts`, `edits.ts`): start a quote,
+  edit a Draft's options and lines through the editor's own functions (a typed unit price is the override the editor
+  marks), save as the next version, change orders, basis, description, building, payout cards, special instructions,
+  the follow-up note. Guarded (`src/lib/mcp/guarded.ts`): preview then confirm code for sends, payment requests,
+  invoices, accept, lost and payout card final; test mode emails the person's own GHL contact until Settings' Claude
+  connector switch is on, and accept is refused until then. Env: `QUOTE_MCP_SIGNING_KEY` (32+ chars), `QUOTE_MCP_READERS`
+  (`@titanfloors.ca`), `QUOTE_STAFF_URL`. Hard rule 2i.
