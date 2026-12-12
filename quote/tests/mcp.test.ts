@@ -165,12 +165,56 @@ describe("the server", () => {
   });
 });
 
+describe("the staff list (2026-12-12, staff Duet)", () => {
+  const ran: string[] = [];
+  const logs: unknown[] = [];
+  const tools: Tool[] = [
+    { name: "look", kind: "read", description: "", inputSchema: { type: "object" }, run: async () => "seen" },
+    { name: "change", kind: "write", description: "", inputSchema: { type: "object" }, run: async () => (ran.push("change"), "done") },
+    { name: "send", kind: "guarded", description: "", inputSchema: { type: "object" }, preview: async () => ({ ok: true, preview: "p" }), run: async () => (ran.push("send"), "sent") },
+  ];
+  const entries: Record<string, { paused: boolean }> = { [QUOTER]: { paused: false } };
+  let unreadable = false;
+  const server = new McpServer(tools, KEY, {
+    lookup: async (email) => (unreadable ? { kind: "unreadable", message: "Notion 500" } : entries[email] ? { kind: "listed", entry: { email, slug: "desk", role: "office", paused: entries[email].paused } } : { kind: "unlisted" }),
+    log: async (e) => void logs.push(e),
+  });
+  const who = { email: QUOTER, name: null };
+
+  it("logs a listed person's change, and a confirmed send, but never a read or a preview", async () => {
+    await server.call("look", {}, who);
+    await server.call("change", { quote_id: "recAAAAAAAAAAAAA1" }, who);
+    const p = JSON.parse((await server.call("send", {}, who)).content[0].text);
+    expect(logs).toHaveLength(1);
+    await server.call("send", { confirm: p.confirm }, who);
+    expect(logs).toEqual([
+      { slug: "desk", role: "office", tool: "change", quoteId: "recAAAAAAAAAAAAA1", versionId: null, confirmed: false },
+      { slug: "desk", role: "office", tool: "send", quoteId: null, versionId: null, confirmed: true },
+    ]);
+  });
+
+  it("a paused person, or an unreadable list, reads but changes nothing", async () => {
+    ran.length = 0;
+    entries[QUOTER].paused = true;
+    expect((await server.call("change", {}, who)).isError).toBe(true);
+    expect((await server.call("look", {}, who)).isError).toBe(false);
+    entries[QUOTER].paused = false;
+    unreadable = true;
+    expect((await server.call("change", {}, who)).isError).toBe(true);
+    unreadable = false;
+    expect(ran).toEqual([]);
+    expect((await server.call("change", {}, who)).isError).toBe(false);
+    expect(ran).toEqual(["change"]);
+  });
+});
+
 describe("the connector's tools (2026-12-12)", () => {
   it("lists every planned tool, none of them a delete, guarded where it reaches a customer or can't be quietly undone", async () => {
     const { allTools } = await import("../src/lib/mcp/tools");
     const tools = allTools();
     const kinds = Object.fromEntries(tools.map((t) => [t.name, t.kind]));
     expect(kinds).toEqual({
+      staff_playbook: "read",
       find_quotes: "read",
       get_quote: "read",
       list_quotes: "read",

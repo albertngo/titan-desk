@@ -23,6 +23,15 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
     kind: "new",
+    title: "Albert's staff playbook in Claude",
+    details: [
+      "If you use Claude with the Titan Quotes connector, Claude now reads Albert's playbook for your role before it starts: what it may do for you, what it drafts for you to send yourself, and your routines. When Albert changes the playbook, Claude follows the new version straight away.",
+      "Albert can pause changes through Claude for one person. Reading still works; make changes in the app itself until he turns it back on.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "new",
     title: "Claude can work in the Quotes App",
     details: [
       "Add Titan Quotes as a connector in Claude (sign in with Microsoft) and Claude can find and read any quote: the customer, every version, prices, cost and margin, lines, payout cards, special instructions and the customer link. Everyone at Titan can read; people on the Quotes App's list can also make changes.",
