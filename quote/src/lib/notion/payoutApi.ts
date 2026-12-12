@@ -135,9 +135,16 @@ export async function childrenOf(blockId: string): Promise<NotionBlock[]> {
   return out;
 }
 
-/** Append blocks, 100 to a request (Notion's limit). */
-export async function appendBlocks(blockId: string, blocks: object[]): Promise<void> {
-  for (let i = 0; i < blocks.length; i += 100) await notionPayout("PATCH", `/blocks/${blockId}/children`, { children: blocks.slice(i, i + 100) });
+/** Append blocks, 100 to a request (Notion's limit), optionally right after one block; returns the blocks made, in order. */
+export async function appendBlocks(blockId: string, blocks: object[], after?: string): Promise<NotionBlock[]> {
+  const made: NotionBlock[] = [];
+  for (let i = 0; i < blocks.length; i += 100) {
+    // `after` places the first batch right after that block; later batches follow the last one made.
+    const at = i === 0 ? after : made[made.length - 1]?.id;
+    const json = await notionPayout("PATCH", `/blocks/${blockId}/children`, { children: blocks.slice(i, i + 100), ...(after && at ? { after: at } : {}) });
+    made.push(...((json.results as NotionBlock[] | undefined) ?? []));
+  }
+  return made;
 }
 
 /** Upload one JPEG and return its file-upload id, to be placed in an image block. */

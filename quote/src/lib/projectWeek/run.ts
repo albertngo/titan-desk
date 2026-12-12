@@ -12,7 +12,7 @@ import { changeDetails, changesSince, jobChanges, needsHeadsUp, parseSnapshot, t
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
 import { quoteScopes } from "./quoteScope";
-import { boardBlocks, buildBoard, crewProblems, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member } from "./model";
+import { anchorLink, boardBody, boardTop, buildBoard, crewProblems, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member, summaryTable } from "./model";
 import { costLineOf, COST, CREW, crewOf, jobOf, memberOf, OPEN_WO_STATUSES, PROJECT, TEAM, WORK_ORDER, workOrderOf, type Row } from "./rows";
 
 /**
@@ -107,7 +107,7 @@ async function lastCardImage(lineId: string): Promise<Uint8Array | null> {
 }
 
 /** Rewrites the page: the new content goes on first, then the old is taken off, so it is never empty. */
-async function publish(board: Board, pageId: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<void> {
+async function publish(board: Board, pageId: string, pageUrl: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<void> {
   const images = new Map<string, string[]>();
   for (const j of board.jobs) {
     const ids: string[] = [];
@@ -119,7 +119,16 @@ async function publish(board: Board, pageId: string, cache: Map<string, Uint8Arr
     images.set(j.job.id, ids);
   }
   const old = await childrenOf(pageId);
-  await appendBlocks(pageId, boardBlocks(board, images, updatedLabel(now)));
+  // The summary table's "Go to job" links point at each job's own heading, whose id exists only once it is written
+  // (Albert, 2026-12-12). So the top and the jobs go on first, then the table right under the top, with the links.
+  const top = boardTop(board, updatedLabel(now));
+  const body = boardBody(board, images);
+  const made = await appendBlocks(pageId, [...top, ...body]);
+  const headings = made.slice(top.length).filter((m) => m.type === "heading_3").map((m) => m.id);
+  const anchors = board.jobs.map((_, n) => (headings[n] ? anchorLink(pageUrl, headings[n]) : null));
+  const table = summaryTable(board, anchors);
+  const lastTop = made[top.length - 1]?.id;
+  if (table.length && lastTop) await appendBlocks(pageId, table, lastTop);
   for (const b of old) await notionPayout("DELETE", `/blocks/${normalId(b.id)}`);
 }
 
@@ -326,7 +335,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
         continue;
       }
       await crewPages(board, member, (jobId) => jobChanges(prev, snap, jobId));
-      await publish(board, page.id, cache, now);
+      await publish(board, page.id, page.url, cache, now);
       result.pages.push({ name: member.name, url: page.url });
       jobs = board.jobs.length;
       if (!send || !wantsText) continue;

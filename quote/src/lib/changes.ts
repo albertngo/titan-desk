@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
+    kind: "new",
+    title: "A short table of jobs at the top of Project Week",
+    details: [
+      "An installer's Project Week page now opens with a small table, one row per job: date, customer's first name, address, city and size (install square feet and steps).",
+      "Each row has Go to job, which scrolls down to that job's full details.",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "changed",
     title: "Project Week pages are easier to read on a phone",
     details: [

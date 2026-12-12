@@ -420,10 +420,63 @@ export function instructionBlocks(ins: JobInstructions | null | undefined, photo
 }
 
 /**
+ * A job's size for the summary table (Albert, 2026-12-12: "Size"): the install square feet added up, and the steps.
+ * Moulding and other units are left out. Nothing known: "". Pure.
+ */
+export function jobSize(work: Work | null | undefined): string {
+  if (!work) return "";
+  const sf = work.install.reduce((s, t) => {
+    const m = t.match(/^(\d+(?:\.\d+)?)sf\b/i);
+    return m ? s + Number(m[1]) : s;
+  }, 0);
+  const parts = [sf > 0 ? `${Math.round(sf)} sf` : "", work.stairs.steps > 0 ? `${work.stairs.steps} step${work.stairs.steps === 1 ? "" : "s"}` : ""];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** The summary table's columns, and the last one's words. */
+export const SUMMARY_COLUMNS = ["Date", "Name", "Address", "City", "Size", ""] as const;
+export const GO_TO_JOB = "Go to job";
+
+/**
+ * The short table at the top (Albert, 2026-12-12: "a smaller more condensed table at the top for simple details like
+ * Name, Address, Date, City, Size ... and a 'go to section' and it scrolls to the project section"): one row per job,
+ * in page order. `anchors[n]` is the link to job n's own section (the page's address and that heading's block id); the
+ * run fills them once the page is written, and a missing one leaves the cell plain. No jobs: nothing. Pure.
+ */
+export function summaryTable(b: Board, anchors: (string | null)[] = []): object[] {
+  if (!b.jobs.length) return [];
+  const cell = (t: string, link?: string | null) => (t ? rich(t, link) : []);
+  const header = { object: "block", type: "table_row", table_row: { cells: SUMMARY_COLUMNS.map((c) => (c ? [{ type: "text", text: { content: c }, annotations: { bold: true } }] : [])) } };
+  const rows = b.jobs.map(({ job, work }, n) => ({
+    object: "block",
+    type: "table_row",
+    table_row: {
+      cells: [
+        cell(job.start ? dayLabel(job.start) : "To be confirmed"),
+        cell(firstName(job.customer)),
+        cell(job.street ?? "To be confirmed"),
+        cell(job.city ?? ""),
+        cell(jobSize(work)),
+        cell(GO_TO_JOB, anchors[n] ?? null),
+      ],
+    },
+  }));
+  return [{ object: "block", type: "table", table: { table_width: SUMMARY_COLUMNS.length, has_column_header: true, has_row_header: false, children: [header, ...rows] } }];
+}
+
+/** A link to one block on the page: Notion scrolls to it. */
+export const anchorLink = (pageUrl: string, blockId: string) => `${pageUrl.split("#")[0]}#${blockId.replace(/-/g, "")}`;
+
+/**
  * The page's content, rebuilt whole each time. `images` maps a job's id to the card pictures already uploaded for this
  * page. `updated` is a plain "Nov 24, 9:15 pm" from the caller.
  */
-export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string): object[] {
+export function boardBlocks(b: Board, images: Map<string, string[]>, updated: string, anchors: (string | null)[] = []): object[] {
+  return [...boardTop(b, updated), ...summaryTable(b, anchors), ...boardBody(b, images)];
+}
+
+/** The page's top: title, who it's for, and What changed. The summary table goes right under it. Pure. */
+export function boardTop(b: Board, updated: string): object[] {
   const out: object[] = [
     heading(1, openEnded(b.week) ? "Your upcoming jobs" : `Project week: ${periodLabel(b.week)}`),
     para(`For ${firstName(b.member.name)} only. Updated ${updated}. This page updates itself when your schedule or payouts change.`),
@@ -441,6 +494,12 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
       },
     });
   }
+  return out;
+}
+
+/** Everything under the summary table: the jobs (one heading_3 each, in order), Ready to be paid, the closing line. Pure. */
+export function boardBody(b: Board, images: Map<string, string[]>): object[] {
+  const out: object[] = [];
   // Separators (Albert, 2026-12-12: "have a separator between jobs and larger sections so its easy to read. Especially on
   // mobile"): a line between every two jobs, and a gap plus a line before each larger section.
   out.push(...sectionBreak());

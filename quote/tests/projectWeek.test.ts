@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { snapshotOf, changesSince, needsHeadsUp } from "@/lib/projectWeek/changes";
-import { boardBlocks, buildBoard, crewProblems, datesFor, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
+import { anchorLink, boardBlocks, boardBody, boardTop, buildBoard, jobSize, summaryTable, crewProblems, datesFor, membersToBuild, messagesFor, messageText, nextWeek, payoutFor, strayLines, torontoToday, type CostLine, type Job, type Member } from "@/lib/projectWeek/model";
 import { cardMark, cleanGroupId, costLineOf, crewOf, jobOf, memberOf, payeeOf, snapshotKey } from "@/lib/projectWeek/rows";
 
 /** Installer Project Week (Albert, 2026-11-24). Invented people, jobs and amounts only. */
@@ -498,6 +498,49 @@ describe("page layout (Albert, 2026-12-12)", () => {
     const ready = blocks.findIndex((b) => b.type === "heading_2" && JSON.stringify(b).includes("Ready to be paid"));
     expect(blocks[ready - 1].type).toBe("divider");
     expect(blocks[ready - 2].type).toBe("paragraph");
+  });
+});
+
+describe("the summary table at the top (Albert, 2026-12-12)", () => {
+  const jobs = [job(J1, "2026-12-14", [A]), job(J2, "2026-12-21", [A])];
+  const board = buildBoard({ member: member(A, "Alex One"), week: { mon: today, sun: "9999-12-31" }, today, jobs, projects: new Map(jobs.map((j) => [j.id, j])), lines: [], openWorkOrders: [] });
+  type Row = { table_row: { cells: { text: { content: string; link?: { url: string } } }[][] } };
+  const tableOf = (blocks: object[]) => blocks.find((b) => (b as { type: string }).type === "table") as { table: { table_width: number; has_column_header: boolean; children: Row[] } } | undefined;
+
+  it("has a header and one row per job, in page order, with a Go to job link to each job's own heading", () => {
+    const t = tableOf(summaryTable(board, ["https://x.notion.site/p#aa", "https://x.notion.site/p#bb"]))!;
+    expect(t.table.has_column_header).toBe(true);
+    expect(t.table.children).toHaveLength(3);
+    expect(t.table.children[0].table_row.cells.map((c) => c[0]?.text.content ?? "")).toEqual(["Date", "Name", "Address", "City", "Size", ""]);
+    const go = t.table.children.slice(1).map((r) => r.table_row.cells[5][0].text);
+    expect(go.map((g) => g.content)).toEqual(["Go to job", "Go to job"]);
+    expect(go.map((g) => g.link?.url)).toEqual(["https://x.notion.site/p#aa", "https://x.notion.site/p#bb"]);
+    expect(t.table.children[1].table_row.cells[0][0].text.content).toBe("Mon Dec 14");
+    for (const r of t.table.children) expect(r.table_row.cells).toHaveLength(t.table.table_width);
+  });
+
+  it("leaves the cell plain without a link, and is left off with no jobs", () => {
+    const t = tableOf(summaryTable(board))!;
+    expect(t.table.children[1].table_row.cells[5][0].text.link).toBeUndefined();
+    expect(summaryTable({ ...board, jobs: [] })).toEqual([]);
+  });
+
+  it("sits between the page's top and the jobs", () => {
+    const blocks = boardBlocks(board, new Map(), "now") as { type: string }[];
+    const top = boardTop(board, "now").length;
+    expect(blocks[top].type).toBe("table");
+    expect(blocks.length).toBe(top + 1 + boardBody(board, new Map()).length);
+    expect(boardBody(board, new Map()).filter((b) => (b as { type: string }).type === "heading_3")).toHaveLength(2);
+  });
+
+  it("sizes a job by its install square feet and steps", () => {
+    expect(jobSize(null)).toBe("");
+    expect(jobSize({ install: ["650sf Oak", "120sf Vinyl", "80lf Quarter round"], remove: ["650sf Carpet"], stairTypes: [], stairs: { steps: 0, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("770 sf");
+    expect(jobSize({ install: [], remove: [], stairTypes: ["New Steps"], stairs: { steps: 14, spindles: 0, posts: 0, handrails: 0, nosings: 0 } })).toBe("14 steps");
+  });
+
+  it("links to a block on the page", () => {
+    expect(anchorLink("https://x.notion.site/Alex-abc#old", "1234abcd-0000-1111-2222-333344445555")).toBe("https://x.notion.site/Alex-abc#1234abcd000011112222333344445555");
   });
 });
 
