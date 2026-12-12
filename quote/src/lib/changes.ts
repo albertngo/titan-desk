@@ -32,6 +32,55 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-12-12",
+    kind: "changed",
+    title: "Project Week table: city goes with the address",
+    details: ["The table at the top of Project Week now shows the street and city together in Address, so it fits a phone better."],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
+    title: "Your email for Claude comes from Titan Team",
+    details: [
+      "Claude matches you to Albert's playbook by the email on your Titan Team row, so it is kept in one place. If Claude says you aren't listed, check that row has the email you sign in with.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
+    title: "Claude knows who you are from Titan Team",
+    details: [
+      "When Claude reads Albert's playbook for you, it also reads your Titan Team row: your name, role, phone and Lightspeed account. You don't need to tell it who you are.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "new",
+    title: "Albert's staff playbook in Claude",
+    details: [
+      "If you use Claude with the Titan Quotes connector, Claude now reads Albert's playbook for your role before it starts: what it may do for you, what it drafts for you to send yourself, and your routines. When Albert changes the playbook, Claude follows the new version straight away.",
+      "Albert can pause changes through Claude for one person. Reading still works; make changes in the app itself until he turns it back on.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "new",
+    title: "A short table of jobs at the top of Project Week",
+    details: [
+      "An installer's Project Week page now opens with a small table, one row per job: date, customer's first name, address, city and size (install square feet and steps).",
+      "Each row has Go to job, which scrolls down to that job's full details.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
+    title: "Project Week pages are easier to read on a phone",
+    details: [
+      "An installer's Project Week page no longer has \"Week of\" lines; each job's own date says when. Jobs already started sit under In progress, the rest under Coming up.",
+      "A line now sits between every two jobs, and a gap and a line before each bigger section, and the confirmed total at the bottom is gone (each job still shows its own payout).",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "new",
     title: "Claude can work in the Quotes App",
     details: [
