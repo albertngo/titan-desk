@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
+    kind: "fixed",
+    title: "Project Week table shows the floor's size",
+    details: [
+      "Size in the table at the top of Project Week now shows the floor's square feet as well as the steps, counted once even when the material and the install both list it.",
+      "The Updated time at the top no longer ends with two full stops.",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "changed",
     title: "Settings has tabs",
     details: [
