@@ -1,6 +1,6 @@
 -- 013: the Titan Ledger (migration 011). Grants, append-only, current_state, idempotency.
 begin;
-select plan(30);
+select plan(32);
 
 -- Grants: ledger_writer gets exactly INSERT+SELECT on events and SELECT on current_state.
 select ok(has_table_privilege('ledger_writer', 'ledger.events', 'insert'), 'writer can insert events');
@@ -85,6 +85,17 @@ select is(
     "entity_type":"bank_transaction","entity_source":"qbo","entity_id":"txn-9","event_type":"books.recode",
     "result":"planned","idempotency_key":"test-key-0203"}'::jsonb)->>'status',
   'inserted', 'the wider entity types and sources are accepted');
+
+select is(
+  ledger_api.append_event('{"occurred_at":"2026-12-11T15:00:00Z","actor":"person:desk","actor_kind":"person",
+    "entity_type":"task","entity_source":"notion","entity_id":"page-1","event_type":"staff.page_created",
+    "result":"executed","sensitivity":"team","idempotency_key":"test-key-0301"}'::jsonb)->>'status',
+  'inserted', 'staff activity: task and person entity types (migration 012)');
+select is(
+  ledger_api.append_event('{"occurred_at":"2026-12-11T15:00:00Z","actor":"person:desk","actor_kind":"person",
+    "entity_type":"person","entity_source":"companycam","entity_id":"desk","event_type":"staff.photos_added",
+    "result":"executed","sensitivity":"team","idempotency_key":"test-key-0302"}'::jsonb)->>'status',
+  'inserted', 'staff activity: companycam and outlook sources (migration 012)');
 
 -- Append-only.
 select throws_ok($$update ledger.events set reason = 'x' where idempotency_key = 'test-key-0001'$$,

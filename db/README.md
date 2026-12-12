@@ -224,6 +224,10 @@ make a decision from it.** The writer and CLI live in titan-agents (`scripts/led
   `unknown`. Never an edit to the decision.
 - Entity types now include `campaign`, `bank_transaction`, `purchase_order`, `return` and
   `period_close`; sources include `qbo`, `meta`, `whatsapp`. A product is a `sku`.
+- **Staff activity** (migration 012, 2026-12-12; vault
+  `05_decisions/2026-12-12-staff-activity-ledger-ingest`): entity types `task` and `person`
+  (a daily count per person, id = their slug, never an email); sources `companycam` and `outlook`.
+  Written by titan-agents' `/daily-ingest` (`ledger.py staff`).
 - `ledger.current_state`: latest **executed** row per (source, type, id, `state_key`);
   a later row with a null `state_value` clears it; an expired `valid_until` drops it.
 - Database-side guards: `reason` ≤ 280 chars, `payload` an object ≤ 2 KB, enumerated
