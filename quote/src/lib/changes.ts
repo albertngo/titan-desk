@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
+    kind: "changed",
+    title: "QA and Project Week texts look different at a glance",
+    details: [
+      "A QA work orders text now starts with \u{1F527} TITAN WORK ORDERS (fix-ups), and a Project Week text with \u{1F4C5} TITAN PROJECT WEEK (your schedule), so a contractor can tell them apart before reading on. The emails' subjects start with the same emoji.",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "fixed",
     title: "Project Week table shows the floor's size",
     details: [
