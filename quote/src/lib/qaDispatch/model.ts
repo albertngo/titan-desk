@@ -422,10 +422,11 @@ export function whatChanged(prevStr: string | null, b: QaBoard, pressedId: strin
  * The first line of every QA work orders text, so it can't be mistaken for the Project Week text (Albert, 2026-12-11,
  * emoji + label). Project Week's is PW_LABEL in lib/projectWeek/model.ts.
  */
+// No "[Automated]" before Hello (Albert, 2026-12-12: "I think you can remove the [AUTOMATED]").
 export const QA_LABEL = "\u{1F527} TITAN WORK ORDERS (fix-ups)";
 
 export function nudgeText(b: QaBoard, link: string, notify: boolean): string {
-  const hello = `${QA_LABEL}\n[Automated] Hello ${firstName(b.contractor.name) || "there"}. This is Titan Flooring.\n\n`;
+  const hello = `${QA_LABEL}\nHello ${firstName(b.contractor.name) || "there"}. This is Titan Flooring.\n\n`;
   if (!notify) return `${hello}${owingLine(b)}\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: ${link}`;
   const what =
     b.changes === null

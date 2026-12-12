@@ -332,7 +332,7 @@ export function messageText(b: Board, link: string): string {
   const flagged = b.jobs.filter((j) => (j.instructions?.count ?? 0) > 0).length;
   const instr = flagged ? `\n\n${flagged === 1 ? "1 job has" : `${flagged} jobs have`} special instructions. Check your page.` : "";
   return (
-    `${PW_LABEL}\n[Automated] Hello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
+    `${PW_LABEL}\nHello ${firstName(b.member.name)}. This is Titan Flooring.\n\n` +
     `${openEnded(b.week) ? "Your upcoming jobs" : `Your project week, ${periodLabel(b.week)}`}: ${parts.join(", ")}.${changes}${ready}${instr}\n\n` +
     `Your schedule, scope photos and payouts: ${link}`
   );
@@ -345,6 +345,7 @@ export type OutMessage = { channel: string; phone: string | null; whatsapp_group
  * "Since QA dispatch and Project Week is on different messages. can we make them more distinct?", emoji + label). The
  * QA dispatch's label is QA_LABEL in lib/qaDispatch/model.ts.
  */
+// No "[Automated]" before Hello (Albert, 2026-12-12: "I think you can remove the [AUTOMATED]"); the label says what it is.
 export const PW_LABEL = "\u{1F4C5} TITAN PROJECT WEEK (your schedule)";
 
 /** The email's subject, led by the same emoji as the text. */

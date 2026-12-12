@@ -103,7 +103,7 @@ describe("QA dispatch in the app (2026-12-11)", () => {
   it("the weekly text is the fixed one", () => {
     const b = board([wo(1)], [line(id(101))]);
     expect(nudgeText(b, "https://example.notion.site/x", false)).toBe(
-      "\u{1F527} TITAN WORK ORDERS (fix-ups)\n[Automated] Hello Ana. This is Titan Flooring.\n\nYou have 1 open work order to complete before $400 in funds can be released to you.\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: https://example.notion.site/x",
+      "\u{1F527} TITAN WORK ORDERS (fix-ups)\nHello Ana. This is Titan Flooring.\n\nYou have 1 open work order to complete before $400 in funds can be released to you.\n\nHere are the weekly outstanding work orders. Please take a look and schedule as soon as possible: https://example.notion.site/x",
     );
   });
 

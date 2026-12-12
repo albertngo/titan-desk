@@ -176,7 +176,7 @@ describe("texts", () => {
 
   it("opens with its own label, unlike the QA dispatch, and carries no em dash", () => {
     const t = messageText(board, "https://x.test/a");
-    expect(t.startsWith("\u{1F4C5} TITAN PROJECT WEEK (your schedule)\n[Automated] Hello Alex. This is Titan Flooring.")).toBe(true);
+    expect(t.startsWith("\u{1F4C5} TITAN PROJECT WEEK (your schedule)\nHello Alex. This is Titan Flooring.")).toBe(true);
     expect(PW_LABEL).not.toBe(QA_LABEL);
     expect(t).toContain("Mon Nov 30 to Sun Dec 6");
     expect(t).not.toMatch(/[—–]/);
