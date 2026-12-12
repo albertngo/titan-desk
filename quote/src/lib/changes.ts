@@ -23,6 +23,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
     kind: "changed",
+    title: "Project Week table: city goes with the address",
+    details: ["The table at the top of Project Week now shows the street and city together in Address, so it fits a phone better."],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
     title: "Your email for Claude comes from Titan Team",
     details: [
       "Claude matches you to Albert's playbook by the email on your Titan Team row, so it is kept in one place. If Claude says you aren't listed, check that row has the email you sign in with.",

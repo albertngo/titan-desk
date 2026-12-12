@@ -511,8 +511,8 @@ describe("the summary table at the top (Albert, 2026-12-12)", () => {
     const t = tableOf(summaryTable(board, ["https://x.notion.site/p#aa", "https://x.notion.site/p#bb"]))!;
     expect(t.table.has_column_header).toBe(true);
     expect(t.table.children).toHaveLength(3);
-    expect(t.table.children[0].table_row.cells.map((c) => c[0]?.text.content ?? "")).toEqual(["Date", "Name", "Address", "City", "Size", ""]);
-    const go = t.table.children.slice(1).map((r) => r.table_row.cells[5][0].text);
+    expect(t.table.children[0].table_row.cells.map((c) => c[0]?.text.content ?? "")).toEqual(["Date", "Name", "Address", "Size", ""]);
+    const go = t.table.children.slice(1).map((r) => r.table_row.cells[4][0].text);
     expect(go.map((g) => g.content)).toEqual(["Go to job", "Go to job"]);
     expect(go.map((g) => g.link?.url)).toEqual(["https://x.notion.site/p#aa", "https://x.notion.site/p#bb"]);
     expect(t.table.children[1].table_row.cells[0][0].text.content).toBe("Mon Dec 14");
@@ -521,7 +521,8 @@ describe("the summary table at the top (Albert, 2026-12-12)", () => {
 
   it("leaves the cell plain without a link, and is left off with no jobs", () => {
     const t = tableOf(summaryTable(board))!;
-    expect(t.table.children[1].table_row.cells[5][0].text.link).toBeUndefined();
+    expect(t.table.children[1].table_row.cells[4][0].text.link).toBeUndefined();
+    expect(t.table.children[1].table_row.cells[2][0].text.content).toMatch(/, Testville$/);
     expect(summaryTable({ ...board, jobs: [] })).toEqual([]);
   });
 

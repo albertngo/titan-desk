@@ -434,7 +434,8 @@ export function jobSize(work: Work | null | undefined): string {
 }
 
 /** The summary table's columns, and the last one's words. */
-export const SUMMARY_COLUMNS = ["Date", "Name", "Address", "City", "Size", ""] as const;
+// City folded into Address (Albert, 2026-12-12: "merge City into Address"), so the table is narrower on a phone.
+export const SUMMARY_COLUMNS = ["Date", "Name", "Address", "Size", ""] as const;
 export const GO_TO_JOB = "Go to job";
 
 /**
@@ -454,8 +455,7 @@ export function summaryTable(b: Board, anchors: (string | null)[] = []): object[
       cells: [
         cell(job.start ? dayLabel(job.start) : "To be confirmed"),
         cell(firstName(job.customer)),
-        cell(job.street ?? "To be confirmed"),
-        cell(job.city ?? ""),
+        cell([job.street, job.city].filter(Boolean).join(", ") || "To be confirmed"),
         cell(jobSize(work)),
         cell(GO_TO_JOB, anchors[n] ?? null),
       ],
