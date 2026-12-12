@@ -386,6 +386,8 @@ const toggle = (label: string, value: string, children: object[]) => ({
   toggle: { rich_text: [{ type: "text", text: { content: `${label}: ` }, annotations: { bold: true } }, ...rich(value)], children },
 });
 const divider = () => ({ object: "block", type: "divider", divider: {} });
+/** Before a larger section: an empty line for room, then a line, so it stands apart more than the line between two jobs. */
+const sectionBreak = () => [{ object: "block", type: "paragraph", paragraph: { rich_text: [] } }, divider()];
 const image = (uploadId: string) => ({ object: "block", type: "image", image: { type: "file_upload", file_upload: { id: uploadId } } });
 const plainBullet = (content: string, link?: string | null) => ({ object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich(content, link) } });
 const groupHeading = (content: string) => ({ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content }, annotations: { bold: true } }] } });
@@ -439,16 +441,19 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
       },
     });
   }
+  // Separators (Albert, 2026-12-12: "have a separator between jobs and larger sections so its easy to read. Especially on
+  // mobile"): a line between every two jobs, and a gap plus a line before each larger section.
+  out.push(...sectionBreak());
   if (!openEnded(b.week)) out.push(heading(2, "This week"));
   if (!b.jobs.length) out.push(para(openEnded(b.week) ? "No upcoming jobs booked for you yet." : "No jobs booked for you this week yet."));
-  // A line between jobs (Albert, 2026-11-25: "add some ui separation"); every upcoming job is grouped by its week.
-  let lastWeek: string | null = null;
+  // No "Week of" headings (Albert, 2026-12-12): each job's own date says when. Jobs already started sit under
+  // "In progress", and the rest under "Coming up" when there are both.
+  const started = (j: Job) => openEnded(b.week) && !(j.start && j.start >= b.week.mon);
+  const anyStarted = b.jobs.some(({ job }) => started(job));
   b.jobs.forEach(({ job, payout, work, instructions, photoLink, crewLink }, n) => {
-    const wk = openEnded(b.week) ? (job.start && job.start >= b.week.mon ? mondayOf(job.start) : "now") : null;
-    if (wk !== null && wk !== lastWeek) {
-      out.push(heading(2, wk === "now" ? "In progress" : `Week of ${dayLabel(wk)}`));
-      lastWeek = wk;
-    } else if (n > 0) out.push(divider());
+    if (anyStarted && n === 0) out.push(heading(2, "In progress"));
+    else if (anyStarted && !started(job) && started(b.jobs[n - 1].job)) out.push(...sectionBreak(), heading(2, "Coming up"));
+    else if (n > 0) out.push(divider());
     out.push(heading(3, `${job.start ? dayLabel(job.start) : "Date to be confirmed"}: ${job.city ?? "City to be confirmed"}`));
     if (firstName(job.customer)) out.push(bullet("Customer", firstName(job.customer)));
     out.push(bullet("Address", [job.street, job.city].filter(Boolean).join(", ") || "To be confirmed"));
@@ -466,11 +471,11 @@ export function boardBlocks(b: Board, images: Map<string, string[]>, updated: st
     // The crew link (2026-12-10): the address itself, so it can be copied and pasted to the crew.
     if (crewLink) out.push(bullet(CREW_LINE, crewLink, crewLink));
   });
-  if (b.jobs.length) out.push(para(`${openEnded(b.week) ? "Total" : "Week total"}, confirmed: ${money(b.weekTotal)}${b.pending ? ` (plus ${b.pending} pending)` : ""}.`));
-  out.push(divider(), heading(2, "Ready to be paid"));
+  // No total at the bottom (Albert, 2026-12-12: "No 'total confirmed' price at the bottom"); each job shows its own payout.
+  out.push(...sectionBreak(), heading(2, "Ready to be paid"));
   if (!b.ready.length) out.push(para("Nothing waiting right now."));
   for (const r of b.ready) out.push(bullet(`${r.label} (finished ${dayLabel(r.ended)})`, r.held ? "Done. Payment on hold until your open work order there is closed" : "Done. Payment is on the way"));
-  out.push({ object: "block", type: "divider", divider: {} }, para("Questions about a job or a payout? Ask your project manager."));
+  out.push(...sectionBreak(), para("Questions about a job or a payout? Ask your project manager."));
   return out;
 }
 

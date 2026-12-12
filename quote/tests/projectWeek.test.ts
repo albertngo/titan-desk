@@ -480,6 +480,27 @@ describe("Titan Team's Old Card Name (Rate Card Name until 2026-11-28)", () => {
   });
 });
 
+describe("page layout (Albert, 2026-12-12)", () => {
+  const jobs = [job(J1, "2026-12-14", [A]), job(J2, "2026-12-21", [A])];
+  const board = buildBoard({ member: member(A, "Alex One"), week: { mon: today, sun: "9999-12-31" }, today, jobs, projects: new Map(jobs.map((j) => [j.id, j])), lines: [], openWorkOrders: [] });
+  const blocks = boardBlocks(board, new Map(), "now") as { type: string; paragraph?: { rich_text: { text: { content: string } }[] } }[];
+  const text = JSON.stringify(blocks);
+
+  it("has no Week of headings and no confirmed total", () => {
+    expect(text).not.toContain("Week of");
+    expect(text).not.toMatch(/[Tt]otal, confirmed/);
+  });
+
+  it("puts a line between jobs and a gap plus a line before each larger section", () => {
+    const h3 = blocks.map((b, i) => (b.type === "heading_3" ? i : -1)).filter((i) => i >= 0);
+    expect(h3).toHaveLength(2);
+    expect(blocks[h3[1] - 1].type).toBe("divider");
+    const ready = blocks.findIndex((b) => b.type === "heading_2" && JSON.stringify(b).includes("Ready to be paid"));
+    expect(blocks[ready - 1].type).toBe("divider");
+    expect(blocks[ready - 2].type).toBe("paragraph");
+  });
+});
+
 describe("two contractors on different days: Crew Schedule (2026-12-02)", () => {
   // The project runs Mon Nov 30 to Fri Dec 11: A does the floors in the first week, B the stairs in the second.
   const crew = [
@@ -494,7 +515,7 @@ describe("two contractors on different days: Crew Schedule (2026-12-02)", () => 
     expect(board(B, "Bo Two").jobs[0].job.start).toBe("2026-12-09");
     const page = JSON.stringify(boardBlocks(board(B, "Bo Two"), new Map(), "now"));
     expect(page).toContain("Wed Dec 9: Testville");
-    expect(page).toContain("Week of Mon Dec 7");
+    expect(page).not.toContain("Week of");
     expect(page).not.toContain("Mon Nov 30: Testville");
   });
 
