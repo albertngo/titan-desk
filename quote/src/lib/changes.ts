@@ -23,6 +23,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
     kind: "changed",
+    title: "Settings has tabs",
+    details: [
+      "Settings (admins, from the account menu) is split into tabs: Follow up, Alerts, Sending, Payments, Pricing, Lightspeed & Hike and Access, each with how many settings it holds.",
+      "Each tab opens with what it controls, why it's there, and where in the app it shows up; each section under it has one line on what it's for.",
+      "WhatsApp alert from now sits with the other alert settings. A tab can be linked to directly, and switching tabs keeps anything typed but not yet saved.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    kind: "changed",
     title: "Project Week table: city goes with the address",
     details: ["The table at the top of Project Week now shows the street and city together in Address, so it fits a phone better."],
   },

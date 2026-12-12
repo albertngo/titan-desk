@@ -1,25 +1,98 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type KeyboardEvent } from "react";
 import { saveSettingAction } from "@/app/settings/actions";
 
 type Item = { key: string; group: string; label: string; help: string; kind: "switch" | "number" | "emails" | "phone"; unit?: string; min?: number; max?: number; value: string; by: string | null; when: string | null };
 
-/** The Settings page's form (2026-11-10): one row per setting, grouped; each saves on its own. */
-export function SettingsForm({ items }: { items: Item[] }) {
-  const groups = [...new Set(items.map((i) => i.group))];
+type Tab = { id: string; label: string; what: string; why: string; where: string; elsewhere?: string };
+type Section = { group: string; tab: string; blurb: string };
+
+/**
+ * The Settings page's form (2026-11-10): one row per setting, each saving on its own. Since 2026-12-12 (Albert: "more
+ * easier to navigate with subtabs and a short description for what it controls, why, where") the sections sit on
+ * subtabs, each opening with what it controls, why, and where it shows up. Every panel stays mounted (hidden when not
+ * picked), so a typed value survives a tab switch; the picked tab goes in the address as `?tab=` for a direct link.
+ */
+export function SettingsForm({ items, tabs, sections, initialTab }: { items: Item[]; tabs: Tab[]; sections: Section[]; initialTab: string | null }) {
+  // A group with no section (a setting added without one) still shows, on the last tab, rather than vanishing.
+  const known = new Set(sections.map((s) => s.group));
+  const extra = [...new Set(items.map((i) => i.group))].filter((g) => !known.has(g)).map((g) => ({ group: g, tab: tabs[tabs.length - 1].id, blurb: "" }));
+  const all = [...sections, ...extra];
+  const live = tabs.filter((t) => all.some((s) => s.tab === t.id && items.some((i) => i.group === s.group)));
+  const [tab, setTab] = useState(live.some((t) => t.id === initialTab) ? (initialTab as string) : live[0]?.id);
+  const pick = (id: string) => {
+    setTab(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", id);
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const keys = (e: KeyboardEvent, i: number) => {
+    const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? live.length - 1 : null;
+    if (n === null) return;
+    e.preventDefault();
+    const t = live[(n + live.length) % live.length];
+    pick(t.id);
+    document.getElementById(`st-tab-${t.id}`)?.focus();
+  };
   return (
-    <section className="card st">
-      {groups.map((g) => (
-        <div key={g} className="st-sec">
-          <h2 className="st-h">{g}</h2>
-          {items.filter((i) => i.group === g).map((i) => (
-            <SettingRow key={i.key} item={i} />
-          ))}
-        </div>
+    <>
+      <div className="tabs st-tabs" role="tablist" aria-label="Settings areas">
+        {live.map((t, i) => (
+          <button
+            key={t.id}
+            id={`st-tab-${t.id}`}
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={t.id === tab}
+            aria-controls={`st-panel-${t.id}`}
+            tabIndex={t.id === tab ? 0 : -1}
+            onClick={() => pick(t.id)}
+            onKeyDown={(e) => keys(e, i)}
+          >
+            <span className="t-name">{t.label}</span>
+            <span className="t-amt">{items.filter((it) => all.some((s) => s.tab === t.id && s.group === it.group)).length}</span>
+          </button>
+        ))}
+      </div>
+      {live.map((t) => (
+        <section key={t.id} id={`st-panel-${t.id}`} role="tabpanel" aria-labelledby={`st-tab-${t.id}`} hidden={t.id !== tab} className="card st">
+          <dl className="st-about">
+            <div>
+              <dt>Controls</dt>
+              <dd>{t.what}</dd>
+            </div>
+            <div>
+              <dt>Why</dt>
+              <dd>{t.why}</dd>
+            </div>
+            <div>
+              <dt>Where</dt>
+              <dd>{t.where}</dd>
+            </div>
+            {t.elsewhere && (
+              <div>
+                <dt>Not here</dt>
+                <dd>{t.elsewhere}</dd>
+              </div>
+            )}
+          </dl>
+          {all
+            .filter((s) => s.tab === t.id && items.some((i) => i.group === s.group))
+            .map((s) => (
+              <div key={s.group} className="st-sec">
+                <h2 className="st-h">{s.group}</h2>
+                {s.blurb && <p className="st-blurb">{s.blurb}</p>}
+                {items.filter((i) => i.group === s.group).map((i) => (
+                  <SettingRow key={i.key} item={i} />
+                ))}
+              </div>
+            ))}
+        </section>
       ))}
-    </section>
+    </>
   );
 }
 
