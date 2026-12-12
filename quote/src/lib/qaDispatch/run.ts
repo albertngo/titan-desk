@@ -47,8 +47,10 @@ import {
  *   and the work order becomes Notified Contractor or Error: Manual Send Needed, with a line in Sent History. It is never
  *   left on Sending.....
  * - `weekly`: Sunday 10 am Toronto, from `.github/workflows/quote-qa-dispatch.yml`. Every contractor's board is rebuilt
- *   and each one with open work orders is texted. Only once QA texts are live: until then the routine still sends on
- *   Sundays, and two Sunday texts must never go out.
+ *   and each one with open work orders is texted, however recently a Notify Contractor press texted them (Albert,
+ *   2026-12-11: "Id like Sunday to go out regardless of when they got the last one manually"; vault
+ *   `05_decisions/2026-12-11-qa-texts-live-sunday-always`). Only once QA texts are live: until then the routine still
+ *   sends on Sundays, and two Sunday texts must never go out.
  *
  * Boards are the same pages under Contractor Boards ("<Name> - Titan work orders"), found by Titan Team's Work Orders
  * Link. Texts go through the dispatch's Make 5030370, and only to the test phone until QUOTE_QA_DISPATCH_SEND is exactly
