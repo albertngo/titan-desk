@@ -2845,6 +2845,16 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .fu-tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
 .st-sec { padding: 14px 16px; border-top: 1px solid var(--line); }
 .st-sec:first-child { border-top: 0; }
+/* Settings subtabs (2026-12-12): the shared pill tabs, then each tab's what / why / where. */
+.st-tabs { margin: 0 0 12px; flex-wrap: wrap; row-gap: 6px; overflow-x: visible; }
+.st-tabs .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.st-tabs .tab[aria-selected="true"] .t-amt { color: rgba(255, 255, 255, .8); }
+.st-about { margin: 0; padding: 14px 16px; border-radius: 12px 12px 0 0; display: grid; gap: 6px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.st-about > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+.st-about dt { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-faint); padding-top: 2px; }
+.st-about dd { margin: 0; color: var(--fg-dim); }
+.st-about + .st-sec { border-top: 0; }
+.st-blurb { margin: 0 0 4px; font-size: 13px; color: var(--fg-dim); }
 .st-h { margin: 0 0 6px; font-size: 15px; }
 .st-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .st-row:first-of-type { border-top: 0; }
@@ -2857,7 +2867,7 @@ a.file-item, .file-item { display: grid; grid-template-columns: 16px minmax(0, 1
 .st-unit { color: var(--fg-dim); font-size: 13px; }
 .st-msg { flex-basis: 100%; font-size: 12.5px; color: var(--good); }
 .st-msg.bad { color: var(--bad); }
-@media (max-width: 760px) { .st-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .st-row { grid-template-columns: minmax(0, 1fr); } .st-about > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .pc-grid-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
 .pc { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .pc:nth-child(odd) { border-right: 1px solid var(--line); }

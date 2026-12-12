@@ -19,11 +19,11 @@ export const DEFS = [
   { key: "sendTo", group: "Follow up: sending", label: "Automatic sending stops at", help: "Toronto time. Nothing goes at or after this hour.", kind: "number", min: 8, max: 22, unit: ":00" },
   { key: "needsYouAt", group: "Follow up: score", label: "Needs you from", help: "A score at or above this is Needs you.", kind: "number", min: 1, max: 100 },
   { key: "watchAt", group: "Follow up: score", label: "Watch from", help: "Below Needs you and at or above this is Watch; under it, a preliminary goes On auto.", kind: "number", min: 0, max: 99 },
-  { key: "hotAt", group: "Follow up: score", label: "WhatsApp alert from", help: "A Needs you quote at or above this score (or with a flag) alerts.", kind: "number", min: 1, max: 100 },
   { key: "dailyCap", group: "Follow up: score", label: "Needs you a person a day", help: "Past this, the rest wait under Next up. Flags never wait.", kind: "number", min: 1, max: 50 },
   { key: "briefsPerRun", group: "Follow up: briefs", label: "Briefs rewritten each hour", help: "Stale briefs rewritten by the hourly run, at most.", kind: "number", min: 0, max: 50 },
   { key: "alertsOn", group: "Alerts", label: "WhatsApp alerts", help: "Hot quotes send one WhatsApp to the number below. Needs the Make alert route.", kind: "switch" },
   { key: "alertTo", group: "Alerts", label: "Alerts go to", help: "One WhatsApp number, with the country code (+1…). A test number first.", kind: "phone" },
+  { key: "hotAt", group: "Alerts", label: "WhatsApp alert from", help: "A Needs you quote at or above this score (or with a flag) alerts.", kind: "number", min: 1, max: 100 },
   { key: "alertsPerRead", group: "Alerts", label: "Most alerts at once", help: "Per page read, so a full list can't flood the phone.", kind: "number", min: 1, max: 20 },
   { key: "lightspeedCustomers", group: "POS customers", label: "Lightspeed customers", help: "The customer is found or created in Lightspeed whenever a quote is created, and when one is accepted. Never edits an existing customer.", kind: "switch" },
   { key: "hikeCustomers", group: "POS customers", label: "Hike customers", help: "The same, in Hike, after Lightspeed: a new Hike customer gets the Lightspeed customer code. Never edits an existing customer.", kind: "switch" },
@@ -37,6 +37,80 @@ export const DEFS = [
   { key: "claudeSendsLive", group: "Claude connector", label: "Claude's sends go to customers", help: "Off: when someone confirms a send through the Claude connector (a quote, a payment request, an invoice email), nothing goes to the customer and nothing changes; they get a Test email at their own GHL contact (found by their sign-in email) showing what would have gone. Accept through Claude is refused. On: Claude's confirmed sends go to customers, the same as the app's buttons.", kind: "switch" },
   { key: "adminEmails", group: "Access", label: "Who sees Performance and Settings", help: "Comma-separated sign-in emails. They must also be allowed into the app.", kind: "emails" },
 ] as const satisfies readonly Def[];
+
+/**
+ * The Settings page's subtabs and the sections inside them (Albert, 2026-12-12: "more easier to navigate with subtabs
+ * and a short description for what it controls, why, where"). Display only: a setting's `group` names its section, and
+ * each section sits on one tab. tests/settings.test.ts checks every group has a section and every section a tab.
+ */
+export type SettingsTab = { id: string; label: string; what: string; why: string; where: string; elsewhere?: string };
+export const TABS: readonly SettingsTab[] = [
+  {
+    id: "follow-up",
+    label: "Follow up",
+    what: "How the Follow up page ranks open quotes, how many reach a person each day, and whether routine check-ins go out on their own.",
+    why: "So the quotes most likely to close get a person first, and an automatic message never reaches a big job, or the same customer too often.",
+    where: "The Follow up page in the top bar, the hourly follow-up run, and each quote's own Auto follow-ups box.",
+  },
+  {
+    id: "alerts",
+    label: "Alerts",
+    what: "A WhatsApp message when a quote turns hot, and how hot it has to be.",
+    why: "So a hot quote is answered within the hour, not whenever someone next opens the app.",
+    where: "The WhatsApp number set here, sent through Make, checked each time the follow-up list is read (the Follow up page or the hourly run).",
+  },
+  {
+    id: "sending",
+    label: "Sending",
+    what: "Who can send a quote in whose name, who can mark one sent without sending it, and whether sends confirmed through Claude reach customers.",
+    why: "Quotes go out under the right person's name, and Claude stays in test until you switch it live.",
+    where: "The Send card on a quote (invoices and receipts follow it), and the Quotes App connector in Claude.",
+  },
+  {
+    id: "payments",
+    label: "Payments",
+    what: "Whether payment requests and the automatic payment reminders reach customers, or come to your own GHL contact as a Test.",
+    why: "So the wording can be read on yourself before any customer gets it.",
+    where: "Request payment on All quotes, and the first-day and deposit reminders on won jobs.",
+    elsewhere: "Online acceptance (the customer's Accept button) has its own switch in Airtable: Quote Settings, Online Acceptance.",
+  },
+  {
+    id: "pricing",
+    label: "Pricing",
+    what: "The margins that price stairs on a preliminary and warn on a thin stairs option.",
+    why: "The customer anchors on the low end of a range, so it has to leave room above the floor.",
+    where: "The stairs range on a preliminary's customer copy and Send card, and the warning on an option's price card in the editor.",
+  },
+  {
+    id: "pos",
+    label: "Lightspeed & Hike",
+    what: "What the app does in the store's point-of-sale systems: finds or creates the customer, and parks a return for change-order credits.",
+    why: "So the store has the customer and the boxes coming back without anyone retyping them.",
+    where: "Lightspeed and Hike, through Make: when a quote is created or accepted, and when a +C/O credit sends boxes back. It never edits an existing customer and never completes a sale.",
+  },
+  {
+    id: "access",
+    label: "Access",
+    what: "Who can open the Performance page and this Settings page.",
+    why: "Both show margins and the app's switches, so they're for admins only.",
+    where: "The account menu (top right): Performance and Settings. Anyone listed must also be allowed into the app.",
+  },
+];
+
+/** Each section (a setting's `group`): the tab it sits on and one line on what it's for. In page order. */
+export const SECTIONS: readonly { group: string; tab: string; blurb: string }[] = [
+  { group: "Follow up: score", tab: "follow-up", blurb: "Where a quote lands on the Follow up page: Needs you, Watch, or On auto." },
+  { group: "Follow up: sending", tab: "follow-up", blurb: "The guardrails on automatic check-ins and nudges: on or off, job size, how many, how often, what hours." },
+  { group: "Follow up: briefs", tab: "follow-up", blurb: "The short written brief on each Follow up row, kept fresh by the hourly run." },
+  { group: "Alerts", tab: "alerts", blurb: "Turn alerts on, choose the number, and set when a quote counts as hot." },
+  { group: "Sending: who as whom", tab: "sending", blurb: "The names on the Send card, and the Mark as sent shortcut." },
+  { group: "Claude connector", tab: "sending", blurb: "Test or live for sends confirmed through Claude." },
+  { group: "Payment requests", tab: "payments", blurb: "Test or live for payment requests, and the automatic reminders that follow the same switch." },
+  { group: "Pricing: stairs", tab: "pricing", blurb: "Stairs priced step by step on a preliminary, and the margin warning." },
+  { group: "POS customers", tab: "pos", blurb: "The customer record in each system, found or created, never edited." },
+  { group: "Lightspeed", tab: "pos", blurb: "Returns parked in Lightspeed for boxes coming back on a change order." },
+  { group: "Access", tab: "access", blurb: "Admins of this app." },
+];
 
 export type Key = (typeof DEFS)[number]["key"];
 export type Settings = {

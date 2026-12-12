@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkValue, DEFS, defaults, merge, shown } from "../src/lib/settings/registry";
+import { checkValue, DEFS, defaults, merge, SECTIONS, shown, TABS } from "../src/lib/settings/registry";
 
 // Invented numbers and addresses only: this repo is public.
 describe("settings (2026-11-10)", () => {
@@ -44,5 +44,20 @@ describe("settings (2026-11-10)", () => {
   });
   it("never holds a key, token or webhook address", () => {
     expect(DEFS.map((d) => d.key).join(" ")).not.toMatch(/key\b|token|hook|secret|password/i);
+  });
+  it("the subtabs (2026-12-12): every setting's section sits on a tab, and every tab says what, why and where", () => {
+    const groups = new Set<string>(DEFS.map((d) => d.group));
+    const tabIds = TABS.map((t) => t.id);
+    expect(new Set(tabIds).size).toBe(tabIds.length);
+    for (const g of groups) expect(SECTIONS.map((s) => s.group)).toContain(g);
+    for (const s of SECTIONS) {
+      expect(tabIds).toContain(s.tab);
+      expect(groups.has(s.group)).toBe(true);
+      expect(s.blurb.length).toBeGreaterThan(0);
+    }
+    for (const t of TABS) {
+      expect(SECTIONS.some((s) => s.tab === t.id)).toBe(true);
+      expect([t.what, t.why, t.where].every((x) => x.length > 10)).toBe(true);
+    }
   });
 });
