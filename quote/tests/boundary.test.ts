@@ -588,8 +588,8 @@ describe("Staff playbook and roles (2026-12-12, staff Duet: read-only Notion, ap
     expect(all.filter((f) => code(f.text).includes("QUOTE_NOTION_STAFF_TOKEN")).map((f) => f.rel)).toEqual([READER]);
     const text = code(all.find((f) => f.rel === READER)!.text);
     expect(text.match(/\bfetch\(/g)?.length).toBe(1);
-    expect([...text.matchAll(/notionGet\(`([^`]+)`/g)].map((m) => m[1].split("?")[0])).toEqual(["/data_sources/${rolesSource()}/query", "/blocks/${id}/children"]);
-    expect(text).not.toMatch(/PATCH|DELETE|\/pages/);
+    expect([...text.matchAll(/notionGet\(`([^`]+)`/g)].map((m) => m[1].split("?")[0])).toEqual(["/data_sources/${rolesSource()}/query", "/blocks/${id}/children", "/pages/${teamId}"]);
+    expect(text).not.toMatch(/PATCH|DELETE/);
     expect(all.filter((f) => /from ["']@\/lib\/notion\/staffPlaybook["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/mcp/tools.ts"]);
   });
 

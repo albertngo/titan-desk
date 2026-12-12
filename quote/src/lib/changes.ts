@@ -22,6 +22,14 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-12",
+    kind: "changed",
+    title: "Claude knows who you are from Titan Team",
+    details: [
+      "When Claude reads Albert's playbook for you, it also reads your Titan Team row: your name, role, phone and Lightspeed account. You don't need to tell it who you are.",
+    ],
+  },
+  {
+    date: "2026-12-12",
     kind: "new",
     title: "Albert's staff playbook in Claude",
     details: [

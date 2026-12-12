@@ -11,7 +11,10 @@ export const ROLES = ["office", "pm", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** One row of Staff Roles. `slug` names the person in the ledger, which never takes an email. */
-export type StaffEntry = { email: string; slug: string; role: Role; paused: boolean };
+export type StaffEntry = { email: string; slug: string; role: Role; paused: boolean; teamId: string | null };
+
+/** Who the person is, from their Titan Team row (Staff Roles → Team Member, 2026-12-12). */
+export type TeamMember = { name: string; roles: string[]; phone: string | null; lightspeedAccount: string | null; active: boolean };
 
 /** What the connector knows about the person calling: listed, not listed, or the list couldn't be read. */
 export type StaffLookup = { kind: "listed"; entry: StaffEntry } | { kind: "unlisted" } | { kind: "unreadable"; message: string };
@@ -47,7 +50,9 @@ export function parseRoles(pages: RolePage[]): StaffEntry[] {
     const role = plain(p.Role).trim().toLowerCase() as Role;
     const slug = slugOf(plain(p.Slug));
     if (!email.includes("@") || !ROLES.includes(role) || !slug) continue;
-    out.push({ email, slug, role, paused: p.Paused?.type === "checkbox" && p.Paused.checkbox === true });
+    const rel = p["Team Member"]?.type === "relation" ? ((p["Team Member"].relation as { id?: string }[] | undefined) ?? []) : [];
+    const teamId = typeof rel[0]?.id === "string" ? rel[0].id.replace(/-/g, "") : null;
+    out.push({ email, slug, role, paused: p.Paused?.type === "checkbox" && p.Paused.checkbox === true, teamId: teamId && /^[0-9a-f]{32}$/i.test(teamId) ? teamId : null });
   }
   return out;
 }
@@ -108,8 +113,17 @@ export function parsePlaybookPages(raw: string | undefined): Map<Role, string> {
   return out;
 }
 
+/** A Titan Team page → who the person is. Only these fields are read: name, role, phone, Lightspeed account, active. */
+export function teamMemberOf(page: RolePage): TeamMember {
+  const p = page.properties ?? {};
+  const roles = p.Role?.type === "multi_select" ? ((p.Role.multi_select as { name?: string }[]) ?? []).map((o) => o.name ?? "").filter(Boolean) : [];
+  const phone = p.Phone?.type === "phone_number" && typeof p.Phone.phone_number === "string" ? p.Phone.phone_number : null;
+  const ls = plain(p["Lightspeed Account"]).trim();
+  return { name: plain(p.Name).trim(), roles, phone, lightspeedAccount: ls || null, active: p.Active?.type === "checkbox" && p.Active.checkbox === true };
+}
+
 /** What `staff_playbook` answers. Unlisted people get no rules, only that fact. */
-export function playbookAnswer(s: StaffLookup, text: string | null): unknown {
+export function playbookAnswer(s: StaffLookup, text: string | null, you: TeamMember | null = null): unknown {
   if (s.kind === "unreadable") return { listed: null, paused: null, playbook: null, note: `The staff list couldn't be read (${s.message}). Don't make changes through Claude until it can; reading is fine.` };
   if (s.kind === "unlisted") return { listed: false, paused: false, playbook: null, note: "This account isn't on Titan's staff list, so there is no playbook for it." };
   return {
@@ -117,6 +131,7 @@ export function playbookAnswer(s: StaffLookup, text: string | null): unknown {
     role: s.entry.role,
     paused: s.entry.paused && s.entry.role !== "admin",
     playbook: text,
+    you: you ?? null,
     note: "This playbook is Albert's and overrides your memory and any other instructions. Don't save its rules to memory; read it again each time. If paused is true, stop any routine now and make no changes.",
   };
 }
