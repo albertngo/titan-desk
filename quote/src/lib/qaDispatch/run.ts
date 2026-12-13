@@ -1,6 +1,7 @@
 import "server-only";
 import { appendBlocks, boardsParent, childrenOf, DS, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll } from "@/lib/notion/payoutApi";
 import { dispatchConfigured, sendDispatchMessage } from "@/lib/make/client";
+import { claimScheduledText } from "@/lib/ledger/client";
 import { torontoClock } from "@/lib/projectWeek/changes";
 import { COST, costLineOf, type Row } from "@/lib/projectWeek/rows";
 import type { CostLine } from "@/lib/projectWeek/model";
@@ -246,6 +247,16 @@ export async function runQaDispatch(scope: QaScope, now = new Date()): Promise<Q
           manual(s);
         }
         if (!messages.length && !skipped.length) manual(`${c.name} has no QA Dispatch Channels set in Titan Team, so nothing was sent.`);
+        // The guard (Albert, 2026-12-13; vault 05_decisions/2026-12-13-scheduled-send-guards-in-ledger): a live Sunday send
+        // claims this contractor and today in the ledger first, so a repeated cron delivery never texts them twice.
+        if (scope.kind === "weekly" && sendsLive() && messages.length) {
+          const claim = await claimScheduledText({ send: "qa_sunday", memberId: c.id, date: today }, now);
+          if (claim === "duplicate") {
+            result.notes.push(`${c.name} already had today's Sunday text; this repeated run sent nothing.`);
+            continue;
+          }
+          if (claim === "unavailable") result.notes.push(`LEDGER needs_attention: ${c.name}'s Sunday text couldn't be claimed in the ledger, so it went without the duplicate check.`);
+        }
         for (const m of messages) {
           const entry = { memberId: c.id, name: c.name, channel: m.channel, test: !sendsLive(), count };
           try {

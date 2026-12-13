@@ -369,7 +369,11 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `05_decisions/2026-12-13-quote-schedules-on-vercel-cron`) those two are Vercel crons too (GET, `cronOk()`, scope from the
    path's query or else `x-vercel-cron-schedule`, through `cronScope()` in `src/lib/cron.ts`; a GET accepts only weekly and
    headsup); `.github/workflows/quote-project-week.yml` (POST, same key) is a Run button only and must never get a schedule
-   back. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
+   back. **Guards (2026-12-13; vault `05_decisions/2026-12-13-scheduled-send-guards-in-ledger`):** a live Friday
+   send or heads-up first claims that person and the Toronto date in the Titan Ledger (`claimScheduledText()` in
+   `src/lib/ledger/client.ts`, `project_week.friday_text` / `project_week.headsup_text`, idempotency key
+   `qsend:<send>:<Titan Team page>:<date>`), so a repeated cron delivery skips them; an unreachable ledger sends anyway
+   with a `LEDGER needs_attention` note. Buttons are never guarded. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
    (the only reader of `QUOTE_MAKE_DISPATCH_HOOK`, the QA dispatch's Make 5030370), and only to the test phone until
    `QUOTE_PROJECT_WEEK_SEND` is exactly `live`, which is Albert's switch, flipped only as a dated vault decision.
    `tests/boundary.test.ts` pins all of this.
@@ -379,7 +383,8 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `?scope=notify` from the Notify Contractor button, `?scope=weekly` the Sunday send (10 am Toronto, checked by the run),
    since 2026-12-13 from Vercel's cron (GET `?scope=weekly`, `cronOk()`; a GET accepts nothing else) and by hand from
    `.github/workflows/quote-qa-dispatch.yml` (POST, Run button only, never a schedule: two schedulers could text a
-   contractor twice). The run creates pages only under the boards page and deletes blocks only
+   contractor twice). A live Sunday send claims each contractor and the date in the ledger first
+   (`qa_dispatch.sunday_text`, same guard as Project Week), so a repeated cron delivery never texts them twice. The run creates pages only under the boards page and deletes blocks only
    on a board there; on Titan Team it sets only Work Orders Link (to a published address) and, through `log.ts`, QA
    Dispatch Status, QA Dispatch Sent, QA Dispatch Snapshot and lines in the Dispatch Log's QA Dispatch (right) column;
    on a QA Work Order, only a pressed one still on Sending...., and only Status, Contractor Notified Date and Sent

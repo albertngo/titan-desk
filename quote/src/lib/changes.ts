@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-13",
+    kind: "changed",
+    title: "Scheduled texts can't go out twice",
+    details: [
+      "The Sunday QA work orders text, the Friday Project Week text and the 3-day heads-up each go to a person at most once for that day, even if the scheduler starts the same run twice.",
+      "The Send and Notify Contractor buttons work as before.",
+    ],
+  },
+  {
+    date: "2026-12-13",
     kind: "fixed",
     title: "Sunday QA texts and Friday Project Week texts go out on time",
     details: [
