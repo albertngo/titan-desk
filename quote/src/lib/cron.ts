@@ -13,3 +13,16 @@ export function cronOk(authorization: string | null): boolean {
   const b = Buffer.from(`Bearer ${secret}`);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/**
+ * Which scheduled run a cron call asks for (2026-12-13; vault `05_decisions/2026-12-13-quote-schedules-on-vercel-cron`):
+ * the `?scope=` in its vercel.json path, else the schedule Vercel names in `x-vercel-cron-schedule` (Vercel's docs don't
+ * promise a path's query string is kept), else null. Only read after cronOk; each route still accepts only its own
+ * scheduled scopes.
+ */
+export function cronScope(params: URLSearchParams, headers: Headers, bySchedule: Record<string, string>): string | null {
+  const asked = params.get("scope");
+  if (asked !== null) return asked;
+  const schedule = headers.get("x-vercel-cron-schedule")?.trim() ?? "";
+  return Object.hasOwn(bySchedule, schedule) ? bySchedule[schedule] : null;
+}

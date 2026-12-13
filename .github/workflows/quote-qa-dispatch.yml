@@ -1,15 +1,13 @@
 name: Quote QA dispatch Sunday send
 
-# The QA dispatch's Sunday send, in the staff quote app (Albert, 2026-12-11: "move it into the app like Project Week";
-# vault 05_decisions/2026-12-11-qa-board-in-quote-app). This only calls /api/qa-dispatch?scope=weekly: every
-# contractor's work orders board under Contractor Boards is rebuilt, and each one with open work orders is texted on
-# their QA Dispatch Channels. The app checks for Sunday 10 am Toronto itself, so the UTC schedule runs twice and sends
-# once. It does nothing until QUOTE_QA_DISPATCH_SEND is live on the staff deployment (until then the titan-agents
-# routine still sends on Sundays). Off until QUOTE_STAFF_URL and QUOTE_PROJECT_WEEK_KEY are set in Actions secrets.
+# The QA dispatch's Sunday send, by hand only. Since 2026-12-13 Vercel's cron runs it on schedule (quote/vercel.json,
+# GET /api/qa-dispatch?scope=weekly at 10:05 Toronto; vault 05_decisions/2026-12-13-quote-schedules-on-vercel-cron),
+# because GitHub never ran this workflow's schedule. Keep this file without a schedule: two schedulers could text a
+# contractor twice on a Sunday. The Run button POSTs /api/qa-dispatch?scope=weekly with the key; the app still checks for
+# Sunday 10 am Toronto, so a press at any other time does nothing. Off until QUOTE_STAFF_URL and QUOTE_PROJECT_WEEK_KEY
+# are set in Actions secrets.
 
 on:
-  schedule:
-    - cron: "50 14,15 * * 0"
   workflow_dispatch:
 
 concurrency:

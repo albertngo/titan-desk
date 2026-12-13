@@ -491,7 +491,7 @@ describe("automatic follow-ups (2026-11-09: no sign-in, key-gated, off unless Al
     const cron = code(all.find((f) => f.rel === "lib/cron.ts")!.text);
     expect(cron).toMatch(/const secret = process\.env\.CRON_SECRET\?\.trim\(\);\s*if \(!secret \|\| !authorization \|\| isCustomerDeployment\(\)\) return false;/);
     expect(cron).toMatch(/timingSafeEqual\(a, b\)/);
-    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/followups/payments/route.ts", ROUTE]);
+    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/followups/payments/route.ts", ROUTE, "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts"].sort());
   });
 
   it("sends only texts and emails to the customer, never a GHL write of any other kind", () => {
@@ -818,8 +818,17 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   it("the route checks its key first, and 404s on the customer deployment", () => {
     const route = code(all.find((f) => f.rel === ROUTE_FILE)!.text);
     expect(route).toMatch(/export async function POST\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return[^\n]*\n\s*if \(!keyOk\(request\)\) return/);
-    expect(route).toMatch(/export async function GET\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return/);
+    expect(route).toMatch(/export async function GET\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return[^\n]*\n\s*if \(!cronOk\(request\.headers\.get\("authorization"\)\)\) return/);
     expect(route).toMatch(/if \(!key\) return false;/);
+  });
+
+  it("Vercel's cron (2026-12-13) runs only the rebuild, the Friday send and the heads-up on GET; the buttons stay POST with the key", () => {
+    const route = code(all.find((f) => f.rel === ROUTE_FILE)!.text);
+    const get = route.slice(route.indexOf("export async function GET"));
+    expect(get).toMatch(/if \(what === null\) \{\s*const result = await runProjectWeek\(\{ kind: "rebuild" \}\);/);
+    expect(get).toMatch(/if \(what !== "weekly" && what !== "headsup"\) return [^\n]*status: 400/);
+    expect(get).not.toMatch(/"all"|"one"|keyOk/);
+    expect(route).toMatch(/const CRON_SCOPES: Record<string, string> = \{ "5 19,20 \* \* 5": "weekly", "35 12-23 \* \* \*": "headsup" \};/);
   });
 
   it("the send log only sets Project Week Status and adds lines on a Titan Team row, and only after a Send (2026-11-25)", () => {
@@ -1150,7 +1159,13 @@ describe("the QA dispatch in the app (Albert, 2026-12-11; vault 05_decisions/202
     const route = text(ROUTE);
     expect(route).toMatch(/export async function POST\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return[^\n]*\n\s*if \(!keyOk\(request\)\) return/);
     expect(route).toMatch(/if \(!key\) return false;/);
-    expect(route).not.toMatch(/export async function GET/);
+    // Vercel's cron (2026-12-13): the Sunday send only, after CRON_SECRET; notify stays POST with the key.
+    expect(route).toMatch(/export async function GET\(request: NextRequest\) \{\s*if \(isCustomerDeployment\(\)\) return[^\n]*\n\s*if \(!cronOk\(request\.headers\.get\("authorization"\)\)\) return/);
+    const get = route.slice(route.indexOf("export async function GET"));
+    expect(get).toMatch(/!== "weekly"\) return [^\n]*status: 400/);
+    expect(get).toMatch(/await runQaDispatch\(\{ kind: "weekly" \}\)/);
+    expect(get).not.toMatch(/notify|keyOk/);
+    expect(route).toMatch(/const CRON_SCOPES: Record<string, string> = \{ "5 14,15 \* \* 0": "weekly" \};/);
   });
 
   it("looks addresses up only at Nominatim, and nothing else fetches", () => {
@@ -1191,5 +1206,31 @@ describe("the QA dispatch in the app (Albert, 2026-12-11; vault 05_decisions/202
     expect(log).toMatch(/const keepIt = status === "Sent Successfully" && list\.every\(\(e\) => !e\.test\) && snap;/);
     expect(log).toMatch(/return cols\[1\]\.id;/);
     expect(log).not.toMatch(/"DELETE"|"POST"|TEAM\.sendStatus|Done Manually/);
+  });
+});
+
+describe("the scheduled sends run on Vercel's cron only (2026-12-13; vault 05_decisions/2026-12-13-quote-schedules-on-vercel-cron)", () => {
+  const vercel = JSON.parse(readFileSync(path.resolve(__dirname, "../vercel.json"), "utf8")) as { crons: { path: string; schedule: string }[] };
+  const workflow = (name: string) => readFileSync(path.resolve(__dirname, "../../.github/workflows", name), "utf8");
+
+  it("vercel.json runs the QA Sunday send, the Friday send and the heads-up, twice across a time change, and the routes map the same schedules", () => {
+    expect(vercel.crons).toEqual(
+      expect.arrayContaining([
+        { path: "/api/project-week", schedule: "15 8 * * *" },
+        { path: "/api/project-week?scope=weekly", schedule: "5 19,20 * * 5" },
+        { path: "/api/project-week?scope=headsup", schedule: "35 12-23 * * *" },
+        { path: "/api/qa-dispatch?scope=weekly", schedule: "5 14,15 * * 0" },
+      ]),
+    );
+    expect(vercel.crons.filter((c) => /^\/api\/(project-week|qa-dispatch)/.test(c.path))).toHaveLength(4);
+  });
+
+  it("the GitHub workflows have no schedule, so no contractor or installer is texted twice; each keeps its Run button", () => {
+    for (const name of ["quote-qa-dispatch.yml", "quote-project-week.yml"]) {
+      const text = workflow(name).replace(/^\s*#.*$/gm, "");
+      expect(text).not.toMatch(/^\s*schedule:/m);
+      expect(text).not.toMatch(/cron:/);
+      expect(text).toMatch(/^\s*workflow_dispatch:/m);
+    }
   });
 });

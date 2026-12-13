@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
+import { cronOk, cronScope } from "@/lib/cron";
 import { isCustomerDeployment } from "@/lib/mode";
 import { runQaDispatch, type QaScope } from "@/lib/qaDispatch/run";
 
@@ -13,8 +14,12 @@ export const maxDuration = 300;
  *
  * - POST `?scope=notify`: the Notify Contractor button on a QA Work Order. Notion sends the work order as `data`; only
  *   its id is used, and the run checks it is a QA Work Order still on Sending.....
- * - POST `?scope=weekly`: the Sunday send, from `.github/workflows/quote-qa-dispatch.yml`. The run checks the Toronto
- *   clock itself and does nothing until QA texts are live.
+ * - GET `?scope=weekly`: the Sunday send. Since 2026-12-13 Vercel's cron calls it (`quote/vercel.json`,
+ *   `Authorization: Bearer <CRON_SECRET>`; vault `05_decisions/2026-12-13-quote-schedules-on-vercel-cron`), because
+ *   GitHub Actions never ran it on schedule. The run checks the Toronto clock itself and does nothing until QA texts
+ *   are live.
+ * - POST `?scope=weekly`: the same, by hand with the key (`.github/workflows/quote-qa-dispatch.yml`, now a Run button
+ *   only). A GET never accepts `notify`.
  *
  * A run reads several databases one request at a time, longer than Notion's button waits, so it answers 202 at once and
  * runs after the reply; what it did is in the function's log and, for a press, the work order's Sent History.
@@ -52,4 +57,16 @@ export async function POST(request: NextRequest) {
     }
   });
   return NextResponse.json({ ok: true, started: scope.kind }, { status: 202 });
+}
+
+/** The Sunday run in quote/vercel.json, in case Vercel drops a path's query string. */
+const CRON_SCOPES: Record<string, string> = { "5 14,15 * * 0": "weekly" };
+
+export async function GET(request: NextRequest) {
+  if (isCustomerDeployment()) return new NextResponse("Not found", { status: 404 });
+  if (!cronOk(request.headers.get("authorization"))) return NextResponse.json({ ok: false }, { status: 401 });
+  if (cronScope(request.nextUrl.searchParams, request.headers, CRON_SCOPES) !== "weekly") return NextResponse.json({ ok: false, message: "A cron runs only weekly." }, { status: 400 });
+  const result = await runQaDispatch({ kind: "weekly" });
+  console.log("qa-dispatch", JSON.stringify(result));
+  return NextResponse.json(result, { status: result.ok ? 200 : 500 });
 }
