@@ -2,6 +2,7 @@ import "server-only";
 import { staffUrl } from "@/lib/accept/settings";
 import { appendBlocks, boardsParent, childrenOf, DS, downloadNotionFile, normalId, notionPayout, NotionPayoutError, payoutNotionOn, queryAll, uploadJpeg, type NotionBlock } from "@/lib/notion/payoutApi";
 import { sendDispatchMessage, dispatchConfigured } from "@/lib/make/client";
+import { claimScheduledText } from "@/lib/ledger/client";
 import { crewLink, galleryLink } from "@/lib/gallery/token";
 import { crewKey, crewLang, crewPageOf, freeTexts, parseCache, parseCrewPage, pruneCache, withTranslations, type Lang } from "@/lib/crew/model";
 import { readCrewRows, saveCrewRow, type CrewRow } from "@/lib/crew/store";
@@ -355,6 +356,16 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
         result.notes.push(why);
         manual(why);
         continue;
+      }
+      // The guard (Albert, 2026-12-13; vault 05_decisions/2026-12-13-scheduled-send-guards-in-ledger): a live Friday
+      // send or heads-up claims this person and today in the ledger first, so a repeated cron delivery texts nobody twice.
+      if (sendsLive() && (scope.kind === "weekly" || scope.kind === "headsup")) {
+        const claim = await claimScheduledText({ send: scope.kind === "weekly" ? "pw_friday" : "pw_headsup", memberId: member.id, date: today }, now);
+        if (claim === "duplicate") {
+          result.notes.push(`${member.name} already had today's ${scope.kind === "weekly" ? "Friday send" : "heads-up"}; this repeated run sent nothing.`);
+          continue;
+        }
+        if (claim === "unavailable") result.notes.push(`LEDGER needs_attention: ${member.name}'s ${scope.kind === "weekly" ? "Friday send" : "heads-up"} couldn't be claimed in the ledger, so it went without the duplicate check.`);
       }
       for (const m of messages) {
         const entry = { memberId: member.id, name: member.name, channel: m.channel, test: !sendsLive(), jobs };

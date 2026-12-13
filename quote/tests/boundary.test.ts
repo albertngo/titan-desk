@@ -598,7 +598,25 @@ describe("Staff playbook and roles (2026-12-12, staff Duet: read-only Notion, ap
     const text = code(all.find((f) => f.rel === LEDGER)!.text);
     expect(text.match(/\bfetch\(/g)?.length).toBe(1);
     expect(text).toMatch(/\/rest\/v1\/rpc\/append_event`/);
-    expect(all.filter((f) => /from ["']@\/lib\/ledger\/client["']/.test(f.text) && !/^import type/m.test(f.text.match(/^.*@\/lib\/ledger\/client.*$/m)![0])).map((f) => f.rel)).toEqual(["lib/mcp/tools.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/ledger\/client["']/.test(f.text) && !/^import type/m.test(f.text.match(/^.*@\/lib\/ledger\/client.*$/m)![0])).map((f) => f.rel).sort()).toEqual(["lib/mcp/tools.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts"]);
+    // The scheduled-send guards (2026-12-13) only claim; the runs use nothing else from the ledger.
+    for (const rel of ["lib/projectWeek/run.ts", "lib/qaDispatch/run.ts"]) expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import \{ claimScheduledText \} from "@\/lib\/ledger\/client";$/m);
+  });
+
+  it("the scheduled-send guards (2026-12-13) claim each live scheduled text before it goes, and a duplicate skips it", () => {
+    const qa = code(all.find((f) => f.rel === "lib/qaDispatch/run.ts")!.text);
+    const qaGuard = qa.indexOf('if (scope.kind === "weekly" && sendsLive() && messages.length) {');
+    expect(qaGuard).toBeGreaterThan(0);
+    expect(qaGuard).toBeLessThan(qa.indexOf("for (const m of messages)"));
+    expect(qa.slice(qaGuard, qa.indexOf("for (const m of messages)"))).toMatch(/claimScheduledText\(\{ send: "qa_sunday", memberId: c\.id, date: today \}, now\);\s*if \(claim === "duplicate"\) \{\n[^\n]*\n\s*continue;\s*\}/);
+    const pw = code(all.find((f) => f.rel === "lib/projectWeek/run.ts")!.text);
+    const pwGuard = pw.indexOf('if (sendsLive() && (scope.kind === "weekly" || scope.kind === "headsup")) {');
+    expect(pwGuard).toBeGreaterThan(0);
+    expect(pwGuard).toBeLessThan(pw.indexOf("for (const m of messages)"));
+    expect(pw.slice(pwGuard, pw.indexOf("for (const m of messages)"))).toMatch(/claimScheduledText\(\{ send: scope\.kind === "weekly" \? "pw_friday" : "pw_headsup", memberId: member\.id, date: today \}, now\);\s*if \(claim === "duplicate"\) \{\n[^\n]*\n\s*continue;\s*\}/);
+    // Button presses (Send all, Send my week, Notify Contractor) are never guarded.
+    expect(pw.match(/claimScheduledText\(/g)?.length).toBe(1);
+    expect(qa.match(/claimScheduledText\(/g)?.length).toBe(1);
   });
 });
 
