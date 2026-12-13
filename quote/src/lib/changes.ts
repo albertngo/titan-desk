@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-13",
+    kind: "fixed",
+    title: "Sunday QA texts and Friday Project Week texts go out on time",
+    details: [
+      "The Sunday 10 am QA work orders send, the Friday 3 pm Project Week send and the hourly 3-day heads-up are now started by the app's own scheduler, the one that already runs the follow-ups and the nightly Project Week rebuild. The old scheduler skipped or delayed them, so this Sunday's QA texts and likely last Friday's Project Week texts never went out.",
+      "Nothing else changes: same times, same texts, still one send each.",
+    ],
+  },
+  {
     date: "2026-12-12",
     kind: "changed",
     title: "QA and Project Week texts drop [Automated]",

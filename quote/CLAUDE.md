@@ -363,17 +363,23 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    crew pages (Airtable Crew Pages through `src/lib/crew/store.ts`, 2; translation through `src/lib/crew/translate.ts`, 2e)
    and adds each job's "For your crew (no pay)" link; nothing is texted to a crew. **A fifth path without a sign-in: `/api/project-week`**, the two Notion buttons
    (`x-project-week-key` = `QUOTE_PROJECT_WEEK_KEY`, constant-time; unset = off), the nightly Vercel cron (`CRON_SECRET`,
-   rebuild only, no texts), and since 2026-11-25 `.github/workflows/quote-project-week.yml` (same key): the Friday 3 pm send
-   (`?scope=weekly`, only people with something new) and the hourly 3-day heads-up (`?scope=headsup`, 8 am to 7 pm, a near
-   job added, removed, moved or re-addressed, once a day); the run checks the Toronto clock itself. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
+   GET with no scope: rebuild only, no texts), and since 2026-11-25 the Friday 3 pm send (`?scope=weekly`, only people with
+   something new) and the hourly 3-day heads-up (`?scope=headsup`, 8 am to 7 pm, a near job added, removed, moved or
+   re-addressed, once a day); the run checks the Toronto clock itself. Since 2026-12-13 (vault
+   `05_decisions/2026-12-13-quote-schedules-on-vercel-cron`) those two are Vercel crons too (GET, `cronOk()`, scope from the
+   path's query or else `x-vercel-cron-schedule`, through `cronScope()` in `src/lib/cron.ts`; a GET accepts only weekly and
+   headsup); `.github/workflows/quote-project-week.yml` (POST, same key) is a Run button only and must never get a schedule
+   back. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
    (the only reader of `QUOTE_MAKE_DISPATCH_HOOK`, the QA dispatch's Make 5030370), and only to the test phone until
    `QUOTE_PROJECT_WEEK_SEND` is exactly `live`, which is Albert's switch, flipped only as a dated vault decision.
    `tests/boundary.test.ts` pins all of this.
 2f''. **The QA dispatch (Albert, 2026-12-11; vault `05_decisions/2026-12-11-qa-board-in-quote-app`)** uses the same
    integration through `src/lib/notion/payoutApi.ts`, reached from `src/lib/qaDispatch/run.ts` and `log.ts` only, and
-   `/api/qa-dispatch` is **a sixth path without a sign-in** (same key and header as /api/project-week; POST only):
-   `?scope=notify` from the Notify Contractor button, `?scope=weekly` from `.github/workflows/quote-qa-dispatch.yml`
-   (Sunday 10 am Toronto, checked by the run). The run creates pages only under the boards page and deletes blocks only
+   `/api/qa-dispatch` is **a sixth path without a sign-in** (same key and header as /api/project-week on POST):
+   `?scope=notify` from the Notify Contractor button, `?scope=weekly` the Sunday send (10 am Toronto, checked by the run),
+   since 2026-12-13 from Vercel's cron (GET `?scope=weekly`, `cronOk()`; a GET accepts nothing else) and by hand from
+   `.github/workflows/quote-qa-dispatch.yml` (POST, Run button only, never a schedule: two schedulers could text a
+   contractor twice). The run creates pages only under the boards page and deletes blocks only
    on a board there; on Titan Team it sets only Work Orders Link (to a published address) and, through `log.ts`, QA
    Dispatch Status, QA Dispatch Sent, QA Dispatch Snapshot and lines in the Dispatch Log's QA Dispatch (right) column;
    on a QA Work Order, only a pressed one still on Sending...., and only Status, Contractor Notified Date and Sent
