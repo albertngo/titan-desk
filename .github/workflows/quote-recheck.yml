@@ -6,9 +6,11 @@ name: Quote recheck
 # outside the app. It sends nothing to any customer. Off until QUOTE_STAFF_URL and QUOTE_FOLLOWUP_KEY are both set.
 # About 8am and 2pm Toronto: 13:05 and 19:05 UTC in winter (EST), an hour later in the clock in summer (EDT).
 
+# Since 2026-12-13 Vercel's cron runs it (quote/vercel.json, GET with CRON_SECRET; vault
+# 05_decisions/2026-12-13-vercel-cron-app-jobs-first): GitHub's schedule dropped and delayed runs. This workflow is the
+# manual Run button only, with no schedule.
+
 on:
-  schedule:
-    - cron: "5 13,19 * * *"
   workflow_dispatch:
 
 concurrency:

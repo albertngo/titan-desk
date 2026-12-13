@@ -107,3 +107,62 @@ describe("/api/qa-dispatch GET (Vercel's cron)", () => {
     expect(qa).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The recheck and the activity summaries on Vercel's cron (2026-12-13; vault
+ * `05_decisions/2026-12-13-vercel-cron-app-jobs-first`): a GET with CRON_SECRET runs them with the app's own key, and
+ * POST still takes the key by hand.
+ */
+const recheck = vi.hoisted(() => vi.fn(async (key: string | null) => ({ ok: true, key })));
+const summaries = vi.hoisted(() => vi.fn(async (key: string | null) => ({ ok: true, key })));
+vi.mock("@/lib/quotes/followup", () => ({ runRecheck: recheck, followUpKeyOk: (k: string | null) => k === "follow-up-key-for-tests" }));
+vi.mock("@/lib/quotes/activity", () => ({
+  noteSummaries: summaries,
+  activityKeyOk: (k: string | null) => k === "activity-key-for-tests",
+  noteSentLinks: vi.fn(),
+  recordActivity: vi.fn(),
+  recordTime: vi.fn(),
+}));
+
+describe("/api/followups/recheck and /api/activity GET (Vercel's cron)", () => {
+  beforeEach(() => {
+    vi.stubEnv("QUOTE_FOLLOWUP_KEY", "follow-up-key-for-tests");
+    vi.stubEnv("QUOTE_ACTIVITY_KEY", "activity-key-for-tests");
+    recheck.mockClear();
+    summaries.mockClear();
+  });
+
+  it("runs the recheck with the follow-up key", async () => {
+    const { GET } = await import("@/app/api/followups/recheck/route");
+    expect((await GET(new Request("https://staff.example.test/api/followups/recheck", { headers: cron() }))).status).toBe(200);
+    expect(recheck).toHaveBeenCalledWith("follow-up-key-for-tests");
+  });
+
+  it("runs the activity summaries, and only the summaries, with the activity key", async () => {
+    const { GET } = await import("@/app/api/activity/route");
+    expect((await GET(new Request("https://staff.example.test/api/activity", { headers: cron() }))).status).toBe(200);
+    expect(summaries).toHaveBeenCalledWith("activity-key-for-tests");
+  });
+
+  it("refuses a wrong or missing CRON_SECRET, the app's own key on GET, an unset secret, and the customer deployment", async () => {
+    const r = await import("@/app/api/followups/recheck/route");
+    const a = await import("@/app/api/activity/route");
+    for (const headers of [{ authorization: "Bearer nope" }, { "x-quote-key": "follow-up-key-for-tests" }, {} as Record<string, string>]) {
+      expect((await r.GET(new Request("https://staff.example.test/api/followups/recheck", { headers }))).status).toBe(401);
+      expect((await a.GET(new Request("https://staff.example.test/api/activity", { headers }))).status).toBe(401);
+    }
+    vi.stubEnv("CRON_SECRET", "");
+    expect((await r.GET(new Request("https://staff.example.test/api/followups/recheck", { headers: cron() }))).status).toBe(401);
+    vi.stubEnv("CRON_SECRET", SECRET);
+    vi.stubEnv("QUOTE_MODE", "customer");
+    expect((await a.GET(new Request("https://staff.example.test/api/activity", { headers: cron() }))).status).toBe(401);
+    expect(recheck).not.toHaveBeenCalled();
+    expect(summaries).not.toHaveBeenCalled();
+  });
+
+  it("POST still takes the key by hand, and not CRON_SECRET", async () => {
+    const { POST } = await import("@/app/api/followups/recheck/route");
+    expect((await POST(new Request("https://staff.example.test/api/followups/recheck", { method: "POST", headers: cron(), body: "{}" }))).status).toBe(401);
+    expect((await POST(new Request("https://staff.example.test/api/followups/recheck", { method: "POST", headers: { "x-quote-key": "follow-up-key-for-tests" }, body: "{}" }))).status).toBe(200);
+  });
+});

@@ -5,10 +5,11 @@ name: Quote activity summaries
 # last open, or "not opened yet"). The staff quote app does the work at /api/activity; this only
 # calls it. Off until both secrets are set.
 
+# Since 2026-12-13 Vercel's cron runs it daily at 14:23 UTC (quote/vercel.json, GET with CRON_SECRET; vault
+# 05_decisions/2026-12-13-vercel-cron-app-jobs-first): GitHub's schedule dropped and delayed runs. This workflow is the
+# manual Run button only, with no schedule, so the summaries never post twice.
+
 on:
-  schedule:
-    # 10:23 Toronto in summer (EDT), 9:23 in winter: after the morning's first opens, before noon.
-    - cron: "23 14 * * *"
   workflow_dispatch:
 
 concurrency:
