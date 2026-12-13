@@ -61,6 +61,14 @@ deployment with a write token.
    text is titan-agents `contracts/ledger-schema.md` § Every new writer; vault
    `05_decisions/2026-12-12-ledger-rule-every-build`.
 
+10. **Every scheduled job runs on Vercel's cron, never GitHub Actions' `schedule:` (Albert, 2026-12-13: "since github is
+   unreliable. Lets use vercel to make those scheduled items then for all features now and in the future").** GitHub
+   dropped and delayed scheduled runs. An app job is a `quote/vercel.json` cron calling a GET behind `cronOk()`
+   (`CRON_SECRET`). A job that needs a GitHub runner is started by a Vercel cron through GitHub's `workflow_dispatch`.
+   A workflow keeps only its manual Run button. Still on GitHub's schedule until Albert makes the dispatch token:
+   `schema-drift.yml`, `sync-full.yml`, `sync-incremental.yml`. Vault `05_decisions/2026-12-13-vercel-cron-for-all-schedules`
+   and `05_decisions/2026-12-13-vercel-cron-app-jobs-first`.
+
 ## Layout
 
 - `db/` — Supabase project (`supabase --workdir db`): migrations, seed, pgTAP tests.

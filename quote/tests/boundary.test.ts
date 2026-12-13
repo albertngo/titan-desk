@@ -491,7 +491,7 @@ describe("automatic follow-ups (2026-11-09: no sign-in, key-gated, off unless Al
     const cron = code(all.find((f) => f.rel === "lib/cron.ts")!.text);
     expect(cron).toMatch(/const secret = process\.env\.CRON_SECRET\?\.trim\(\);\s*if \(!secret \|\| !authorization \|\| isCustomerDeployment\(\)\) return false;/);
     expect(cron).toMatch(/timingSafeEqual\(a, b\)/);
-    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/followups/payments/route.ts", ROUTE, "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts"].sort());
+    expect(all.filter((f) => /from ["']@\/lib\/cron["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/activity/route.ts", "app/api/followups/payments/route.ts", "app/api/followups/recheck/route.ts", ROUTE, "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts"].sort());
   });
 
   it("sends only texts and emails to the customer, never a GHL write of any other kind", () => {
@@ -551,7 +551,8 @@ describe("open tracking (2026-10-27: no sign-in, key-gated, the customer deploym
     // The staff app's address is read on the customer deployment by the relay and, since 2026-10-27, by the accept client;
     // since 2026-10-28 also by accept/settings, on the staff app only, for the Notion project's Quote Link.
     expect(all.filter((f) => /QUOTE_STAFF_URL/.test(code(f.text))).map((f) => f.rel).sort()).toEqual(["lib/accept/settings.ts", "lib/quotes/acceptClient.ts", RELAY, "lib/mcp/oauth.ts"].sort());
-    expect(all.filter((f) => /QUOTE_ACTIVITY_KEY/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([RELAY, TRACK].sort());
+    // Since 2026-12-13 the route reads it too, for Vercel's daily summaries run (GET, behind CRON_SECRET).
+    expect(all.filter((f) => /QUOTE_ACTIVITY_KEY/.test(code(f.text))).map((f) => f.rel).sort()).toEqual([ROUTE, RELAY, TRACK].sort());
     const importers = all.filter((f) => /from ["']@\/lib\/activity\/relay["']/.test(f.text)).map((f) => f.rel).sort();
     expect(importers).toEqual(["app/c/[token]/[file]/route.ts", "app/c/[token]/seen/route.ts", "app/c/[token]/time/route.ts"]);
   });
@@ -1243,8 +1244,21 @@ describe("the scheduled sends run on Vercel's cron only (2026-12-13; vault 05_de
     expect(vercel.crons.filter((c) => /^\/api\/(project-week|qa-dispatch)/.test(c.path))).toHaveLength(4);
   });
 
+  it("vercel.json runs the recheck and the activity summaries too (2026-12-13; vault 05_decisions/2026-12-13-vercel-cron-app-jobs-first), each GET behind CRON_SECRET", () => {
+    expect(vercel.crons).toEqual(
+      expect.arrayContaining([
+        { path: "/api/followups/recheck", schedule: "5 13,19 * * *" },
+        { path: "/api/activity", schedule: "23 14 * * *" },
+      ]),
+    );
+    const recheck = code(all.find((f) => f.rel === "app/api/followups/recheck/route.ts")!.text);
+    expect(recheck).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*return run\(process\.env\.QUOTE_FOLLOWUP_KEY \?\? null\);/);
+    const activity = code(all.find((f) => f.rel === "app/api/activity/route.ts")!.text);
+    expect(activity).toMatch(/export async function GET\(req: Request\) \{\s*if \(!cronOk\(req\.headers\.get\("authorization"\)\)\) return [^\n]*\n\s*try \{\s*const r = await noteSummaries\(process\.env\.QUOTE_ACTIVITY_KEY \?\? null\);/);
+  });
+
   it("the GitHub workflows have no schedule, so no contractor or installer is texted twice; each keeps its Run button", () => {
-    for (const name of ["quote-qa-dispatch.yml", "quote-project-week.yml"]) {
+    for (const name of ["quote-qa-dispatch.yml", "quote-project-week.yml", "quote-recheck.yml", "quote-activity-summaries.yml"]) {
       const text = workflow(name).replace(/^\s*#.*$/gm, "");
       expect(text).not.toMatch(/^\s*schedule:/m);
       expect(text).not.toMatch(/cron:/);
