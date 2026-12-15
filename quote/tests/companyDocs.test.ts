@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_TYPE, docsFor, formatOf, formatOfName, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
+import { CONTENT_TYPE, docsFor, NOT_AT_ACCEPT, offeredAtAccept, formatOf, formatOfName, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
 
 const AT = "https://v5.airtableusercontent.com/x/";
 const NOW = Date.parse("2026-11-24T15:00:00Z");
@@ -110,6 +110,12 @@ describe("emailing company files (2026-12-07)", () => {
     expect(readKinds(["wsib", "wsib", "../x", 3, "doc-bond-letter", "auto"])).toEqual(["wsib", "doc-bond-letter", "auto"]);
     expect(readKinds("wsib")).toEqual([]);
     expect(docsFor(docs, ["wsib", "auto", "warranty"]).map((d) => d.kind)).toEqual(["warranty", "wsib"]);
+  });
+
+  it("never lets a customer have the warranty at Accept: staff send it when asked (2026-12-15)", () => {
+    expect(NOT_AT_ACCEPT).toContain("warranty");
+    expect(offeredAtAccept(["warranty", "insurance", "wsib"])).toEqual(["insurance", "wsib"]);
+    expect(offeredAtAccept(["warranty"])).toEqual([]);
   });
 
   it("lists titles the way a sentence does", () => {

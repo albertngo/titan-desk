@@ -254,7 +254,9 @@ describe("the messages", () => {
     if (m.type !== "Email") throw new Error();
     expect(m.html).toContain(`href="https://view.example.com/c/${"A".repeat(32)}"`);
     expect(m.html).toContain("Hi Pat,");
-    expect(m.html).toContain("$772.92");
+    // No price before acceptance (Albert, 2026-12-15): it is behind the link. The quote number stays.
+    expect(m.html).not.toMatch(/\$\d/);
+    expect(m.html).toContain("Q-9001");
     expect(m.html).toContain("November 14, 2026");
   });
 
@@ -270,7 +272,7 @@ describe("the messages", () => {
     expect(m.html).not.toContain(to.link);
   });
 
-  it("gives one option's price and sends them to the page for what it includes (Albert, 2026-10-31)", () => {
+  it("names one option, no price, and sends them to the page for the price and what it includes (2026-10-31, no price since 2026-12-15)", () => {
     const q = quote({ basis: "Preliminary", link: { ...quote().link!, projectTiming: "Within 1 month" } });
     q.options[0].lines.push(line({ section: "Stairs", lineType: "Stairs", sourceKind: "manual", sourceId: null, hasSource: false, description: "Townhome – Vinyl treads", uom: "flat", qty: 1, unitPrice: 1500, unitPriceSnap: null, unitCostSnap: null, contractor: null }));
     q.options[0].description = "* Townhome – Vinyl treads We'll install waterproof vinyl treads.";
@@ -283,17 +285,17 @@ describe("the messages", () => {
     if (m.type !== "Email") throw new Error();
     expect(m.subject).toBe("Your flooring and stairs estimate Q-9001 from Titan Flooring");
     expect(m.html).toContain(">Your estimate</td>");
-    expect(m.html).toContain("What&rsquo;s included, the materials and the payment schedule are on your quote page.");
+    expect(m.html).toContain("Your price range, what&rsquo;s included, the materials and the payment schedule are on your quote page.");
     expect(m.html).not.toMatch(/Carpet removal|Click install|sq ft|Vinyl treads|Within 1 month|>Timing</);
-    expect(m.html).toContain(">With HST</td>");
+    expect(m.html).not.toMatch(/\$\d|With HST|Estimated range/);
     const measured = emailMessage(customerCopy(quote(), AT), to);
     expect(measured.type === "Email" && measured.html).toContain(">Your quote</td>");
-    // A preliminary goes as a range since 2026-10-27.
-    expect(m.html).toContain("Estimated range");
+    expect(measured.type === "Email" && measured.html).toContain("Your price, what&rsquo;s included, the materials and the payment schedule are on your quote page.");
     const t = smsMessage(c, to);
-    expect(t.type === "SMS" ? t.message : "").toMatch(/Your flooring and stairs estimate is \$[\d,]+ to \$[\d,]+ \+ HST\./);
+    expect(t.type === "SMS" ? t.message : "").toContain("Your flooring and stairs estimate is ready.");
+    expect(t.type === "SMS" ? t.message : "").not.toContain("$");
     // The link sits alone on its line, after the label, with a blank line before the reply line; no phone number (2026-10-24).
-    expect(t.type === "SMS" ? t.message : "").toMatch(/\n\nSee the full details here:\nhttps:\/\/\S+\n\n/);
+    expect(t.type === "SMS" ? t.message : "").toMatch(/\n\nSee your estimate here:\nhttps:\/\/\S+\n\n/);
     expect(t.type === "SMS" ? t.message : "").not.toMatch(/call|555-000-0000/);
   });
 
@@ -345,27 +347,19 @@ describe("the messages", () => {
     const mm = emailMessage(two, to);
     expect(mm.type === "Email" && mm.html).toContain(">Recommended</span>");
     expect(mm.type === "Email" && mm.html).toContain("View and compare your quote");
-    expect(mm.type === "Email" && mm.html).toContain("There are 2 options for you to take a look at, from as low as $684.00 + HST.");
+    expect(mm.type === "Email" && mm.html).toContain("There are 2 options for you to take a look at. Open the quote to see each price");
+    expect(mm.type === "Email" && mm.html).not.toMatch(/\$\d/);
   });
 
-  it("leads every amount before HST, with the HST and the with-HST total under it (2026-10-24)", () => {
+  it("puts no amount in the email before acceptance, HST or not, only the way to the page (Albert, 2026-12-15)", () => {
     const m = emailMessage(copy, to);
     if (m.type !== "Email") throw new Error();
-    // The big number is the price before HST, tagged "+ HST"; the two quiet lines carry the tax and the total.
-    expect(m.html).toMatch(/class="total"[^>]*><span[^>]*>\$684\.00<\/span><span[^>]*> \+ HST<\/span>/);
-    expect(m.html.match(/\+ HST/g)?.length).toBe(1); // beside the number, never twice on the card; the preheader names no price (2026-11-22)
-    expect(m.html).toContain(">HST (13%)</td>");
-    expect(m.html).toContain(">$88.92</td>");
-    expect(m.html).toContain(">With HST</td>");
-    expect(m.html).toContain(">$772.92</td>");
+    // From 2026-10-24 the card set the price before HST large with the HST and the total under it; since 2026-12-15 none of it.
+    expect(m.html).not.toMatch(/\$\d|\+ HST|HST \(13%\)|With HST|class="total"/);
     expect(m.html).toContain("Your price and payment schedule, ready to view · good until"); // the preheader, no price (2026-11-22)
-    expect(m.html).not.toContain("Total $684.00 + HST");
-    expect(m.html).not.toContain("incl. HST");
-    // No HST charged at all: "before HST", and no tax lines.
     const off = customerCopy(quote({ showHst: false, options: [option("Vinyl plank", quote().options[0].lines, 0.1, false)] }), AT);
     const om = emailMessage(off, to);
-    expect(om.type === "Email" && om.html).toContain("before HST");
-    expect(om.type === "Email" && om.html).not.toMatch(/With HST|\+ HST/);
+    expect(om.type === "Email" && om.html).not.toMatch(/\$\d|With HST|\+ HST|before HST/);
     const ot = smsMessage(off, to);
     // A measured text names no price, HST or not (2026-11-22): the price is behind the link.
     expect(ot.type === "SMS" && ot.message).not.toMatch(/\$|HST/);
@@ -381,7 +375,7 @@ describe("the messages", () => {
     const c = customerCopy(quote({ basis: "Preliminary" }), AT);
     const m = emailMessage(c, to);
     // Since 2026-10-27 a preliminary is a range: "a price range" where it said "a rough number".
-    expect(m.type === "Email" && m.html).toContain("Thanks for telling us about your project. Here is a price range based on what you&rsquo;ve described.");
+    expect(m.type === "Email" && m.html).toContain("Thanks for telling us about your project. Your price range is on your quote page, based on what you&rsquo;ve described.");
     expect(m.type === "Email" && m.html).not.toContain("having us over");
     // A measured quote says neither.
     const measured = emailMessage(copy, to);
@@ -425,8 +419,8 @@ describe("the messages", () => {
       type: "SMS",
       contactId: "contactAbc123",
       // A preliminary carries no good-until date (2026-10-22), and always opens generically (2026-10-27).
-      // Since 2026-10-27, as a range: $684 less 3% is $663.48, down to $660; plus 10% is $752.40, up to $760.
-      message: `Hi Pat, it's Albert from Titan Flooring. Thanks for telling us about your project. Your flooring estimate is $660 to $760 + HST.\n\nSee the full details here:\nhttps://view.example.com/c/${"A".repeat(32)}\n\nThe final price should land in that range. Any questions, just reply.`,
+      // Since 2026-12-15 with no price (it went as a range from 2026-10-27): the range is behind the link.
+      message: `Hi Pat, it's Albert from Titan Flooring. Thanks for telling us about your project. Your flooring estimate is ready.\n\nSee your estimate here:\nhttps://view.example.com/c/${"A".repeat(32)}\n\nWe confirm the final price once we've measured. Any questions, just reply.`,
     });
     const measured = smsMessage(customerCopy(quote(), AT), to, me);
     expect(measured.type === "SMS" && measured.message).toBe(
@@ -874,49 +868,44 @@ describe("a preliminary goes as a range (Albert, 2026-10-27)", () => {
     expect(isRange(m)).toBe(false);
   });
 
-  it("emails the range and no exact figure: not the price, the HST or the total", () => {
+  it("emails neither the range nor an exact figure: the range is on the page (no amounts since 2026-12-15)", () => {
     const m = emailMessage(customerCopy(prelim(), AT), to);
     if (m.type !== "Email") throw new Error();
-    expect(m.html).toContain("Estimated range");
-    expect(m.html).toContain("$660 &ndash;</span> <span style=\"white-space:nowrap;\">$760</span>");
-    expect(m.html).toContain(">With HST</td>");
-    expect(m.html).toContain("$740 – $860");
-    expect(m.html).toContain("Estimated range $660 – $760 + HST"); // the preheader
-    for (const exact of ["$684", "$88.92", "$772.92", "Rough total"]) expect(m.html).not.toContain(exact);
+    expect(m.html).not.toMatch(/\$\d|Estimated range|With HST|Rough total/);
+    expect(m.html).toContain("Your price range, ready to view"); // the preheader
+    expect(m.html).toContain("Your price range is on your quote page");
     // What the range means, in Albert's words; it never promises the price may come down.
-    expect(m.html).toContain("Your final price can be expected to fall within the range below.");
     expect(m.html).toContain("decides where in it you land.");
     expect(m.html).not.toContain("bring it down");
   });
 
-  it("lists several options' ranges, and says from where the lowest starts", () => {
+  it("lists several options by name, with no ranges and no \"from as low as\" (2026-12-15)", () => {
     const lines = quote().options[0].lines;
     const three = customerCopy(quote({ basis: "Preliminary", options: [option("A", lines), option("B", lines), option("C", lines)] }), AT);
     const m = emailMessage(three, to);
     if (m.type !== "Email") throw new Error();
-    expect(m.html).toContain("$660 &ndash; $760");
-    expect(m.html).toContain("Estimated ranges. What each option includes");
-    expect(m.html).toContain("3 options to look at, from as low as $660 + HST");
-    expect(m.html).toContain("There are 3 options for you to take a look at, from as low as $660 + HST, based on what you&rsquo;ve described.");
+    expect(m.html).not.toMatch(/\$\d|from as low as/);
+    expect(m.html).toContain("Each option&rsquo;s price range, what it includes");
+    expect(m.html).toContain("3 options, side by side, ready to view");
+    expect(m.html).toContain("There are 3 options for you to take a look at, based on what you&rsquo;ve described.");
   });
 
-  it("texts several options as how many and from as low as the lowest range's low end (2026-10-31)", () => {
+  it("texts several options as how many, with no price (2026-10-31, no price since 2026-12-15)", () => {
     const lines = quote().options[0].lines;
     const pricier = lines.map((l) => ({ ...l, unitPrice: l.unitPrice === null ? null : l.unitPrice * 2, unitPriceSnap: l.unitPriceSnap === null ? null : l.unitPriceSnap * 2 }));
     const t = smsMessage(customerCopy(quote({ basis: "Preliminary", options: [option("Oak", pricier), option("Vinyl", lines)] }), AT), to);
     if (t.type !== "SMS") throw new Error();
-    expect(t.message).toContain("Thanks for telling us about your project. There are 2 options for you to take a look at, from as low as $660 + HST.");
-    // Never the first option's range alone, as if it were the only one.
-    expect(t.message).not.toMatch(/estimate is \$/);
+    expect(t.message).toContain("Thanks for telling us about your project. Your 2 options are ready.");
+    expect(t.message).not.toContain("$");
     expect(t.message).toContain("Each option shows its price range. Any questions, just reply.");
     expect(t.message).toMatch(/^[\x20-\x7e\n]*$/);
   });
 
-  it("texts the range in GSM-7, with \"to\" instead of a dash", () => {
+  it("texts a preliminary in GSM-7 with no range in it (2026-12-15)", () => {
     const t = smsMessage(customerCopy(prelim(), AT), to);
     if (t.type !== "SMS") throw new Error();
-    expect(t.message).toContain("Your flooring estimate is $660 to $760 + HST.");
-    expect(t.message).not.toContain("$684");
+    expect(t.message).toContain("Your flooring estimate is ready.");
+    expect(t.message).not.toContain("$");
     expect(/^[\x20-\x7e\n]*$/.test(t.message)).toBe(true);
     // Still two segments (2026-10-24) with a full-length link and a longer name than the fixture's.
     const long = smsMessage(customerCopy(prelim(), AT), { ...to, firstName: "Jordan", link: `https://quote.titanfloors.example/c/${"A".repeat(32)}` }, { email: "albert@example.com", firstName: "Albert" });
@@ -961,11 +950,11 @@ describe("a preliminary goes as a range (Albert, 2026-10-27)", () => {
     expect(isRange(exact)).toBe(false);
     expect(exact.pricing).toBe("lump"); // still a lump sum
     const m = emailMessage(exact, to);
-    expect(m.type === "Email" && m.html).toContain("Rough total");
-    expect(m.type === "Email" && m.html).toContain("$684.00");
-    expect(m.type === "Email" && m.html).toContain("Here is a rough number based on what you&rsquo;ve described.");
+    expect(m.type === "Email" && m.html).not.toMatch(/\$\d|Rough total/);
+    expect(m.type === "Email" && m.html).toContain("Your rough price is on your quote page, based on what you&rsquo;ve described.");
     const t = smsMessage(exact, to);
-    expect(t.type === "SMS" && t.message).toContain("Your rough flooring estimate is $684 + HST.");
+    expect(t.type === "SMS" && t.message).toContain("Your flooring estimate is ready.\n\nSee your estimate here:");
+    expect(t.type === "SMS" && t.message).not.toContain("$");
     expect(prelimNote(exact)).not.toContain("range");
     // The default, and an explicit true, are the range.
     expect(customerCopy(prelim(), AT).options[0].range).toBeDefined();
@@ -980,10 +969,9 @@ describe("a preliminary goes as a range (Albert, 2026-10-27)", () => {
     expect(isRange(old)).toBe(false);
     expect(prelimNote(old)).toBe("This is a preliminary estimate, based on what we know so far. We confirm the final price once we have measured the space.");
     const m = emailMessage(old, to);
-    expect(m.type === "Email" && m.html).toContain("Rough total");
-    expect(m.type === "Email" && m.html).toContain("$684.00");
+    expect(m.type === "Email" && m.html).not.toMatch(/\$\d/);
     const t = smsMessage(old, to);
-    expect(t.type === "SMS" && t.message).toContain("Your rough flooring estimate is $684 + HST.");
+    expect(t.type === "SMS" && t.message).not.toContain("$");
     expect(pdfText(old)).not.toContain("Estimated range");
   });
 });
@@ -1080,7 +1068,7 @@ describe("choosing which options go to the customer (2026-10-24)", () => {
     expect(t.type === "SMS" && t.message).toContain("Your flooring quote is ready");
   });
 
-  it("lists two or more options compactly in the email: names and prices, the detail on the page (two since 2026-10-31)", () => {
+  it("lists two or more options compactly in the email: names only, the prices and detail on the page (two since 2026-10-31; no prices since 2026-12-15)", () => {
     const q = three();
     q.options[2] = { ...option("Engineered hardwood", lines), id: C };
     const m = emailMessage(customerCopy(q, AT), to);
@@ -1088,7 +1076,8 @@ describe("choosing which options go to the customer (2026-10-24)", () => {
     expect(m.html).toContain("Your 3 options");
     expect(m.html).toContain("Option 3</span><br>Engineered hardwood");
     expect(m.html).toContain(">Recommended</span>");
-    expect(m.html).toContain("What each option includes, the materials and the payment schedule are on your quote page.");
+    expect(m.html).toContain("Each option&rsquo;s price, what it includes, the materials and the payment schedule are on your quote page.");
+    expect(m.html).not.toMatch(/\$\d/);
     expect(m.html).not.toContain("What&rsquo;s included");
     expect(m.html).not.toContain(">With HST</td>");
     // Two options are listed the same way (2026-10-31), no longer a full card each.

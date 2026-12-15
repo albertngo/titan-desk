@@ -60,6 +60,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Customer view (Albert, 2026-10-15).
 - Sending (milestone 4, Albert 2026-10-15).
 - The email and the text (Albert, 2026-10-22: recreate the GHL "Rough quote is ready" template and improve on it).
+- No prices in a message before acceptance (Albert, 2026-12-15; vault `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`): quote and preliminary emails and texts, and follow-ups, state no amount; the link has them; the Q-number stays; after acceptance unchanged.
 - Choosing which options go (Albert, 2026-10-24).
 - Options side by side on the customer's page (Albert, 2026-10-31; vault `05_decisions/2026-10-31-quote-options-side-by-side`: "it should s…
 - The staff screens' look (Albert, 2026-11-07: "navy, yes make accept secondary").
@@ -151,6 +152,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Company files (Albert, 2026-11-07: "an option to download the Site Sheets (Flooring, Stairs) and show the latest version… inside the What…
 - Company files live from OneDrive (Albert, 2026-11-23; vault `05_decisions/2026-11-23-company-files-live-from-onedrive`): warranty, insurance, WSIB and Project Expectations via Make 5062776 and the Company Files table.
 - Email company files (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-email-company-files`): the live Warranty, insurance & terms files as PDF attachments, from the ⋯ menu's popup, the Send card, or the customer's Accept; always their own email from the office, the sender cc'd (vault `05_decisions/2026-12-07-quote-company-files-from-office`); signed `/d/` links on the customer deployment.
+- The warranty is never offered at Accept (Albert, 2026-12-15; vault `05_decisions/2026-12-15-warranty-off-accept-page`): `NOT_AT_ACCEPT` in `src/lib/files/docs.ts`; staff send it on request.
 - Product specs in Company files (Albert, 2026-12-07; vault `05_decisions/2026-12-07-quote-company-files-product-specs`): OneDrive `TITAN FILES/Product Specs` live through Make 5091983 (Folder = Product Specs), its own heading, sent from the popup and the Send card, a JPG as a picture; not at Accept.
 - Lightspeed job sales guide in Company files (Albert, 2026-12-07; vault `05_decisions/2026-12-07-ls-job-sales-guide-in-company-files`): `lightspeed-job-sales-guide-vN.pdf` under Staff guides, matching the Notion Data Entry Cheat Sheet's Lightspeed section.
 - Report a bug (2026-10-28).

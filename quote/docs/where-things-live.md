@@ -627,6 +627,17 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   telling us about your project" (Albert, 2026-10-27):** a preliminary is solely a quote before a
   visit or measurement; one sent after a measure is sent as a measured quote. The "We've already been
   to the home" switch (2026-10-24) is gone.
+- **No prices in a message before acceptance (Albert, 2026-12-15: "can you take out any sms or email that shows the quote
+  number directly? only clicking the link will give the numbers. This will ensure they have to open it to see the
+  quote"; "The sms can include numbers if it is already accepted"; preliminaries too, and the quote number Q-1234 stays;
+  vault `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`).** `emailMessage()` and `smsMessage()` in
+  `src/lib/send/plan.ts` state no price, range, HST, total, "from as low as" or bundle saving, preliminary or measured:
+  the email names the options (`optionCard()` / `optionList()`) and points to the page; the preliminary text says its
+  estimate is ready, "See your estimate here:" (kept to two segments). This replaces the prices the email gave since
+  2026-10-31 and the preliminary text's range (2026-10-27); a measured text and preheader already named none
+  (2026-11-22). Follow-ups (`sendable()` in `src/lib/quotes/followup.ts`) allow no amount, so `checkDraft()` refuses any
+  `$`, and the brief tells Claude never to write one (a call may still discuss the total). After acceptance nothing
+  changed: acceptance, change, resend, invoice, receipt and payment-request messages carry amounts as before.
 - **Choosing which options go (Albert, 2026-10-24).** With two or more options, the Send card has a tick
   per option (name, price before HST, any problem), all ticked by default. Only the ticked options go
   into the frozen copy, so the page, PDF, email and text all show the same set, numbered from 1; the
@@ -2395,6 +2406,11 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   deployments). `filePdfUrl()` in `src/lib/files/serve.ts` checks the signature, refuses a row ticked Hidden, and the
   route streams the PDF fresh from Airtable's file host. Without the key or `QUOTE_CUSTOMER_URL` nothing is sent and the
   sender is told. This is the stated exception to "never an attachment" (2026-10-27) for company files.
+  **The warranty is never offered at Accept (Albert, 2026-12-15: "keep it private until asked for"; "only staff have the
+  power to manually send the warranty upon request"; vault `05_decisions/2026-12-15-warranty-off-accept-page`).**
+  `NOT_AT_ACCEPT` / `offeredAtAccept()` in `src/lib/files/docs.ts` take it off the customer's Accept list
+  (`docChoices()`) and out of what `src/lib/accept/record.ts` attaches, whatever the request asks. Insurance and WSIB
+  stay at Accept; the warranty goes only from the ⋯ menu's popup or the Send card.
 - **Product specs in Company files (Albert, 2026-12-07: "Can we add this folder route... for the underpad specs; and the
   Floorway vinyl test reports to be available in the company files sending as well?"; vault
   `05_decisions/2026-12-07-quote-company-files-product-specs`).** A fourth heading, **Product specs**, offers OneDrive

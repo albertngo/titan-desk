@@ -168,16 +168,19 @@ describe("accepting one option of each scope", () => {
 });
 
 describe("each scope's price on its own", () => {
-  it("a preliminary shows a range per scope in the text, the email and its preheader", () => {
+  it("a preliminary names no scope's range in the text, the email or its preheader (2026-12-15; per scope since 2026-10-28)", () => {
     const q = split({ basis: "Preliminary", options: [option("Oak", [line({})]), option("Red oak caps", [stair()])] });
     const c = customerCopy(q, { sentOn: "2026-10-27", validUntil: null, company: COMPANY });
     const leads = scopeLeads(c, (n) => `$${n}`, " to ");
     expect(leads.map((x) => x.scope)).toEqual(["Flooring", "Stairs"]);
     expect(leads[0].phrase).toMatch(/^\$[\d,]+ to \$[\d,]+ \+ HST$/);
+    // The ranges are still worked out per scope (the page shows them); the messages say none (Albert, 2026-12-15).
     const sms = body(smsMessage(c, TO));
-    expect(sms).toMatch(/Your estimate: flooring \$[\d,]+ to \$[\d,]+ \+ HST, stairs \$[\d,]+ to \$[\d,]+ \+ HST\./);
+    expect(sms).toContain("Your flooring and stairs estimates are ready.");
+    expect(sms).not.toContain("$");
     const mail = emailMessage(c, TO);
-    expect(body(mail)).toMatch(/Flooring \$[\d,]+ – \$[\d,]+ \+ HST · Stairs/);
+    expect(body(mail)).toContain("Flooring and stairs, side by side, ready to view");
+    expect(body(mail)).not.toMatch(/\$\d/);
   });
 
   it("several options in a scope read from the lowest; a measured text names neither (2026-11-22)", () => {

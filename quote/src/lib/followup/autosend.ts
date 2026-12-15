@@ -58,7 +58,7 @@ export function checkDraft(d: { text: string; channel: Channel; subject?: string
   if (d.channel === "email" && t.length > EMAIL_MAX) return `Keep the email under ${EMAIL_MAX} characters.`;
   if (d.channel === "email" && !(d.subject ?? "").trim()) return "An email needs a subject.";
   const a = amountsOk(`${d.subject ?? ""} ${t}`, allowed);
-  if (!a.ok) return `${a.amount} isn't a price on this quote. Use the quote's own total, or leave the price out.`;
+  if (!a.ok) return allowed.length ? `${a.amount} isn't a price on this quote. Use the quote's own total, or leave the price out.` : `Take ${a.amount} out: the price is on their quote page, so the message sends them to the link.`;
   return null;
 }
 
