@@ -21,6 +21,25 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-15",
+    kind: "changed",
+    title: "Quote emails and texts no longer show prices",
+    details: [
+      "When a quote or a preliminary estimate goes out, neither the email nor the text says a price, a range or a total. They name the options and send the customer to their link, where the prices are. The quote number is still in the email.",
+      "The app's follow-up texts and emails can't carry a dollar amount either. A follow-up draft with one won't send until you take it out. On a call you can still talk about the price.",
+      "Once a customer has accepted, the messages show amounts as before: the acceptance email and text, changes, invoices, receipts and payment requests.",
+    ],
+  },
+  {
+    date: "2026-12-15",
+    kind: "removed",
+    title: "Customers can't pick the warranty when they accept",
+    details: [
+      "When a customer accepts on their link, the Installation Labor Warranty is no longer in the list of papers they can tick. The insurance policy and WSIB certificate are still there.",
+      "The warranty goes to a customer only when you send it: Email company files in the ⋯ menu, or Attach company files on the Send card.",
+    ],
+  },
+  {
     date: "2026-12-13",
     kind: "changed",
     title: "Scheduled texts can't go out twice",

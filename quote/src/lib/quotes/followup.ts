@@ -901,14 +901,14 @@ async function sendable(quoteRecordId: string, seen: string): Promise<{ c: Curre
   if (!c.contactId) return "No GHL contact on this quote, so nothing can be sent from here.";
   if (!makeConfigured()) return "Make isn't switched on here, so the app can't send.";
   const [q, v] = await Promise.all([getRecord(T.quotes, quoteRecordId), getRecord(T.versions, c.version.id)]);
-  const opts = await listByIds(T.options, ids(v.fields[VERSION.options]), [OPTION.total, OPTION.recommended, OPTION.notOffered, OPTION.scope, OPTION.part, OPTION.sortOrder]).catch(() => []);
-  const money = opts.filter((o) => o.fields[OPTION.notOffered] !== true).map((o) => num(o.fields[OPTION.total])).filter((n): n is number => n != null);
-  const offer = offerValue(opts.map((o) => ({ id: o.id, total: num(o.fields[OPTION.total]), recommended: o.fields[OPTION.recommended] === true, notOffered: o.fields[OPTION.notOffered] === true, part: str(o.fields[OPTION.part]), scope: str(o.fields[OPTION.scope]), sortOrder: num(o.fields[OPTION.sortOrder]) })));
   return {
     c,
     phone: Boolean(str(q.fields[QUOTE.phone])),
     email: Boolean(str(q.fields[QUOTE.email])),
-    allowed: [...money, ...(offer ? [offer.low, offer.high, offer.likely] : [])],
+    // No dollar amount in a follow-up text or email (Albert, 2026-12-15: "only clicking the link will give the numbers";
+    // vault `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`): every quote followed up is not yet accepted,
+    // so nothing is allowed and `checkDraft()` turns away any amount. The totals still feed the brief and the call points.
+    allowed: [],
     sentAt: str(v.fields[VERSION.sentAt]) ?? new Date().toISOString(),
     senderEmail: str(v.fields[VERSION.sentBy]),
   };

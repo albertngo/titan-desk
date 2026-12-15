@@ -91,6 +91,19 @@ export function readKinds(raw: unknown): string[] {
   return [...new Set(raw.filter((k): k is string => typeof k === "string" && /^[a-z0-9-]{1,80}$/.test(k)))].slice(0, 12);
 }
 
+/**
+ * Never offered at Accept (Albert, 2026-12-15: "Id actually not want the warranty to send out automatically. keep it
+ * private until asked for"; vault `05_decisions/2026-12-15-warranty-off-accept-page`). The warranty goes to a customer
+ * only when staff send it, from the ⋯ menu's popup or the Send card. Both the Accept page's list and the server that
+ * attaches what the customer ticked go through `offeredAtAccept()`, so a hand-made request can't ask for it either.
+ */
+export const NOT_AT_ACCEPT: readonly string[] = ["warranty"];
+
+/** The kinds a customer may have at Accept: anything asked for minus `NOT_AT_ACCEPT`. */
+export function offeredAtAccept(kinds: readonly string[]): string[] {
+  return kinds.filter((k) => !NOT_AT_ACCEPT.includes(k));
+}
+
 /** The live documents for the kinds asked for, in menu order; a kind no longer offered is dropped. */
 export function docsFor(docs: readonly LiveDoc[], kinds: readonly string[]): LiveDoc[] {
   return docs.filter((d) => kinds.includes(d.kind));

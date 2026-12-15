@@ -6,8 +6,7 @@ import { linkProblems } from "@/lib/editor/links";
 import { MATERIAL_PURPOSE, paidOnCompletion, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
 import type { Acceptance } from "@/lib/accept/plan";
 import { CHANGE_ACCEPTED_WORDS, changeWords as changeLine, paidLeft } from "@/lib/change/diff";
-import { bundleEmailLine } from "@/lib/pricing/bundle";
-import { offeredBundle, addDays, dollars, hstOf, hstRow, isIsoDate, isRange, isSplit, scopeLeads, scopeOf, leadPrice, longDate, offersPdf, optionSchedule, rangeText, rangeWhy, stageNote, stagesOf, type CopyOption, type CopyStage, type CustomerCopy, optionEntries } from "./copy";
+import { offeredBundle, addDays, isIsoDate, isRange, isSplit, scopeOf, longDate, offersPdf, optionSchedule, rangeWhy, stageNote, stagesOf, type CopyOption, type CopyStage, type CustomerCopy, optionEntries } from "./copy";
 import { copyKind, kindPhrase } from "./summary";
 
 /**
@@ -306,47 +305,19 @@ function button(label: string, href: string, primary = true): string {
 }
 
 /**
- * One option as a card in a cream tray: a title and the total set large, nothing else (Albert,
- * 2026-10-31: "in the email I just want them to actually go into the link to see it"). What it
- * includes, the materials and the payment schedule are on the quote page; the line under the total
- * says so. Before then the card listed each line with its quantity and the timing.
+ * One option as a card in a cream tray: its title and where to find the rest, no price (Albert, 2026-12-15: "only
+ * clicking the link will give the numbers. This will ensure they have to open it to see the quote"; vault
+ * `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`). From 2026-10-31 the card set the total large; before
+ * then it listed each line with its quantity and the timing.
  */
 function optionCard(o: CopyOption, copy: CustomerCopy): string {
   const prelim = copy.basis === "Preliminary";
   const title = prelim ? "Your estimate" : "Your quote";
-  const r = o.range;
-  const totalLabel = r ? "Estimated range" : o.floorings ? "From" : prelim ? "Rough total" : "Total";
-  // Before HST, set large, with the HST and the with-HST total as two quiet lines under it (2026-10-24).
-  const lead = leadPrice(copy, o.totals);
-  const tax = hstRow(copy, o.totals);
-  const small = (label: string, amount: string) =>
-    `<tr><td style="padding:3px 0 0;font-family:${SANS};font-size:13px;color:${C.muted};">${label}</td><td align="right" style="padding:3px 0 0;font-family:${SANS};font-size:13px;color:${C.muted};white-space:nowrap;">${amount}</td></tr>`;
-  // A range has no exact HST to show (2026-10-27): only the range with HST in it.
-  const after = r ? small("With HST", rangeText(r.lowWithHst, r.highWithHst)) : tax.amount !== null ? small(esc(tax.label), cad.format(tax.amount)) + small("With HST", cad.format(o.totals.total)) : "";
-  const breakdown = lead.addsHst && tax.amount !== null
-    ? `<tr><td colspan="2" style="padding:10px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${C.hair};">` +
-      `<tr><td colspan="2" style="height:6px;line-height:6px;font-size:1px;">&nbsp;</td></tr>` +
-      after +
-      `</table></td></tr>`
-    : "";
-  // "+ HST" sits beside the number; the line under the label speaks only when it has something to add.
-  const label = `${totalLabel}${lead.addsHst && hstOf(copy, o.totals) ? "" : `<br><span style="font-size:12px;letter-spacing:0;text-transform:none;">${lead.addsHst ? "HST on materials only" : "before HST"}</span>`}`;
-  const plus = lead.addsHst ? `<span style="font-family:${SANS};font-size:14px;color:${C.muted};white-space:nowrap;"> + HST</span>` : "";
-  const labelStyle = `font-family:${SANS};font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};`;
-  // A range is two figures, so it sits under its label rather than beside it, and breaks only between the two on a phone.
-  const figure = r
-    ? `<tr><td colspan="2" style="${labelStyle}">${label}</td></tr>` +
-      `<tr><td colspan="2" class="total" style="padding:6px 0 0;font-family:${SERIF};font-size:30px;line-height:1.25;color:${C.ink};"><span style="white-space:nowrap;">${dollars(r.low)} &ndash;</span> <span style="white-space:nowrap;">${dollars(r.high)}</span>${plus}</td></tr>`
-    : `<tr><td style="${labelStyle}">${label}</td>` +
-      `<td align="right" class="total" style="font-family:${SERIF};font-size:30px;color:${C.ink};"><span style="white-space:nowrap;">${cad.format(lead.amount)}</span>${plus}</td></tr>`;
   return (
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.wash};border-radius:18px;"><tr><td style="padding:8px;">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.card};border:1px solid ${C.hair};border-radius:12px;">` +
-    `<tr><td style="padding:22px 24px 6px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
-    `<td style="font-family:${SERIF};font-size:20px;color:${C.ink};">${title}${flooringsTag(o)}</td></tr></table></td></tr>` +
-    `<tr><td style="padding:12px 24px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
-    `${figure}${breakdown}</table></td></tr>` +
-    `<tr><td style="padding:14px 24px 20px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};">${ON_PAGE("What&rsquo;s included")}</td></tr>` +
+    `<tr><td style="padding:22px 24px 6px;font-family:${SERIF};font-size:20px;color:${C.ink};">${title}${flooringsTag(o)}</td></tr>` +
+    `<tr><td style="padding:8px 24px 20px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};">${ON_PAGE(prelim ? "Your price range, what&rsquo;s included" : "Your price, what&rsquo;s included")}</td></tr>` +
     `</table></td></tr></table>`
   );
 }
@@ -387,30 +358,15 @@ const flooringsTag = (o: CopyOption) =>
 /** The line under the email's prices that sends the customer to the page for the rest (2026-10-31). */
 const ON_PAGE = (what: string) => `${what}, the materials and the payment schedule are on your quote page.`;
 
-/** Two or more options (three or more 2026-10-24, two since 2026-10-31): one card listing each option's name and its price before HST. */
+/** Two or more options (from two since 2026-10-31): one card listing each option's name, no prices (2026-12-15: the prices are at the link). */
 function optionList(copy: CustomerCopy): string {
-  const prelim = copy.basis === "Preliminary";
   const rows = copy.options
     .map((o, i) => {
-      const lead = leadPrice(copy, o.totals);
-      const price = o.range ? `${dollars(o.range.low)} &ndash; ${dollars(o.range.high)}` : `${o.floorings ? "from " : ""}${cad.format(lead.amount)}`;
       const badge = o.recommended
         ? ` <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:${C.cream};font-family:${SANS};font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:${C.accentDeep};font-weight:600;vertical-align:2px;">Recommended</span>`
         : "";
       const name = `<span style="color:${C.muted};font-size:13px;">${isSplit(copy) ? `${scopeOf(o)} &middot; ` : ""}Option ${i + 1}</span><br>${esc(o.name)}${badge}${flooringsTag(o)}`;
-      // A range is two figures: it goes under the name, so a phone never squeezes the name into a narrow column (2026-10-31).
-      if (o.range)
-        return (
-          `<tr><td colspan="2" style="padding:13px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};">${name}<br>` +
-          `<span style="display:inline-block;padding-top:6px;font-family:${SERIF};font-size:20px;color:${C.ink};white-space:nowrap;">${price}</span>` +
-          `<span style="font-family:${SANS};font-size:12px;color:${C.muted};"> ${esc(lead.tag)}</span></td></tr>`
-        );
-      return (
-        `<tr><td style="padding:13px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};">${name}</td>` +
-        `<td align="right" valign="bottom" style="padding:13px 0;border-bottom:1px solid ${C.hair};white-space:nowrap;">` +
-        `<span style="font-family:${SERIF};font-size:20px;color:${C.ink};">${price}</span>` +
-        `<span style="font-family:${SANS};font-size:12px;color:${C.muted};"> ${esc(lead.tag)}</span></td></tr>`
-      );
+      return `<tr><td style="padding:13px 0;border-bottom:1px solid ${C.hair};font-family:${SANS};font-size:15px;color:${C.ink};">${name}</td></tr>`;
     })
     .join("");
   return (
@@ -418,7 +374,7 @@ function optionList(copy: CustomerCopy): string {
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.card};border:1px solid ${C.hair};border-radius:12px;">` +
     `<tr><td style="padding:22px 24px 4px;font-family:${SERIF};font-size:20px;color:${C.ink};">Your ${copy.options.length} options</td></tr>` +
     `<tr><td style="padding:0 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table></td></tr>` +
-    `<tr><td style="padding:14px 24px 20px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};">${isRange(copy) ? "Estimated ranges. " : prelim ? "Rough prices. " : ""}${ON_PAGE("What each option includes")}</td></tr>` +
+    `<tr><td style="padding:14px 24px 20px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};">${ON_PAGE(`${isRange(copy) ? "Each option&rsquo;s price range" : "Each option&rsquo;s price"}, what it includes`)}</td></tr>` +
     `</table></td></tr></table>`
   );
 }
@@ -529,51 +485,45 @@ export function emailMessage(
   const what = phrase.replace(/ quote$/, "");
   const noun = prelim ? "estimate" : "quote";
   const subject = `Your ${prelim ? `${what} estimate` : phrase} ${copy.quoteNumber} from ${copy.company.name}`;
-  // Every amount leads before HST (2026-10-24); with several options, the lowest.
-  const leads = copy.options.map((o) => leadPrice(copy, o.totals));
-  const low = leads.reduce((a, b) => (b.amount < a.amount ? b : a));
-  // A preliminary's range (2026-10-27): its low end for "from", the whole range for one option.
-  const ranged = isRange(copy);
-  const r0 = copy.options[0].range;
-  const lowEnd = ranged ? Math.min(...copy.options.map((o) => o.range?.low ?? leadPrice(copy, o.totals).amount)) : low.amount;
-  // Flooring and stairs (2026-10-28): each scope's price on its own, never one "from" across both.
+  // No price anywhere in the email before the customer accepts (Albert, 2026-12-15: "can you take out any sms or email
+  // that shows the quote number directly? only clicking the link will give the numbers"; preliminaries too, and the
+  // quote number Q-1234 stays; vault `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`). The preheader
+  // (the line an inbox shows under the subject), the intro, the cards and the bundle line all send them to the page.
+  // A measured quote's preheader already named no price (2026-11-22).
   const split = isSplit(copy);
-  // A measured quote's preheader (the line an inbox shows under the subject) names no price (Albert, 2026-11-22),
-  // like its text: the price is inside, so the customer opens the quote page.
   const until = copy.validUntil ? ` · good until ${longDate(copy.validUntil)}` : "";
-  const preheader = !prelim
-    ? `${split ? "Flooring and stairs, side by side" : several ? `${copy.options.length} options, side by side` : "Your price and payment schedule"}, ready to view${until}`
-    : split
-    ? `${scopeLeads(copy, (n) => cad.format(n)).map((x) => `${x.scope} ${x.phrase}`).join(" · ")}${copy.validUntil ? ` · good until ${longDate(copy.validUntil)}` : ""}`
+  const preheader = split
+    ? `Flooring and stairs, side by side, ready to view${until}`
     : several
-    ? `${copy.options.length} options to look at, from as low as ${ranged ? dollars(lowEnd) : cad.format(lowEnd)} ${low.tag}${copy.validUntil ? ` · good until ${longDate(copy.validUntil)}` : ""}`
-    : r0
-      ? `Estimated range ${rangeText(r0.low, r0.high)} ${leads[0].tag}`
-      : `${prelim ? "Rough total" : "Total"} ${cad.format(leads[0].amount)} ${leads[0].tag}${copy.validUntil ? ` · good until ${longDate(copy.validUntil)}` : ""}`;
+    ? `${copy.options.length} options, side by side, ready to view${until}`
+    : prelim
+    ? `Your ${isRange(copy) ? "price range" : "rough price"}, ready to view${until}`
+    : `Your price and payment schedule, ready to view${until}`;
 
   const headline = `${hi ? `Hi ${esc(hi)}, your` : "Your"} ${esc(what === "quote" ? "" : what).trim()} ${noun} is ready.`.replace(/\s+/g, " ");
   // A preliminary always goes before anyone has measured (Albert, 2026-10-27: a preliminary is solely a
   // quote before a visit or measurement; one sent after a measure is a measured quote), so it opens
   // generically. The "we've been to the home" switch (2026-10-24) is gone. Since 2026-10-27 it is a range.
   // Several options (2026-10-31): the count and the lowest price, so the customer opens the page to compare.
-  const lowest = `${ranged ? dollars(lowEnd) : cad.format(lowEnd)} ${esc(low.tag)}`;
-  const intro = prelim && several && !split
-    ? `Thanks for telling us about your project. ${severalWords(copy.options.length, lowest)}, based on what you&rsquo;ve described. ${ranged ? `${esc(rangeWhy(copy))} ` : ""}Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
-    : prelim && ranged
-    ? `Thanks for telling us about your project. Here is a price range based on what you&rsquo;ve described. ${esc(rangeWhy(copy))} Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
+  const intro = prelim && split
+    ? `Thanks for telling us about your project. Your flooring and stairs estimates are side by side on your quote page, based on what you&rsquo;ve described. Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
+    : prelim && several
+    ? `Thanks for telling us about your project. There are ${copy.options.length} options for you to take a look at, based on what you&rsquo;ve described. ${isRange(copy) ? `${esc(rangeWhy(copy))} ` : ""}Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
+    : prelim && isRange(copy)
+    ? `Thanks for telling us about your project. Your price range is on your quote page, based on what you&rsquo;ve described. ${esc(rangeWhy(copy))} Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
     : prelim
-    ? `Thanks for telling us about your project. Here is a rough number based on what you&rsquo;ve described. Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
+    ? `Thanks for telling us about your project. Your rough price is on your quote page, based on what you&rsquo;ve described. Once you&rsquo;ve picked a material and we&rsquo;ve measured, we confirm the final price.`
     : split
-      ? `Flooring and stairs are quoted side by side: take one option of each, or just one of them. Open the quote to see every detail and the payment schedule.`
+      ? `Flooring and stairs are quoted side by side: take one option of each, or just one of them. Open the quote to see your price, every detail and the payment schedule.`
     : several
-      ? `${severalWords(copy.options.length, lowest)}. Open the quote to see every detail and the payment schedule.`
-      : `Everything we talked about is in the quote, with the payment schedule. Open it to see the detail.`;
+      ? `There are ${copy.options.length} options for you to take a look at. Open the quote to see each price, every detail and the payment schedule.`
+      : `Everything we talked about is in the quote, with your price and the payment schedule. Open it to see the detail.`;
 
-  // Albert, 2026-10-31: the email gives the price and sends them to the page for the rest. Several options:
-  // one list of names and prices (from three since 2026-10-24, from two since 2026-10-31); one option: its price.
+  // Several options: one list of their names (from two since 2026-10-31); one option: a card. No prices since 2026-12-15.
   const cards = row(several ? optionList(copy) : optionCard(copy.options[0], copy), "0 40px 16px");
-  // The bundle discount's one line under the cards (Albert, 2026-11-30: "Yes"); the text message carries none.
-  const bundleLine = prelim ? null : bundleEmailLine(offeredBundle(sent));
+  // The bundle discount's one line under the cards (Albert, 2026-11-30: "Yes"), without its dollars since 2026-12-15:
+  // the amount is on the page. The text message carries none.
+  const bundleLine = prelim || !offeredBundle(sent) ? null : "Doing more than one area with us? Your quote page shows what you save when you choose two or more together.";
   // The PDF is never attached (Albert, 2026-10-27): an attachment is a copy we can never see opened. When the
   // sender offers it, it is downloaded from the quote page; otherwise the page has no PDF and the email says nothing.
   const under = [
@@ -713,40 +663,27 @@ export function smsMessage(sent: CustomerCopy, to: { contactId: string; firstNam
   const several = copy.options.length > 1;
   const kind = kindPhrase(copyKind(copy), false).replace(/ quote$/, "");
   const whoFrom = sender?.firstName ? `it's ${sender.firstName} from ${copy.company.name}` : `it's ${copy.company.name}`;
-  // Every amount before HST, "+ HST" after it (2026-10-24); with several options, the lowest (lowestLead, below).
-  const leads = copy.options.map((o) => leadPrice(copy, o.totals));
-  const money = (n: number) => (Number.isInteger(n) ? `$${n.toLocaleString("en-CA")}` : cad.format(n));
   const first = hi ? `Hi ${hi}, ${whoFrom}.` : `Hi, ${whoFrom}.`;
   // Layout (Albert, 2026-10-24): the news, a blank line, "See the full details here:" with the link on
   // its own line, a blank line, how to reply. No phone number: the reply goes to the same thread.
-  const r0 = copy.options[0].range;
-  // Flooring and stairs (2026-10-28): each scope's price on its own, " to " for a range (GSM-7).
   const split = isSplit(copy);
-  const scopeWords = scopeLeads(copy, money, " to ").map((x) => `${x.scope.toLowerCase()} ${x.phrase}`).join(", ");
-  const lowest = lowestLead(copy);
-  const fromWords = severalWords(copy.options.length, `${money(lowest.amount)} ${lowest.tag}`);
-  const what = prelim && split
-    ? `Thanks for telling us about your project. Your estimate: ${scopeWords}.`
-    : prelim && several
-    ? `Thanks for telling us about your project. ${fromWords}.`
-    : prelim
-    ? r0
-      ? // A range (2026-10-27), with " to ": an en dash is not GSM-7.
-        `Thanks for telling us about your project. Your ${kind === "quote" ? "" : `${kind} `}estimate is ${rangeText(r0.low, r0.high, " to ")} ${leads[0].tag}.`
-      : `Thanks for telling us about your project. Your rough ${kind === "quote" ? "" : `${kind} `}estimate is ${money(leads[0].amount)} ${leads[0].tag}.`
-    : // A measured quote's text never states a price (Albert, 2026-11-22): the price is behind the link, so the
-      // customer opens the page, the open is tracked and the next-day call follows (src/lib/followup/plan.ts).
-      `Your ${kind === "quote" ? "" : `${kind} `}quote is ready${several && !split ? `, with ${copy.options.length} options side by side` : ""}${copy.validUntil ? `, good until ${shortDate(copy.validUntil)}` : ""}.`;
+  const k = kind === "quote" ? "" : `${kind} `;
+  // No price in the text before acceptance (Albert, 2026-12-15: "only clicking the link will give the numbers", "The
+  // sms can include numbers if it is already accepted"; preliminaries too; vault
+  // `05_decisions/2026-12-15-no-prices-in-messages-before-acceptance`). A measured quote's text already named none
+  // (2026-11-22): the customer opens the page, the open is tracked and the next-day call follows.
+  const what = prelim
+    ? `Thanks for telling us about your project. Your ${split ? "flooring and stairs estimates are" : several ? `${copy.options.length} options are` : `${k}estimate is`} ready${copy.validUntil ? `, good until ${shortDate(copy.validUntil)}` : ""}.`
+    : `Your ${k}quote is ready${several && !split ? `, with ${copy.options.length} options side by side` : ""}${copy.validUntil ? `, good until ${shortDate(copy.validUntil)}` : ""}.`;
   const close = prelim
     ? several && !split
       ? `Each option shows its ${isRange(copy) ? "price range" : "rough price"}. Any questions, just reply.`
-      : r0 || (split && isRange(copy))
-      ? "The final price should land in that range. Any questions, just reply."
-      : "We confirm the price once we've measured. Any questions, just reply."
+      : "We confirm the final price once we've measured. Any questions, just reply."
     : several
       ? "Reply here with the one you'd like, or with any questions."
       : "Reply here if anything needs changing.";
-  const lead = prelim ? "See the full details here:" : "See your price and the full details here:";
+  // Short on a preliminary so the text stays within two segments (306 characters, 2026-10-24).
+  const lead = prelim ? "See your estimate here:" : "See your price and the full details here:";
   return { type: "SMS", contactId: to.contactId, message: `${first} ${what}\n\n${lead}\n${to.link}\n\n${close}` };
 }
 
@@ -756,12 +693,6 @@ export function smsMessage(sent: CustomerCopy, to: { contactId: string; firstNam
  */
 export function severalWords(count: number, lowest: string): string {
   return `There are ${count} options for you to take a look at, from as low as ${lowest}`;
-}
-
-/** The lowest price any option leads with: a range's low end, else its price before HST. */
-function lowestLead(copy: CustomerCopy): { amount: number; tag: string; ranged: boolean } {
-  const all = copy.options.map((o) => ({ amount: o.range?.low ?? leadPrice(copy, o.totals).amount, tag: leadPrice(copy, o.totals).tag, ranged: !!o.range }));
-  return all.reduce((a, b) => (b.amount < a.amount ? b : a));
 }
 
 /** "Nov 21" for a text. */
