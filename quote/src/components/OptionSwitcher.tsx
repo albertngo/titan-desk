@@ -111,57 +111,65 @@ export function OptionSwitcher({
     pick(to, true);
   };
 
+  const several = tabs.length > 1;
+  const anyHst = tabs.some((t) => t.withHst);
+  const anyBlurb = tabs.some((t) => t.blurb);
+  const rows = 3 + (anyHst ? 1 : 0) + (anyBlurb ? 1 : 0);
+
   return (
     // One framed section per group (Albert, 2026-10-31: "more like a header and more obvious… more of a border, so
     // that you can visually see what the options are"): a header band, the option buttons, and the details, all
     // inside the same border, so it is plain which options and which details belong together.
-    <section className="cq-switch" aria-labelledby={`${id}-h`}>
+    <section className={`cq-switch${several ? "" : " single"}`} aria-labelledby={`${id}-h`}>
       <header className="cq-switch-h">
         <h2 id={`${id}-h`}>{heading}</h2>
         <p className="cq-switch-hint">{tabs.length > 1 ? `${tabs.length} to compare. Tap one to see everything it includes.` : "What it includes is below."}</p>
       </header>
       {/* Compare first (Albert, 2026-12-16, "try C"): the options as columns of one table on a PC, under row names, and
-          stacked cards on a phone. Each column is still the tab that shows that option's details below. */}
-      <div ref={row} className="cq-tabs cq-cmp" role="tablist" aria-label={label} style={{ "--n": tabs.length } as React.CSSProperties}>
-        <div className="cq-cmp-k" aria-hidden>
-          <span />
-          <span>Price</span>
-          <span>{tabs.some((t) => t.withHst) ? "With HST" : ""}</span>
-          <span>{tabs.some((t) => t.blurb) ? "What it is" : ""}</span>
-          <span />
-        </div>
-        {tabs.map((t, k) => (
-          <button
-            key={t.no}
-            ref={(el) => {
-              buttons.current[k] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-t${k}`}
-            aria-selected={k === on}
-            aria-controls={`${id}-p${k}`}
-            tabIndex={k === on ? 0 : -1}
-            className={`cq-tab${k === on ? " on" : ""}`}
-            onClick={() => pick(k)}
-            onKeyDown={(e) => onKey(e, k)}
-          >
-            <span className="hd">
-              <span className="top">
-                <span className="no">Option {t.no}</span>
-                {t.recommended && <span className="rec">Recommended</span>}
+          stacked cards on a phone. Each column is still the tab that shows that option's details below. A row nobody
+          fills is left out, and a lone option gets no table at all (Albert, same day: "when its just one option"). */}
+      {several && (
+        <div ref={row} className="cq-tabs cq-cmp" role="tablist" aria-label={label} style={{ "--n": tabs.length, "--rows": rows } as React.CSSProperties}>
+          <div className="cq-cmp-k" aria-hidden>
+            <span />
+            <span>Price</span>
+            {anyHst && <span>With HST</span>}
+            {anyBlurb && <span>What it is</span>}
+            <span />
+          </div>
+          {tabs.map((t, k) => (
+            <button
+              key={t.no}
+              ref={(el) => {
+                buttons.current[k] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`${id}-t${k}`}
+              aria-selected={k === on}
+              aria-controls={`${id}-p${k}`}
+              tabIndex={k === on ? 0 : -1}
+              className={`cq-tab${k === on ? " on" : ""}`}
+              onClick={() => pick(k)}
+              onKeyDown={(e) => onKey(e, k)}
+            >
+              <span className="hd">
+                <span className="top">
+                  <span className="no">Option {t.no}</span>
+                  {t.recommended && <span className="rec">Recommended</span>}
+                </span>
+                <span className="nm">{t.name}</span>
               </span>
-              <span className="nm">{t.name}</span>
-            </span>
-            <span className="prr">
-              <span className="pr">{t.price}</span> <span className="tg">{t.tag}</span>
-            </span>
-            <span className="wh">{t.withHst ? <><span className="wk">With HST </span>{t.withHst}</> : null}</span>
-            <span className="ds">{t.blurb ?? ""}</span>
-            <span className="go">{k === on ? "Showing below" : "See what it includes"}</span>
-          </button>
-        ))}
-      </div>
+              <span className="prr">
+                <span className="pr">{t.price}</span> <span className="tg">{t.tag}</span>
+              </span>
+              {anyHst && <span className="wh">{t.withHst ?? ""}</span>}
+              {anyBlurb && <span className="ds">{t.blurb ?? ""}</span>}
+              <span className="go">{k === on ? "Showing below" : "See what it includes"}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {panels.map((p, k) => (
         <div key={k} role="tabpanel" id={`${id}-p${k}`} aria-labelledby={`${id}-t${k}`} className={`cq-panel${k === on ? " on" : ""}`} data-from={k === on && from ? from : undefined}>
           {p}
