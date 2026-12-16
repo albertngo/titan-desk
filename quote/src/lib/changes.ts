@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-16",
+    kind: "changed",
+    title: "The first-day text goes the day before, at about 2 pm",
+    details: [
+      "The customer's \"what to expect\" text now goes the day before their job starts, at about 2 pm, instead of at 8 am on the day. It says \"Tomorrow is the first day of your flooring project\", and on a plan of 3 or more payments, that the second payment is due by the end of tomorrow. Everything else in it is the same.",
+      "It goes every day of the week, so a Monday start gets it Sunday afternoon. If the start date is set too late for that (after 7 pm the day before, or on the day), it still goes the morning of, from 8 am, saying \"Today\". Once per job, as before.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     kind: "fixed",
     title: "Edits on a change move the price again",
     details: [
