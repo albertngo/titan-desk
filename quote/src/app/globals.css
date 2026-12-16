@@ -2589,6 +2589,117 @@ table.items tr.priv-ban-row td { padding: 6px 12px 8px; background: #f4f5f7; }
 }
 @media print { .cq .cq-signoff { display: none; } }
 
+/* ---------- Condensed (2026-12-16, Albert picked "A · Tighter") ----------
+   The same page with less air, on PC and phone: a shorter header with the address and dates on one line, each option
+   as one card (what it is, what's included, price) split by rules instead of three cards, slimmer rows and section
+   bands, a smaller price, and on a phone the option buttons in one row that swipes sideways. Nothing is hidden. */
+.cq { --cq-w: 860px; }
+.cq .cq-head { padding: 16px 24px 0; }
+.cq .cq-main { padding-top: 8px; gap: 12px; }
+.cq .cq-hero { padding: 4px 0 0; }
+.cq .cq-hero h1 { font-size: 30px; line-height: 38px; margin-top: 2px; }
+.cq .cq-site, .cq .cq-meta { display: inline-flex; margin: 4px 20px 0 0; font-size: 15px; vertical-align: baseline; }
+.cq .cq-meta { gap: 20px; }
+.cq .cq-meta div { display: flex; gap: 6px; align-items: baseline; }
+.cq .cq-meta dt { font-size: 14px; }
+.cq .cq-prelim { margin-top: 12px; }
+.cq .cq-lump { margin-top: 8px; }
+.cq .cq-switch { gap: 10px; padding-bottom: 12px; }
+.cq .cq-switch-h { padding: 10px 16px; }
+.cq .cq-switch-h h2 { font-size: 20px; line-height: 28px; }
+.cq .cq-switch-hint { display: none; }
+.cq .cq-tab, .cq .cq-tab.on { padding: 10px 12px; gap: 0; }
+.cq .cq-tab .nm { font-size: 14.5px; -webkit-line-clamp: 1; }
+.cq .cq-tab .pr { font-size: 20px; line-height: 26px; margin-top: 2px; }
+.cq .cq-panel.on { margin-top: 4px; padding-top: 10px; }
+/* One card per option. */
+.cq .cq-opt { gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(31, 27, 22, .04); }
+.cq .cq-opt > .cq-card { border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; }
+.cq .cq-opt > .cq-card:first-child { border-top: 0; }
+.cq .cq-opt-head { padding: 14px 20px; }
+.cq .cq-opt h2 { font-size: 21px; line-height: 28px; }
+.cq .cq-num { margin-bottom: 0; }
+.cq .cq-rec { top: 14px; right: 20px; }
+.cq .cq-opt-head p { margin-top: 2px; font-size: 15px; line-height: 22px; }
+.cq .cq-bh { padding: 12px 20px 6px; font-size: 17px; line-height: 24px; }
+.cq .cq-part-h { padding: 10px 20px 4px; }
+.cq .cq-part-d { padding: 0 20px 8px; }
+.cq .cq-sec h3 { padding: 4px 20px; font-size: 14px; }
+.cq .cq-li { padding: 7px 20px; }
+.cq .cq-li .sub { font-size: 13px; line-height: 18px; }
+.cq .cq-excl { padding: 10px 20px 12px; }
+.cq .cq-price .cq-totals { padding: 4px 20px 14px; gap: 12px; }
+.cq .cq-price .cq-tape { display: none; }
+.cq .cq-totals .total { margin-bottom: 4px; }
+.cq .cq-totals .total dd { font-size: 34px; line-height: 40px; }
+.cq .cq-totals .total.range dd { font-size: 28px; line-height: 34px; }
+.cq .cq-accept { padding-top: 16px; padding-bottom: 16px; }
+.cq .acc-opts label, .cq .acc-adds label { padding: 8px 14px; }
+.cq .cq-signoff { padding-top: 4px; gap: 4px; }
+.cq .cq-signoff img { width: 56px; }
+@media (max-width: 640px) {
+  .cq .cq-head { padding: 12px 16px 0; }
+  .cq .cq-co > div { display: none; }
+  .cq .cq-main { gap: 12px; }
+  .cq .cq-hero { padding-top: 4px; }
+  .cq .cq-hero h1 { font-size: 26px; line-height: 32px; }
+  .cq .cq-site { display: block; margin-right: 0; }
+  .cq .cq-meta { gap: 16px; margin-top: 2px; }
+  .cq .cq-meta dt { display: none; }
+  /* The option buttons in one row; more than two swipe sideways. */
+  .cq .cq-tabs { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; padding-bottom: 4px; }
+  .cq .cq-tab { flex: 0 0 calc(50% - 4px); scroll-snap-align: start; }
+  .cq .cq-tab.on::after { display: none; }
+  .cq .cq-switch-hint { display: block; font-size: 14px; margin-top: 0; }
+  .cq .cq-li { gap: 0 10px; }
+  .cq .cq-totals .total dd { font-size: 32px; line-height: 38px; }
+  .cq .cq-totals .total.range dd { font-size: 26px; line-height: 32px; }
+  /* Accept's option rows: the price under the name, so a long name keeps the full width. */
+  .cq .acc-opts label { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+  .cq .acc-opts .amt { grid-column: 2; font-size: 14px; color: var(--fg-dim); }
+}
+
+/* ---------- Compare first (2026-12-16, Albert: "try C") ----------
+   The option buttons become one comparison: on a PC, a column per option under row names (price, with HST, what it
+   is), each column still the tab that shows its details below; on a phone, stacked cards with the price on the right.
+   The option's own header card is dropped from the details (the table already says it), and Accept names the option
+   taken with a Change link. */
+.cq .cq-cmp { display: grid; grid-template-columns: 112px repeat(var(--n, 2), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 5), auto); column-gap: 8px; row-gap: 0; }
+.cq .cq-cmp-k { grid-column: 1; grid-row: 1 / span var(--rows, 5); display: grid; grid-template-rows: subgrid; font-size: 14px; color: var(--fg-dim); }
+.cq .cq-cmp-k span { padding: 8px 0; border-top: 1px solid var(--line-strong); }
+.cq .cq-cmp-k span:first-child, .cq .cq-cmp-k span:last-child { border-top: 0; }
+.cq .cq-cmp .cq-tab, .cq .cq-cmp .cq-tab.on { grid-row: 1 / span var(--rows, 5); display: grid; grid-template-rows: subgrid; gap: 0; padding: 0; align-content: stretch; }
+.cq .cq-cmp .cq-tab > span { padding: 8px 12px; border-top: 1px solid var(--line); min-width: 0; }
+.cq .cq-cmp .cq-tab > span:first-child { border-top: 0; padding-top: 10px; }
+.cq .cq-cmp .cq-tab .hd { display: grid; gap: 2px; align-content: start; }
+.cq .cq-cmp .cq-tab .nm { -webkit-line-clamp: 2; }
+.cq .cq-cmp .cq-tab .pr { margin-top: 0; }
+.cq .cq-cmp .cq-tab .tg { white-space: nowrap; }
+.cq .cq-cmp .cq-tab .wh { font-size: 15px; font-variant-numeric: tabular-nums; }
+.cq .cq-cmp .cq-tab .ds { font-size: 14px; line-height: 20px; color: var(--fg-dim); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 6px; }
+.cq .cq-cmp .cq-tab .go { font-size: 14px; font-weight: 600; color: var(--navy); padding-bottom: 10px; }
+.cq .cq-cmp .cq-tab.on { background: var(--sky-soft); }
+.cq .cq-cmp .cq-tab.on .go { color: var(--fg-dim); font-weight: 500; }
+.cq .cq-switch:not(.single) .cq-panel .cq-opt-head:not(.joined) { display: none; }
+.cq .cq-switch:not(.single) .cq-panel .cq-opt > .cq-card:nth-child(2) { border-top: 0; }
+.cq .cq-switch.single .cq-panel.on { margin-top: 0; padding-top: 0; border-top: 0; }
+.cq .acc-pick { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 15px; }
+.cq .acc-pick .linkbtn { font-size: 15px; font-weight: 600; color: var(--navy); text-decoration: underline; }
+@media (max-width: 760px) {
+  .cq .cq-cmp { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; overflow: visible; }
+  .cq .cq-cmp-k { display: none; }
+  .cq .cq-cmp .cq-tab, .cq .cq-cmp .cq-tab.on { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; gap: 2px 12px; flex: none; }
+  .cq .cq-cmp .cq-tab > span { padding: 0; border: 0; }
+  .cq .cq-cmp .cq-tab > span:first-child { padding-top: 0; }
+  .cq .cq-cmp .cq-tab .hd { grid-column: 1; grid-row: 1; }
+  .cq .cq-cmp .cq-tab .prr { grid-column: 2; grid-row: 1; display: grid; justify-items: end; text-align: right; }
+  .cq .cq-cmp .cq-tab .wh { display: none; }
+  .cq .cq-cmp .cq-tab .ds { grid-column: 1 / -1; -webkit-line-clamp: 3; padding: 0; }
+  .cq .cq-cmp .cq-tab .ds:empty { display: none; }
+  .cq .cq-cmp .cq-tab .go { grid-column: 1 / -1; font-size: 14px; padding: 2px 0 0; }
+  .cq .cq-cmp .cq-tab.on::after { display: none; }
+}
+
 /* ---------- Staff screens, unslopped (2026-11-07, Albert: "navy, yes make accept secondary … merge") ----------
    On top of option C, which stays the layout (2026-11-01). Navy, the logo's blue, replaces RiderBlue as the one
    accent; Inter everywhere, the mascot and a PT Serif wordmark in the top bar, no display face. Colour only for
