@@ -23,7 +23,7 @@ import { refreshFromGhl } from "./refresh";
 import { officeEmail, pickSender } from "./send";
 import { projectFacts, projectRowsSince, projectStatusOn } from "@/lib/notion/projectStatus";
 import { followUpKeyOk } from "./followup";
-import { buildingOf, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
+import { buildingOf, dayBeforeWindow, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
 import { torontoDay } from "./group";
 import { ids, str } from "./values";
 
@@ -218,16 +218,19 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
   const now = new Date();
   const st = await settings();
   if (!st.autoPaymentReminders) return { ok: true, sent: 0, notes: ["Automatic payment reminders are off (Settings)."] };
-  // The first-day text goes from 8 am to noon, every day (2026-12-01); the deposit reminder 9 am to 7 pm, Monday to Saturday.
+  // The first-day text goes the day before, 2 pm to 7 pm, every day (2026-12-16), or as a catch-up on the morning of, 8 am to
+  // noon (2026-12-01); the deposit reminder 9 am to 7 pm, Monday to Saturday.
+  const eve = dayBeforeWindow(now);
   const morning = dayOneWindow(now);
   const daytime = reminderWindow(now);
-  if (!morning && !daytime) return { ok: true, sent: 0, notes: ["Outside 8 am to 7 pm (Toronto)."] };
+  if (!eve && !morning && !daytime) return { ok: true, sent: 0, notes: ["Outside 8 am to 7 pm (Toronto)."] };
   const office = officeEmail();
   const etransfer = etransferEmail();
   if (!office || !etransfer) return { ok: true, sent: 0, notes: ["The office email or the e-transfer address isn't set, so reminders can't go."] };
   if (!paymentsReaderOn() || !projectStatusOn()) return { ok: true, sent: 0, notes: ["Notion projects or payments aren't readable here."] };
   const live = st.paymentRequestsLive;
   const today = torontoDay(now);
+  const tomorrow = torontoDay(new Date(now.getTime() + 86_400_000));
 
   const quotes = await listRecords(T.quotes, { fields: [QUOTE.notionProjectUrl, QUOTE.paymentRequests, QUOTE.projectNumber, QUOTE.ghlContactId, QUOTE.firstName, QUOTE.lastName, QUOTE.displayName, QUOTE.quoteNumber, QUOTE.contractVersion, QUOTE.contract, QUOTE.notes, QUOTE.siteAddress, QUOTE.buildingType] });
   const linked = quotes.flatMap((q) => {
@@ -249,6 +252,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
     const r = rows.get(page);
     if (!r || (r.end && r.end < today)) return false;
     if (r.start && r.start <= today) return morning && r.start === today;
+    if (eve && r.start === tomorrow) return true;
     if (!daytime) return false;
     const sinceAccepted = acceptedOn ? daysBetween(acceptedOn, today) : null;
     const toStart = r.start ? daysBetween(today, r.start) : null;
@@ -278,7 +282,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
     const plan = planProgress(c.contract.stages.map((x) => ({ label: x.label, when: x.when, pay: x.pay, amount: x.amount })), c.contract.totals.total, paid, depositStages);
     const list = parseRequests(str(q.fields[QUOTE.paymentRequests]));
     // The first-day text replaces the second-payment and "have the final ready" reminders (2026-12-01).
-    const dayOne = morning && dayOneDue(row, list, today, live);
+    const dayOne = morning && dayOneDue(row, list, today, live) ? "today" : eve && dayOneDue(row, list, tomorrow, live) ? "tomorrow" : null;
     if (!dayOne && !(daytime && depositReminderFor(row, plan, acceptedOn, list, today, live))) continue;
     const name = str(q.fields[QUOTE.displayName]) ?? ([str(q.fields[QUOTE.firstName]), str(q.fields[QUOTE.lastName])].filter(Boolean).join(" ") || str(q.fields[QUOTE.quoteNumber]) || "a customer");
     const contactId = str(q.fields[QUOTE.ghlContactId]);
@@ -306,7 +310,7 @@ export async function runPaymentReminders(key: string | null): Promise<ReminderR
       const payment = dayOnePayment(plan, depositStages);
       const pm = row.pm ? { name: row.pm.name, phone: row.pm.phone ?? null } : null;
       try {
-        await sendMessage(fromTheirNumber(dayOneText({ to, company: contractCopy(c.view).company.name, street: str(q.fields[QUOTE.siteAddress]), building: buildingOf(str(q.fields[QUOTE.notes]), str(q.fields[QUOTE.buildingType])), pm, payment, etransfer, testFor: live ? null : name }), number));
+        await sendMessage(fromTheirNumber(dayOneText({ to, company: contractCopy(c.view).company.name, street: str(q.fields[QUOTE.siteAddress]), building: buildingOf(str(q.fields[QUOTE.notes]), str(q.fields[QUOTE.buildingType])), pm, payment, etransfer, when: dayOne, testFor: live ? null : name }), number));
       } catch (e) {
         notes.push(`${name}: the first-day text didn't go: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`);
         continue;

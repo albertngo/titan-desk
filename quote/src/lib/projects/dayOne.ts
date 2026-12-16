@@ -7,27 +7,43 @@ import { onCompletionPlan, type PaymentRequest } from "./request";
  * -day-one-text-details). Pure, no I/O: src/lib/quotes/paymentRequest.ts sends it and logs it. Tested in
  * tests/dayOne.test.ts.
  *
- * - On the first day on site (the Confirmed Start Date), from 8 am (the cron's first run after 8), the customer gets a
- *   goodwill "what to expect today" text, whatever the payments show. It replaces the separate second-payment and
- *   "have the final ready" reminders.
+ * - The day before the first day on site (the Confirmed Start Date), from about 2 pm (the cron's first run after 2), the
+ *   customer gets a goodwill "what to expect tomorrow" text, whatever the payments show (Albert, 2026-12-16: "the day
+ *   before at about 2 pm instead of the morning of"; vault 05_decisions/2026-12-16-day-one-text-day-before-2pm). It
+ *   replaces the separate second-payment and "have the final ready" reminders.
+ * - A start date set too late for that (after 7 pm the day before, or on the day) still gets the "today" text on the
+ *   morning of, from 8 am, as before.
  * - The payment paragraph follows the plan, never the payments: 3 or more installments, the second payment is due by
  *   the end of today (its scheduled amount, "if you've already sent it, please ignore this part"); 2 installments, the
  *   final is due when we finish; Paid on completion, none.
  * - Once per project, a text only, as the office.
  */
 
-/** "8am is good" (Albert, 2026-12-01): from 8 am, and only in the morning, so a start date set later never texts at night. */
+const torontoHour = (now: Date) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(now));
+
+/** "about 2 pm" the day before (Albert, 2026-12-16), until 7 pm so a start date set in the evening never texts at night. */
+export const DAY_BEFORE_HOURS = { from: 14, to: 19 } as const;
+
+/** The morning-of catch-up for a start date set too late for the day before: "8am is good" (Albert, 2026-12-01). */
 export const DAY_ONE_HOURS = { from: 8, to: 12 } as const;
 
+export function dayBeforeWindow(now: Date): boolean {
+  const hour = torontoHour(now);
+  return hour >= DAY_BEFORE_HOURS.from && hour < DAY_BEFORE_HOURS.to;
+}
+
 export function dayOneWindow(now: Date): boolean {
-  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(now));
+  const hour = torontoHour(now);
   return hour >= DAY_ONE_HOURS.from && hour < DAY_ONE_HOURS.to;
 }
 
-/** Due today: the project starts today and this text hasn't gone (a live one counts live sends, a test one tests). */
-export function dayOneDue(p: { start: string | null; end: string | null }, list: PaymentRequest[], today: string, live: boolean): boolean {
-  if (!p.start || p.start !== today) return false;
-  if (p.end && p.end < today) return false;
+/**
+ * Due for `day`: the project starts on `day` (tomorrow for the 2 pm text, today for the morning catch-up) and this text
+ * hasn't gone for it, the day before or the morning of (a live one counts live sends, a test one tests).
+ */
+export function dayOneDue(p: { start: string | null; end: string | null }, list: PaymentRequest[], day: string, live: boolean): boolean {
+  if (!p.start || p.start !== day) return false;
+  if (p.end && p.end < day) return false;
   return !list.some((r) => r.kind === "dayone" && (live ? !r.test : r.test));
 }
 
@@ -70,11 +86,13 @@ export type DayOneInput = {
   pm: { name: string; phone: string | null } | null;
   payment: DayOnePayment;
   etransfer: string;
+  /** "tomorrow" for the 2 pm text the day before; "today" for the morning-of catch-up. */
+  when: "today" | "tomorrow";
   /** While Settings' "Payment requests go to customers" is off: whose job the test is for. */
   testFor: string | null;
 };
 
-/** The text, in Albert's words (2026-12-01; "unless otherwise stated" on the arrival and "close to 10:30 am" for a house, same day). */
+/** The text, in Albert's words (2026-12-01; "unless otherwise stated" on the arrival and "close to 10:30 am" for a house, same day; "Tomorrow" since 2026-12-16). */
 export function dayOneText(i: DayOneInput): Extract<GhlMessage, { type: "SMS" }> {
   const hi = greetingName(i.to.firstName);
   const test = i.testFor ? `[Test for ${i.testFor}] ` : "";
@@ -92,12 +110,12 @@ export function dayOneText(i: DayOneInput): Extract<GhlMessage, { type: "SMS" }>
   const pm = i.pm ? `${i.pm.name} is your project manager${i.pm.phone ? `: ${i.pm.phone}` : ""}.` : null;
   const pay =
     i.payment?.kind === "second"
-      ? `Reminder: your second payment of ${cad.format(i.payment.amount)} is due by the end of today. You can e-transfer it to ${i.etransfer}. If you've already sent it, thank you, and please ignore this part.`
+      ? `Reminder: your second payment of ${cad.format(i.payment.amount)} is due by the end of ${i.when}. You can e-transfer it to ${i.etransfer}. If you've already sent it, thank you, and please ignore this part.`
       : i.payment?.kind === "final"
         ? `Reminder: your final payment of ${cad.format(i.payment.amount)} will be due when we finish.`
         : null;
   const lines = [
-    `${test}${hi ? `Hi ${hi}` : "Hi"}, it's ${i.company}. Today is the first day of your flooring project${where}, and we're looking forward to it! A few things to help the day go smoothly:`,
+    `${test}${hi ? `Hi ${hi}` : "Hi"}, it's ${i.company}. ${i.when === "tomorrow" ? "Tomorrow" : "Today"} is the first day of your flooring project${where}, and we're looking forward to it! A few things to help the day go smoothly:`,
     "",
     `- ${arrive}`,
     ...(driveway ? [`- ${driveway}`] : []),

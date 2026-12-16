@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planProgress } from "@/lib/calc";
-import { buildingOf, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
+import { buildingOf, dayBeforeWindow, dayOneDue, dayOnePayment, dayOneText, dayOneWindow } from "@/lib/projects/dayOne";
 import type { PaymentRequest } from "@/lib/projects/request";
 
 // The first-day text (Albert, 2026-12-01). Invented numbers and names only.
@@ -8,10 +8,26 @@ import type { PaymentRequest } from "@/lib/projects/request";
 const stage = (label: string, amount: number, when = "") => ({ label, when, pay: "etransfer" as const, amount });
 const req = (over: Partial<PaymentRequest>): PaymentRequest => ({ at: "2026-12-02T13:20:00.000Z", by: "app", as: "office", kind: "dayone", amount: 0, email: false, text: true, test: false, auto: true, ...over });
 const to = { contactId: "c1", firstName: "Jane" };
-const base = { to, company: "Example Floors", street: "12 Sample St", pm: { name: "Pat Lee", phone: "(555) 010-0000" }, etransfer: "pay@example.com", testFor: null };
+const base = { to, company: "Example Floors", street: "12 Sample St", pm: { name: "Pat Lee", phone: "(555) 010-0000" }, etransfer: "pay@example.com", when: "tomorrow" as const, testFor: null };
 
 describe("when the first-day text goes", () => {
-  it("from 8 am to noon, Toronto", () => {
+  it("the day before, from 2 pm to 7 pm, Toronto (2026-12-16)", () => {
+    expect(dayBeforeWindow(new Date("2026-12-02T18:59:00Z"))).toBe(false); // 1:59 pm EST
+    expect(dayBeforeWindow(new Date("2026-12-02T19:20:00Z"))).toBe(true); // 2:20 pm EST, the cron's first run after 2
+    expect(dayBeforeWindow(new Date("2026-07-02T18:20:00Z"))).toBe(true); // 2:20 pm EDT
+    expect(dayBeforeWindow(new Date("2026-12-02T23:20:00Z"))).toBe(true); // 6:20 pm EST
+    expect(dayBeforeWindow(new Date("2026-12-03T00:00:00Z"))).toBe(false); // 7 pm EST
+    expect(dayBeforeWindow(new Date("2026-12-02T13:20:00Z"))).toBe(false); // 8:20 am EST
+  });
+
+  it("the day before counts the start as tomorrow, and a text sent then stops the morning catch-up", () => {
+    const p = { start: "2026-12-03", end: "2026-12-04" };
+    expect(dayOneDue(p, [], "2026-12-03", true)).toBe(true); // asked with tomorrow's date on the 2nd
+    expect(dayOneDue(p, [], "2026-12-02", true)).toBe(false);
+    expect(dayOneDue(p, [req({ at: "2026-12-02T19:20:00.000Z" })], "2026-12-03", true)).toBe(false); // the morning of: already went
+  });
+
+  it("the morning-of catch-up: from 8 am to noon, Toronto", () => {
     expect(dayOneWindow(new Date("2026-12-02T12:59:00Z"))).toBe(false); // 7:59 am EST
     expect(dayOneWindow(new Date("2026-12-02T13:20:00Z"))).toBe(true); // 8:20 am EST
     expect(dayOneWindow(new Date("2026-07-02T12:20:00Z"))).toBe(true); // 8:20 am EDT
@@ -55,11 +71,11 @@ describe("what it says", () => {
 
   it("a condo gets the elevator time and no driveway line", () => {
     const m = dayOneText({ ...base, building: "condo", payment: { kind: "second", amount: 350 } }).message;
-    expect(m).toContain("Hi Jane, it's Example Floors. Today is the first day of your flooring project at 12 Sample St");
+    expect(m).toContain("Hi Jane, it's Example Floors. Tomorrow is the first day of your flooring project at 12 Sample St");
     expect(m).toContain("Unless otherwise stated, our crew will arrive at your booked elevator time.");
     expect(m).not.toContain("driveway");
     expect(m).toContain("Pat Lee is your project manager: (555) 010-0000.");
-    expect(m).toContain("Reminder: your second payment of $350.00 is due by the end of today. You can e-transfer it to pay@example.com. If you've already sent it, thank you, and please ignore this part.");
+    expect(m).toContain("Reminder: your second payment of $350.00 is due by the end of tomorrow. You can e-transfer it to pay@example.com. If you've already sent it, thank you, and please ignore this part.");
     // The PM, then the reminder under it.
     expect(m.indexOf("project manager")).toBeLessThan(m.indexOf("Reminder:"));
   });
@@ -75,6 +91,12 @@ describe("what it says", () => {
     expect(unknown).not.toContain("Reminder:");
     expect(unknown).toContain("If there is furniture or anything else you'd like us to cover, please mention it to the crew.");
     expect(unknown).toContain("Please have the rooms and the walkway cleared as much as possible");
+  });
+
+  it("the morning-of catch-up says today", () => {
+    const m = dayOneText({ ...base, when: "today", building: "condo", payment: { kind: "second", amount: 350 } }).message;
+    expect(m).toContain("Hi Jane, it's Example Floors. Today is the first day of your flooring project at 12 Sample St");
+    expect(m).toContain("Reminder: your second payment of $350.00 is due by the end of today.");
   });
 
   it("a test says whose job it is for", () => {
