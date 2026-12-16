@@ -23,6 +23,11 @@ export type SwitchTab = {
   /** Compare first (2026-12-16, layout C): the total with HST, when the quote adds it, and the option's own words. */
   withHst?: string | null;
   blurb?: string | null;
+  /**
+   * An option offered in several floorings (Albert, 2026-12-16: "the From value has to follow"): each flooring's own price,
+   * by option index, so the tab shows the one picked in "Choose your flooring" instead of "from".
+   */
+  choices?: { index: number; price: string; withHst: string | null }[];
 };
 
 export function OptionSwitcher({
@@ -112,7 +117,17 @@ export function OptionSwitcher({
   };
 
   const several = tabs.length > 1;
-  const anyHst = tabs.some((t) => t.withHst);
+  /** The flooring on screen for a tab with several (its price follows the pick), else the tab as sent. */
+  const shown = (t: SwitchTab) => {
+    const c = t.choices;
+    if (!c?.length || !report) return { price: t.price, withHst: t.withHst ?? null };
+    // The flooring on screen in this option, or the one last picked in it, so looking at another option keeps it.
+    const now = c.find((x) => Object.values(report.viewed).some((v) => v.index === x.index));
+    const kept = report.current(c[0].index);
+    const pick = now ?? (kept !== c[0].index ? c.find((x) => x.index === kept) : undefined);
+    return pick ? { price: pick.price, withHst: pick.withHst } : { price: t.price, withHst: t.withHst ?? null };
+  };
+  const anyHst = tabs.some((t) => t.withHst || t.choices?.some((c) => c.withHst));
   const anyBlurb = tabs.some((t) => t.blurb);
   const rows = 3 + (anyHst ? 1 : 0) + (anyBlurb ? 1 : 0);
 
@@ -161,9 +176,9 @@ export function OptionSwitcher({
                 <span className="nm">{t.name}</span>
               </span>
               <span className="prr">
-                <span className="pr">{t.price}</span> <span className="tg">{t.tag}</span>
+                <span className="pr">{shown(t).price}</span> <span className="tg">{t.tag}</span>
               </span>
-              {anyHst && <span className="wh">{t.withHst ?? ""}</span>}
+              {anyHst && <span className="wh">{shown(t).withHst ?? ""}</span>}
               {anyBlurb && <span className="ds">{t.blurb ?? ""}</span>}
               <span className="go">{k === on ? "Showing below" : "See what it includes"}</span>
             </button>
