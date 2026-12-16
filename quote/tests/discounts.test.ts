@@ -10,6 +10,8 @@ import {
   buildCatalogue,
   discountAmountFrom,
   holdAccepted,
+  releaseAccepted,
+  AGREED_ADJUSTMENT,
   lineFromEntry,
   manualLine,
   PRICE_ADJUSTMENT,
@@ -419,5 +421,46 @@ describe("the accepted price is what the customer pays, HST included (Albert, 20
     const held = setAcceptedReason(setAcceptedTotal(q, id, 1100), id, "Fall promotion");
     const r = holdAccepted(held, setOptionHst(held, id, false));
     expect(acceptedReason(r.quote.options[0])).toBe("Fall promotion");
+  });
+});
+
+describe("a change prices from the contract, not a held price (2026-12-16)", () => {
+  // INVENTED: $1,000 of work costing $600, accepted at $900 with a reason; then a change adds to it.
+  const change = () => {
+    const { q, id } = withWork();
+    const accepted = setAcceptedReason(setAcceptedPrice(q, id, 900), id, "Fall promotion");
+    return { id, q: releaseAccepted(accepted) };
+  };
+  const apply = (before: EditorQuote, next: EditorQuote) => holdAccepted(before, settleContractor(next));
+
+  it("keeps the agreed discount in dollars, read by the customer as before, but no longer holds the price", () => {
+    const { q, id } = change();
+    const line = q.options[0].lines.find((l) => l.section === "Discounts")!;
+    expect(line).toMatchObject({ description: "Discount · Fall promotion", unitPrice: -100 });
+    expect(subtotal(q)).toBe(900);
+    expect(acceptedIsSet(q, q.options[0])).toBe(false);
+    expect(summary(q).pinned).toBe(false);
+    // More work on the change moves what the customer pays, the discount staying where it was.
+    const work = q.options[0].lines.find((l) => l.description === "Work")!;
+    const more = apply(q, updateLine(q, id, work.id, { qty: 130 }));
+    expect(more.refused).toBeNull();
+    expect(subtotal(more.quote)).toBe(1200);
+    expect(more.quote.options[0].lines.find((l) => l.section === "Discounts")!.unitPrice).toBe(-100);
+  });
+
+  it("still holds an accepted price typed on the change itself", () => {
+    const { q, id } = change();
+    const typed = setAcceptedPrice(q, id, 850);
+    const work = typed.options[0].lines.find((l) => l.description === "Work")!;
+    expect(subtotal(apply(typed, updateLine(typed, id, work.id, { qty: 130 })).quote)).toBe(850);
+  });
+
+  it("turns an old above-list adjustment into an ordinary private line, and leaves a quote with neither as it is", () => {
+    const { q, id } = withWork();
+    const up = addLine(q, id, { ...manualLine("Private", PRICE_ADJUSTMENT), qty: 1, uom: "flat", unitPrice: 50 });
+    const r = releaseAccepted(up);
+    expect(r.options[0].lines.find((l) => l.section === "Private")).toMatchObject({ description: AGREED_ADJUSTMENT, unitPrice: 50 });
+    expect(acceptedIsSet(r, r.options[0])).toBe(false);
+    expect(releaseAccepted(q)).toBe(q);
   });
 });

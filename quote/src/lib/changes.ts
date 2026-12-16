@@ -21,6 +21,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-16",
+    kind: "fixed",
+    title: "Edits on a change move the price again",
+    details: [
+      "On a change made with Make a change, changing a line (more bins, more square feet, a line taken off) now changes what the customer pays. Before, the accepted price from the original quote was held, so its discount grew or shrank to swallow the edit and the total never moved.",
+      "The discount the customer was given stays on the change as an ordinary discount line in dollars, reading \"Discount\" with its reason as before. A change already open is switched over the next time it opens. If you type an accepted price on the change itself, that one is held as usual.",
+    ],
+  },
+  {
     date: "2026-12-15",
     kind: "changed",
     title: "Quote emails and texts no longer show prices",

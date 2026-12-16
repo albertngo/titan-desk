@@ -3,7 +3,7 @@ import { optionHst } from "@/lib/calc";
 import { requireQuoterPerson } from "@/lib/auth";
 import { AirtableError, createRecord, createRecords, getRecord, listByIds, updateRecord, updateRecords } from "@/lib/airtable/client";
 import { LINE, OPTION, QUOTE, T, VERSION } from "@/lib/airtable/fields";
-import { discountLine, fromQuote, type EditorQuote } from "@/lib/editor/model";
+import { discountLine, fromQuote, releaseAccepted, type EditorQuote } from "@/lib/editor/model";
 import { versionLabel } from "@/lib/link/identity";
 import { restagedSchedule, scheduleProblems } from "@/lib/pricing/schedule";
 import { BUNDLE_LABEL, bundleField, cleanBundle, renameBundle } from "@/lib/pricing/bundle";
@@ -245,7 +245,8 @@ export async function makeChange(versionId: string): Promise<SaveResult> {
   const kept = (o: QuoteOption) => o.lines.flatMap((l) => (l.include ? [l] : took.has((l.description ?? "").replace(/\s+/g, " ").trim().toLowerCase()) ? [{ ...l, include: true }] : []));
   // The bundle discount the customer was given stays as a "Bundle discount" line on each option, and the change carries
   // no bundle rules of its own (2026-11-30): it is the project as agreed, so nothing is taken off twice.
-  const opened = fromQuote({ ...from, bundle: null, options: parts.map((o) => ({ ...o, lines: kept(o) })) });
+  // The accepted price discount is a plain discount on the change (2026-12-16), so what is added or taken off moves the price.
+  const opened = releaseAccepted(fromQuote({ ...from, bundle: null, options: parts.map((o) => ({ ...o, lines: kept(o) })) }));
   const withShares = { ...opened, options: opened.options.map((o, i) => (shares[i] > 0 ? { ...o, lines: [...o.lines, discountLine(BUNDLE_LABEL, shares[i])] } : o)) };
   const edited = cleanEditorQuote({ ...withShares, schedule: restagedSchedule(stages) });
 

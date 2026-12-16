@@ -4,7 +4,7 @@
  * only by src/lib/calc.ts, from the same LineInput fields Airtable stores.
  */
 import { HST_RATE, lineTotal, optionHst, optionTotals, PRIVATE_SECTION, round2, sectionOf, SECTIONS, type LineInput } from "@/lib/calc";
-import { ACCEPTED_LINE, CONTRACTOR_LINE, contractorAmount, DISCOUNTS_SECTION, grossOf, isAcceptedLine, isAdjustmentLine, isContractorLine, isDiscountLine, PRICE_ADJUSTMENT, priceAtMargin, priceAtTotalDiscount } from "@/lib/pricing/discounts";
+import { ACCEPTED_LINE, acceptedLabel, CONTRACTOR_LINE, contractorAmount, DISCOUNTS_SECTION, grossOf, isAcceptedLine, isAdjustmentLine, isContractorLine, isDiscountLine, PRICE_ADJUSTMENT, priceAtMargin, priceAtTotalDiscount } from "@/lib/pricing/discounts";
 import type { PaymentSchedule } from "@/lib/pricing/schedule";
 import { renameBundle, type BundleDiscount } from "@/lib/pricing/bundle";
 import { levelApplies, levelOf, levelPrice, type ServiceLevel } from "@/lib/pricing/service";
@@ -1316,6 +1316,31 @@ export function resetAccepted(q: EditorQuote, optionId: string): EditorQuote {
   if (!o) return q0;
   return o.lines.filter((l) => isAdjustmentLine(l) || isAcceptedLine(l)).reduce((acc, l) => removeLine(acc, optionId, l.id), q0);
 }
+
+/**
+ * A change after acceptance prices from the contract as it stands (Albert, 2026-12-16: Make a change "not reflecting on
+ * Sharif's quote"). The accepted price discount it carries over is the discount the customer was given, in dollars; on a
+ * change it is an ordinary discount item, not a held price, so the work added or taken off on the change moves what the
+ * customer pays. Held, it swallowed every edit: three more bins on Q-1113's change 2 went into the discount and the total
+ * stayed put. Renamed to the words the customer already reads ("Discount · reason"), so the copy is unchanged; an old
+ * above-list "Accepted price adjustment" becomes an ordinary private line. An accepted price typed on the change itself
+ * is held as usual. The same quote back when there is nothing to release.
+ */
+export function releaseAccepted(q: EditorQuote): EditorQuote {
+  if (!q.options.some((o) => o.lines.some((l) => isAcceptedLine(l) || isAdjustmentLine(l)))) return q;
+  return {
+    ...q,
+    options: q.options.map((o) => ({
+      ...o,
+      lines: o.lines.map((l) =>
+        isAcceptedLine(l) ? { ...l, description: acceptedLabel(l.clientNote) } : isAdjustmentLine(l) ? { ...l, description: AGREED_ADJUSTMENT } : l,
+      ),
+    })),
+  };
+}
+
+/** What an old "Accepted price adjustment" is called on a change (`releaseAccepted()`): a private line like any other. */
+export const AGREED_ADJUSTMENT = "Agreed price adjustment";
 
 /**
  * The accepted price stays where it was across a change to the slider or the discount items
