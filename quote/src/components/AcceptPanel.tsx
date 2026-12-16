@@ -79,6 +79,9 @@ export function AcceptPanel({
   const [signature, setSignature] = useState<string | null>(null);
   const [wanted, setWanted] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Compare first (2026-12-16, layout C): one Part's options are picked in the table above, so here a line names the one
+   *  taken, with Change opening the list. Two or more Parts keep their lists. */
+  const [changing, setChanging] = useState(false);
   const [busy, start] = useTransition();
   const parts = partKeys(options);
   const split = parts.length > 1;
@@ -145,6 +148,19 @@ export function AcceptPanel({
         const words = partWords(part);
         if (!split && mine.length < 2) return null;
         const current = mine.find((x) => picks.includes(x.index))?.index ?? null;
+        const on = mine.find((x) => x.index === current);
+        if (!split && !changing && on) {
+          return (
+            <p className="acc-pick" key={part}>
+              <span>
+                You&apos;re accepting <b>Option {on.no ?? on.index + 1}: {on.name}</b>, {money(on.subtotal)} before HST.
+              </span>{" "}
+              <button type="button" className="linkbtn" onClick={() => setChanging(true)}>
+                Change
+              </button>
+            </p>
+          );
+        }
         return (
           <fieldset className="acc-opts" key={part}>
             <legend>{split ? words.which : "Which option?"}</legend>

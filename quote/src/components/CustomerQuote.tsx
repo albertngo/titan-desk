@@ -278,7 +278,7 @@ function OptionBlock({ o, i, copy, end = false }: { o: CopyOption; i: number | n
   // summaries"): what the option is, what it includes, and what it costs and when it is paid.
   return (
     <div className="cq-opt" id={i ? `option-${i}` : undefined}>
-      <section className="cq-card cq-opt-head" aria-labelledby={`opt-h-${i ?? 0}`}>
+      <section className={`cq-card cq-opt-head${joined ? " joined" : ""}`} aria-labelledby={`opt-h-${i ?? 0}`}>
         <h2 id={`opt-h-${i ?? 0}`}>
           {i && <span className="cq-num">{isSplit(copy) ? `${scopeOf(o)} · ` : ""}Option {i}</span>}
           {joined ? "Your project" : o.name}
@@ -475,7 +475,11 @@ export function CustomerQuote({
                   const grp = e.members.map((i) => copy.options[i]);
                   const low = Math.min(...grp.map((x) => (x.range ? x.range.low : leadPrice(copy, x.totals).amount)));
                   const price = grp.length > 1 ? `from ${o.range ? dollars(low) : money(low)}` : o.range ? rangeText(o.range.low, o.range.high) : money(leadPrice(copy, o.totals).amount);
-                  return { no: e.no, name: o.name, price, tag: leadPrice(copy, o.totals).tag, recommended: o.recommended };
+                  // Compare first (2026-12-16): the total with HST and the option's words, for one exact price only.
+                  const lead = leadPrice(copy, o.totals);
+                  const withHst = grp.length === 1 && !o.range && lead.addsHst ? money(o.totals.total) : null;
+                  const choices = grp.length > 1 ? grp.map((x, k) => ({ index: e.members[k], price: x.range ? rangeText(x.range.low, x.range.high) : money(leadPrice(copy, x.totals).amount), withHst: !x.range && leadPrice(copy, x.totals).addsHst ? money(x.totals.total) : null })) : undefined;
+                  return { no: e.no, name: o.name, price, tag: lead.tag, recommended: o.recommended, withHst, blurb: o.description || null, choices };
                 })}
                 panels={mine.map((e) => <EntryBlock key={e.no} e={e} copy={copy} numbered end={scheduleAtEnd} />)}
                 views={mine.map((e) => e.members)}
