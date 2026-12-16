@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-16",
+    kind: "new",
+    title: "Customers can ask for the underpad spec sheet when they accept",
+    details: [
+      "The \"Need our paperwork?\" list on the customer's Accept page now includes the underpad spec sheet from Company files' Product specs. If they tick it, it comes in the separate files email from the office, with anything else they ticked.",
+      "The Floorway vinyl test reports and the warranty are still sent by staff only.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     kind: "changed",
     title: "The first-day text goes the day before, at about 2 pm",
     details: [
