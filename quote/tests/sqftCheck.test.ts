@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noMaterialFlag, noMaterialWords, sqftCheck, sqftFlag, sqftKey, sqftWords } from "../src/lib/quotes/sqftCheck";
+import { deliveryNoMaterial, deliveryNoMaterialWords, sqftCheck, sqftFlag, sqftKey, sqftWords } from "../src/lib/quotes/sqftCheck";
 
 // INVENTED quantities only.
 const L = (o: Partial<{ section: string; uom: string; qty: number; waste: number | null; include: boolean; labourType: string | null; spec: string | null }>) => ({ section: "Install", uom: "sqft", qty: 0, waste: null, include: true, labourType: "Install", spec: "T&G", ...o });
@@ -35,29 +35,19 @@ describe("material against the install (Albert, 2026-11-06)", () => {
   });
 });
 
-describe("no flooring material on a measured quote (Albert, 2026-12-16)", () => {
-  const on = { measured: true, flooring: true, change: false };
-  it("flags a measured flooring option with install and no square-foot material", () => {
-    const c = noMaterialFlag([install(820)], null, on)!;
-    expect(c).toMatchObject({ install: 820, key: sqftKey(820, 0) });
-    expect(noMaterialWords(c)).toBe("No flooring material on 820 sf of install.");
+describe("delivery charged with no flooring material (Albert, 2026-12-16)", () => {
+  const base = { unitPrice: null, unitPriceSnap: 2, unitCostSnap: 1, costOverride: null, manualCost: null, minChargeSnap: null, hasSource: true };
+  const P = <T,>(l: T) => ({ ...base, lineType: "Install", ...l });
+  const D = (price: number, include = true) => ({ ...P(L({ section: "Delivery", uom: "flat", qty: 1, include })), lineType: "Delivery", unitPriceSnap: price });
+  it("warns when delivery is charged and no sqft material is ordered", () => {
+    const d = deliveryNoMaterial([P(install(820)), D(150)])!;
+    expect(d.delivery).toBe(150);
+    expect(deliveryNoMaterialWords(d)).toMatch(/^Delivery is charged \(\$150\.00\) but there is no flooring material on this option\./);
   });
-
-  it("is quiet with material, no install, or a refinish only", () => {
-    expect(noMaterialFlag([install(820), material(820)], null, on)).toBeNull();
-    expect(noMaterialFlag([material(500)], null, on)).toBeNull();
-    expect(noMaterialFlag([L({ qty: 500, labourType: "Refinish" })], null, on)).toBeNull();
-    expect(noMaterialFlag([install(820), L({ section: "Materials", labourType: null, spec: null, qty: 820, include: false })], null, on)).not.toBeNull();
-  });
-
-  it("never flags a preliminary, a stairs option or a change", () => {
-    expect(noMaterialFlag([install(820)], null, { ...on, measured: false })).toBeNull();
-    expect(noMaterialFlag([install(820)], null, { ...on, flooring: false })).toBeNull();
-    expect(noMaterialFlag([install(820)], null, { ...on, change: true })).toBeNull();
-  });
-
-  it("is OK'd for this install; a different install brings it back", () => {
-    expect(noMaterialFlag([install(820)], sqftKey(820, 0), on)).toBeNull();
-    expect(noMaterialFlag([install(900)], sqftKey(820, 0), on)).not.toBeNull();
+  it("is quiet with flooring material, or with no delivery charged", () => {
+    expect(deliveryNoMaterial([P(install(820)), P(material(820)), D(150)])).toBeNull();
+    expect(deliveryNoMaterial([P(install(820))])).toBeNull();
+    expect(deliveryNoMaterial([P(install(820)), D(150, false)])).toBeNull();
+    expect(deliveryNoMaterial([P(install(820)), D(0)])).toBeNull();
   });
 });

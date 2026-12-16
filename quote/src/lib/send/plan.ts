@@ -1,7 +1,7 @@
 import { optionHst, optionTotals, parityDiffs, round2, stageAmountProblems, stageAmounts } from "@/lib/calc";
 import type { Quote } from "@/lib/quotes/types";
-import { optionScope, scheduleLines } from "@/lib/quotes/scope";
-import { noMaterialFlag, noMaterialWords, sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
+import { scheduleLines } from "@/lib/quotes/scope";
+import { sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
 import { linkProblems } from "@/lib/editor/links";
 import { MATERIAL_PURPOSE, paidOnCompletion, payWords, scheduleFlags, scheduleProblems, shownStage } from "@/lib/pricing/schedule";
 import type { Acceptance } from "@/lib/accept/plan";
@@ -83,7 +83,7 @@ export function changeProblems(quote: Pick<Quote, "options">, ids: string[] | nu
 }
 
 /** What stops one option going to the customer, or null. */
-export function optionProblem(quote: Pick<Quote, "discountRate" | "showHst" | "schedule" | "options"> & Partial<Pick<Quote, "basis" | "changeNo">>, o: Quote["options"][number]): string | null {
+export function optionProblem(quote: Pick<Quote, "discountRate" | "showHst" | "schedule" | "options">, o: Quote["options"][number]): string | null {
   const hst = optionHst(quote, o);
   const t = optionTotals(o.lines, quote.discountRate, hst);
   if (t.total <= 0) return `${o.name} has nothing priced in it.`;
@@ -92,9 +92,6 @@ export function optionProblem(quote: Pick<Quote, "discountRate" | "showHst" | "s
   const follower = !!o.choiceGroup && quote.options.find((x) => x.choiceGroup === o.choiceGroup)?.id !== o.id;
   const sq = follower ? null : sqftFlag(o.lines, o.sqftOk);
   if (sq) return `${o.name}: ${sqftWords(sq)} Check it, or press OK in the editor.`;
-  // No flooring material on a measured flooring option (Albert, 2026-12-16): sendable once OK'd in the editor.
-  const nm = follower ? null : noMaterialFlag(o.lines, o.sqftOk, { measured: quote.basis !== undefined && quote.basis !== "Preliminary", flooring: optionScope(o) === "Flooring", change: !!quote.changeNo });
-  if (nm) return `${o.name}: ${noMaterialWords(nm)} Add the flooring, or press OK in the editor if the customer supplies it.`;
   // Never a default (Albert, 2026-11-06): a line whose work takes a glue goes only once its glue is picked.
   const noGlue = o.lines.find((l) => l.sourceKind === "rate" && l.materialGroup && !l.materialId);
   if (noGlue) return `${o.name}: pick the glue on "${noGlue.description ?? "a glue-down line"}" in the editor.`;

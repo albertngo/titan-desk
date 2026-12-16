@@ -23,10 +23,10 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-16",
     kind: "new",
-    title: "Measured flooring with no flooring material is flagged",
+    title: "A warning when delivery is charged with no flooring",
     details: [
-      "On a measured quote, a flooring option that has install square feet but no flooring in Materials now shows a warning in the editor, and the quote can't be sent until you deal with it.",
-      "Add the flooring, or press OK, no material if the customer is supplying it. The OK holds until the install square feet change. Preliminaries, stairs and changes after acceptance are not checked.",
+      "If a flooring option charges Delivery but has no flooring in Materials, the editor and the Send card show a warning with the delivery amount, so it isn't charged by mistake.",
+      "It never stops a send. Keep the delivery if something is still being delivered, or remove the line.",
     ],
   },
   {

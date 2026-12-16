@@ -1,4 +1,4 @@
-import { round2, sectionOf } from "@/lib/calc";
+import { lineTotal, round2, sectionOf, type LineInput } from "@/lib/calc";
 
 /**
  * The material against the install (Albert, 2026-11-06: "there should also be a check for sf of flooring; and sf of
@@ -54,31 +54,18 @@ export function sqftFlag(lines: Line[], okKey: string | null | undefined): SqftC
 }
 
 /**
- * No flooring material on a measured quote (Albert, 2026-12-16: "When we are moving away from prelim -> measured… For
- * Flooring, can we make a flagged check IF there is no flooring material. But still send-able if confirmed it is
- * okay?"). A measured flooring option with install square feet and no square-foot Materials line is flagged, so a
- * forgotten floor never goes out as labour only. Customer-supplied floors are real, so it is an OK, not a block: the OK
- * is kept on the same Sqft Check OK field as "install/0", and a change to the install brings the flag back. Not on a
- * preliminary (its material is often left open) or a change after acceptance (one adding labour only is normal).
+ * Delivery charged with no flooring material (Albert, 2026-12-16, replacing that morning's no-material flag: "if there is
+ * no material, you should tell me whether delivery should be warned about, because the charge of delivery might not be
+ * needed… That's our choice, but just a warning in case the customer catches us overcharging for delivery"). A flooring
+ * option that charges a Delivery line but orders no square-foot material gets a warning, never a block: going Measured
+ * adds Delivery as standard, so a labour-only option can carry it by accident. Not on a change after acceptance.
  */
-export type NoMaterial = { install: number; key: string };
-
-export function noMaterialCheck(lines: Line[]): NoMaterial | null {
-  const install = round2(
-    lines
-      .filter((l) => sqft(l) && sectionOf(l) === "Install" && !NOT_INSTALL.has(l.section ?? "") && !NOT_INSTALL.has(l.labourType ?? "") && !/^glue assist/i.test(l.spec ?? ""))
-      .reduce((a, l) => a + (l.qty ?? 0), 0),
-  );
-  if (install <= 0) return null;
-  if (lines.some((l) => sqft(l) && sectionOf(l) === "Materials")) return null;
-  return { install, key: sqftKey(install, 0) };
+export function deliveryNoMaterial(lines: (LineInput & { uom: string | null })[]): { delivery: number } | null {
+  const delivery = round2(lines.filter((l) => l.include && sectionOf(l) === "Delivery").reduce((a, l) => a + (lineTotal(l) ?? 0), 0));
+  if (delivery <= 0) return null;
+  if (lines.some((l) => l.include && l.uom === "sqft" && (l.qty ?? 0) > 0 && sectionOf(l) === "Materials")) return null;
+  return { delivery };
 }
 
-export const noMaterialWords = (c: NoMaterial) => `No flooring material on ${fmt(c.install)} sf of install.`;
-
-/** The option's no-material flag, or null: measured, flooring, not a change, and not OK'd for this install. */
-export function noMaterialFlag(lines: Line[], okKey: string | null | undefined, on: { measured: boolean; flooring: boolean; change: boolean }): NoMaterial | null {
-  if (!on.measured || !on.flooring || on.change) return null;
-  const c = noMaterialCheck(lines);
-  return c && c.key !== okKey ? c : null;
-}
+export const deliveryNoMaterialWords = (c: { delivery: number }) =>
+  `Delivery is charged (${c.delivery.toLocaleString("en-CA", { style: "currency", currency: "CAD" })}) but there is no flooring material on this option. Keep it if something is still delivered, or remove it.`;
