@@ -52,6 +52,7 @@ import { manualLine,
   setServiceLevel,
   settleContractor,
   holdAccepted,
+  releaseAccepted,
   setBundle, setCombinedSchedule,
   setOptionSchedule,
   setAllHst,
@@ -339,7 +340,13 @@ export default function Editor({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const leaving = useRef(false);
-  const [quote, setQuote] = useState<EditorQuote>(boot ? withCustomerFrom(boot.quote, initial) : initial);
+  // A change still being worked on prices from the contract (2026-12-16): the accepted price discount it carried over is a
+  // plain discount there, so an edit moves the price instead of being taken up by the discount. A change made before then
+  // is released when it opens, and the next autosave keeps it.
+  const [quote, setQuote] = useState<EditorQuote>(() => {
+    const start = boot ? withCustomerFrom(boot.quote, initial) : initial;
+    return !readOnly && version.change && version.status === "Draft" ? releaseAccepted(start) : start;
+  });
   const [restoredAt, setRestoredAt] = useState<string | null>(boot?.savedAt ?? null);
   // The restored note is a popup (2026-11-29); closing it keeps the restored work, Discard still takes it off.
   const [restoredToast, setRestoredToast] = useState(Boolean(boot?.savedAt));
