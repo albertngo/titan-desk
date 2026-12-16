@@ -1,4 +1,4 @@
-import { round2, sectionOf } from "@/lib/calc";
+import { lineTotal, round2, sectionOf, type LineInput } from "@/lib/calc";
 
 /**
  * The material against the install (Albert, 2026-11-06: "there should also be a check for sf of flooring; and sf of
@@ -52,3 +52,20 @@ export function sqftFlag(lines: Line[], okKey: string | null | undefined): SqftC
   const c = sqftCheck(lines);
   return c && !c.inBand && c.key !== okKey ? c : null;
 }
+
+/**
+ * Delivery charged with no flooring material (Albert, 2026-12-16, replacing that morning's no-material flag: "if there is
+ * no material, you should tell me whether delivery should be warned about, because the charge of delivery might not be
+ * needed… That's our choice, but just a warning in case the customer catches us overcharging for delivery"). A flooring
+ * option that charges a Delivery line but orders no square-foot material gets a warning, never a block: going Measured
+ * adds Delivery as standard, so a labour-only option can carry it by accident. Not on a change after acceptance.
+ */
+export function deliveryNoMaterial(lines: (LineInput & { uom: string | null })[]): { delivery: number } | null {
+  const delivery = round2(lines.filter((l) => l.include && sectionOf(l) === "Delivery").reduce((a, l) => a + (lineTotal(l) ?? 0), 0));
+  if (delivery <= 0) return null;
+  if (lines.some((l) => l.include && l.uom === "sqft" && (l.qty ?? 0) > 0 && sectionOf(l) === "Materials")) return null;
+  return { delivery };
+}
+
+export const deliveryNoMaterialWords = (c: { delivery: number }) =>
+  `Delivery is charged (${c.delivery.toLocaleString("en-CA", { style: "currency", currency: "CAD" })}) but there is no flooring material on this option. Keep it if something is still delivered, or remove it.`;

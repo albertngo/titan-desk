@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-16",
+    kind: "new",
+    title: "A warning when delivery is charged with no flooring",
+    details: [
+      "If a flooring option charges Delivery but has no flooring in Materials, the editor and the Send card show a warning with the delivery amount, so it isn't charged by mistake.",
+      "It never stops a send. Keep the delivery if something is still being delivered, or remove the line.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     kind: "fixed",
     title: "Edits on a change move the price again",
     details: [

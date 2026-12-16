@@ -305,7 +305,7 @@ export function SendQuote({
   /** Albert only (2026-11-04): who he may send as, each with the address and number it would go from; null for everyone else. */
   sendAs?: SendAsList | null;
   /** The version's options, for choosing which go to the customer (2026-10-24); `range` is what a preliminary shows instead of `price` (2026-10-27). */
-  options: { id: string; no?: number; flooring?: boolean; name: string; price: string; range: string | null; recommended: boolean; notOffered?: boolean; problem: string | null; priv?: { label: string; amount: string; stairs: boolean } | null; words?: string | null }[];
+  options: { id: string; no?: number; flooring?: boolean; name: string; price: string; range: string | null; recommended: boolean; notOffered?: boolean; problem: string | null; deliveryNote?: string | null; priv?: { label: string; amount: string; stairs: boolean } | null; words?: string | null }[];
   /** How the newest sent version went (Albert, 2026-11-06): the card says so and starts on the same way. */
   lastSent?: LastSentWay | null;
   /**
@@ -560,6 +560,11 @@ export function SendQuote({
             {!everyOption && chosen.length > 0 && <p className="note">The customer sees only these, numbered from 1, on the page, the PDF, the email and the text.</p>}
           </fieldset>
         )}
+
+        {/* Delivery with no flooring material (2026-12-16): a warning only; sending stays open. */}
+        {options.filter((o) => chosen.includes(o.id) && o.deliveryNote && !o.problem).map((o) => (
+          <p key={`d-${o.id}`} className="sq-msg warn" role="note">{options.length > 1 ? `${o.no ?? options.findIndex((x) => x.id === o.id) + 1}. ${o.name}: ` : ""}{o.deliveryNote}</p>
+        ))}
 
         {/* A preliminary's stairs options go as their words only (Albert, 2026-11-07: "make sure the sender KNOWS that is the
             words going out to the customer"): each chosen one's exact text, as the customer will read it. */}

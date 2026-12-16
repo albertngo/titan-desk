@@ -12,6 +12,7 @@ import { lastSentWayFor, markSentAllowed, previewCopy, sendAsForCard, sendingRea
 import type { Quote } from "@/lib/quotes/types";
 import { addDays, leadPrice, offersPdf, perStepStairs, priceRange, rangeText, stairsRange, torontoToday, VALID_DAYS, wordsOnly } from "@/lib/send/copy";
 import { optionProblem, sendProblems } from "@/lib/send/plan";
+import { deliveryNoMaterial, deliveryNoMaterialWords } from "@/lib/quotes/sqftCheck";
 import { settings } from "@/lib/settings/settings";
 import { pickable } from "@/lib/files/docs";
 import { companyDocs } from "@/lib/files/live";
@@ -54,8 +55,11 @@ export async function sendCardData(quote: Quote, customer: boolean) {
     const privAmount = privateRollup(o.lines);
     const priv = privAmount > 0 ? { label: o.privateLabel?.trim() || DEFAULT_PRIVATE_LABEL, amount: money(privAmount), stairs } : null;
     // A preliminary's stairs option goes as its words only (2026-11-07): the card shows them, so the sender knows exactly what goes.
+    // Delivery with no flooring material (2026-12-16): a warning on the card, never a block.
+    const dnm = !stairs && !quote.changeNo ? deliveryNoMaterial(o.lines) : null;
+    const deliveryNote = dnm ? deliveryNoMaterialWords(dnm) : null;
     const words = wordsOnly(o, preliminary) ? (o.description ?? "").trim() : null;
-    return { id: o.id, no, flooring, name: staffName(quote.options, o), price: `${money(lead.amount)} ${lead.tag}`, range, recommended: o.recommended, notOffered: o.notOffered === true, problem: optionProblem(quote, o), priv, words };
+    return { id: o.id, no, flooring, name: staffName(quote.options, o), price: `${money(lead.amount)} ${lead.tag}`, range, recommended: o.recommended, notOffered: o.notOffered === true, problem: optionProblem(quote, o), priv, words, deliveryNote };
   });
   // Send again (2026-10-30) says whether their page already offers the PDF: read from the frozen copy, only for a version out with the customer.
   const sentPdf = !customer && quote.status === "Sent" ? offersPdf((await previewCopy(quote.id)) ?? { pdf: false }) : false;
