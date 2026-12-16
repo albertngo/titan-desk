@@ -20,6 +20,9 @@ export type SwitchTab = {
   price: string;
   tag: string;
   recommended: boolean;
+  /** Compare first (2026-12-16, layout C): the total with HST, when the quote adds it, and the option's own words. */
+  withHst?: string | null;
+  blurb?: string | null;
 };
 
 export function OptionSwitcher({
@@ -115,9 +118,18 @@ export function OptionSwitcher({
     <section className="cq-switch" aria-labelledby={`${id}-h`}>
       <header className="cq-switch-h">
         <h2 id={`${id}-h`}>{heading}</h2>
-        <p className="cq-switch-hint">{tabs.length > 1 ? `${tabs.length} to choose from. Tap one to see what it includes.` : "What it includes is below."}</p>
+        <p className="cq-switch-hint">{tabs.length > 1 ? `${tabs.length} to compare. Tap one to see everything it includes.` : "What it includes is below."}</p>
       </header>
-      <div ref={row} className="cq-tabs" role="tablist" aria-label={label} style={{ "--n": Math.min(tabs.length, 3) } as React.CSSProperties}>
+      {/* Compare first (Albert, 2026-12-16, "try C"): the options as columns of one table on a PC, under row names, and
+          stacked cards on a phone. Each column is still the tab that shows that option's details below. */}
+      <div ref={row} className="cq-tabs cq-cmp" role="tablist" aria-label={label} style={{ "--n": tabs.length } as React.CSSProperties}>
+        <div className="cq-cmp-k" aria-hidden>
+          <span />
+          <span>Price</span>
+          <span>{tabs.some((t) => t.withHst) ? "With HST" : ""}</span>
+          <span>{tabs.some((t) => t.blurb) ? "What it is" : ""}</span>
+          <span />
+        </div>
         {tabs.map((t, k) => (
           <button
             key={t.no}
@@ -134,13 +146,19 @@ export function OptionSwitcher({
             onClick={() => pick(k)}
             onKeyDown={(e) => onKey(e, k)}
           >
-            <span className="top">
-              <span className="no">Option {t.no}</span>
-              {t.recommended && <span className="rec">Recommended</span>}
+            <span className="hd">
+              <span className="top">
+                <span className="no">Option {t.no}</span>
+                {t.recommended && <span className="rec">Recommended</span>}
+              </span>
+              <span className="nm">{t.name}</span>
             </span>
-            <span className="nm">{t.name}</span>
-            <span className="pr">{t.price}</span>
-            <span className="tg">{t.tag}</span>
+            <span className="prr">
+              <span className="pr">{t.price}</span> <span className="tg">{t.tag}</span>
+            </span>
+            <span className="wh">{t.withHst ? <><span className="wk">With HST </span>{t.withHst}</> : null}</span>
+            <span className="ds">{t.blurb ?? ""}</span>
+            <span className="go">{k === on ? "Showing below" : "See what it includes"}</span>
           </button>
         ))}
       </div>

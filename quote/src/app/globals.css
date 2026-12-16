@@ -2659,6 +2659,47 @@ table.items tr.priv-ban-row td { padding: 6px 12px 8px; background: #f4f5f7; }
   .cq .acc-opts .amt { grid-column: 2; font-size: 14px; color: var(--fg-dim); }
 }
 
+/* ---------- Compare first (2026-12-16, Albert: "try C") ----------
+   The option buttons become one comparison: on a PC, a column per option under row names (price, with HST, what it
+   is), each column still the tab that shows its details below; on a phone, stacked cards with the price on the right.
+   The option's own header card is dropped from the details (the table already says it), and Accept names the option
+   taken with a Change link. */
+.cq .cq-cmp { display: grid; grid-template-columns: 112px repeat(var(--n, 2), minmax(0, 1fr)); grid-template-rows: repeat(5, auto); column-gap: 8px; row-gap: 0; }
+.cq .cq-cmp-k { grid-column: 1; grid-row: 1 / 6; display: grid; grid-template-rows: subgrid; font-size: 14px; color: var(--fg-dim); }
+.cq .cq-cmp-k span { padding: 8px 0; border-top: 1px solid var(--line-strong); }
+.cq .cq-cmp-k span:first-child, .cq .cq-cmp-k span:last-child { border-top: 0; }
+.cq .cq-cmp .cq-tab, .cq .cq-cmp .cq-tab.on { grid-row: 1 / 6; display: grid; grid-template-rows: subgrid; gap: 0; padding: 0; align-content: stretch; }
+.cq .cq-cmp .cq-tab > span { padding: 8px 12px; border-top: 1px solid var(--line); min-width: 0; }
+.cq .cq-cmp .cq-tab > span:first-child { border-top: 0; padding-top: 10px; }
+.cq .cq-cmp .cq-tab .hd { display: grid; gap: 2px; align-content: start; }
+.cq .cq-cmp .cq-tab .nm { -webkit-line-clamp: 2; }
+.cq .cq-cmp .cq-tab .pr { margin-top: 0; }
+.cq .cq-cmp .cq-tab .tg { white-space: nowrap; }
+.cq .cq-cmp .cq-tab .wh { font-size: 15px; font-variant-numeric: tabular-nums; }
+.cq .cq-cmp .cq-tab .wk { display: none; }
+.cq .cq-cmp .cq-tab .ds { font-size: 14px; line-height: 20px; color: var(--fg-dim); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 6px; }
+.cq .cq-cmp .cq-tab .go { font-size: 14px; font-weight: 600; color: var(--navy); padding-bottom: 10px; }
+.cq .cq-cmp .cq-tab.on { background: var(--sky-soft); }
+.cq .cq-cmp .cq-tab.on .go { color: var(--fg-dim); font-weight: 500; }
+.cq .cq-panel .cq-opt-head:not(.joined) { display: none; }
+.cq .cq-panel .cq-opt > .cq-card:nth-child(2) { border-top: 0; }
+.cq .acc-pick { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 15px; }
+.cq .acc-pick .linkbtn { font-size: 15px; font-weight: 600; color: var(--navy); text-decoration: underline; }
+@media (max-width: 760px) {
+  .cq .cq-cmp { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; overflow: visible; }
+  .cq .cq-cmp-k { display: none; }
+  .cq .cq-cmp .cq-tab, .cq .cq-cmp .cq-tab.on { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; gap: 2px 12px; flex: none; }
+  .cq .cq-cmp .cq-tab > span { padding: 0; border: 0; }
+  .cq .cq-cmp .cq-tab > span:first-child { padding-top: 0; }
+  .cq .cq-cmp .cq-tab .hd { grid-column: 1; grid-row: 1; }
+  .cq .cq-cmp .cq-tab .prr { grid-column: 2; grid-row: 1; display: grid; justify-items: end; text-align: right; }
+  .cq .cq-cmp .cq-tab .wh { display: none; }
+  .cq .cq-cmp .cq-tab .ds { grid-column: 1 / -1; -webkit-line-clamp: 3; padding: 0; }
+  .cq .cq-cmp .cq-tab .ds:empty { display: none; }
+  .cq .cq-cmp .cq-tab .go { grid-column: 1 / -1; font-size: 14px; padding: 2px 0 0; }
+  .cq .cq-cmp .cq-tab.on::after { display: none; }
+}
+
 /* ---------- Staff screens, unslopped (2026-11-07, Albert: "navy, yes make accept secondary … merge") ----------
    On top of option C, which stays the layout (2026-11-01). Navy, the logo's blue, replaces RiderBlue as the one
    accent; Inter everywhere, the mascot and a PT Serif wordmark in the top bar, no display face. Colour only for
