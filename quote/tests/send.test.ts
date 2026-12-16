@@ -42,10 +42,13 @@ const line = (p: Partial<QuoteLine>): QuoteLine => ({
   ...p,
 });
 
+/** These fixtures are labour only: OK'd as customer-supplied flooring for 200 sf (the no-material check, 2026-12-16). */
+const NO_MATERIAL_OK = "200/0";
+
 /** An option whose Airtable rollups agree with the app, as a healthy quote's do. */
 function option(name: string, lines: QuoteLine[], discountRate = 0.1, hst = true, p: Partial<QuoteOption> = {}): QuoteOption {
   const t = optionTotals(lines, discountRate, hst);
-  return { id: `recOPT${name.replace(/\W/g, "").padEnd(11, "0").slice(0, 11)}`, name, description: null, sortOrder: 1, recommended: false, serviceLevel: null, crew: null, lines, airtable: { ...t }, ...p };
+  return { id: `recOPT${name.replace(/\W/g, "").padEnd(11, "0").slice(0, 11)}`, name, description: null, sortOrder: 1, recommended: false, serviceLevel: null, crew: null, lines, airtable: { ...t }, sqftOk: NO_MATERIAL_OK, ...p };
 }
 
 function quote(p: Partial<Quote> = {}): Quote {
@@ -1057,6 +1060,18 @@ describe("choosing which options go to the customer (2026-10-24)", () => {
     expect(optionProblem(q, noGlue)).toBe(`${o.name}: pick the glue on "Install | FULL GLUE" in the editor.`);
     const picked = { ...noGlue, lines: [{ ...noGlue.lines[0], materialId: "recGlueA000000000" }, ...noGlue.lines.slice(1)] };
     expect(optionProblem(q, picked)).toBeNull();
+  });
+
+  it("stops a measured flooring option with install and no flooring material until OK'd (2026-12-16)", () => {
+    const q = three();
+    const o = q.options[0];
+    const inst = { ...o.lines[0], section: "Install", labourType: "Install", spec: "T&G", uom: "sqft", qty: 500, include: true };
+    const bare = option(o.name, [inst], 0.1, true, { scope: "Flooring", sqftOk: null });
+    const measured = { ...q, basis: "Measured", options: [bare] };
+    expect(optionProblem(measured, bare)).toBe(`${o.name}: No flooring material on 500 sf of install. Add the flooring, or press OK in the editor if the customer supplies it.`);
+    expect(optionProblem(measured, { ...bare, sqftOk: "500/0" })).toBeNull();
+    expect(optionProblem({ ...measured, basis: "Preliminary" }, bare)).toBeNull();
+    expect(optionProblem({ ...measured, changeNo: 1 }, bare)).toBeNull();
   });
 
   it("draws everything the customer gets from the chosen options only", () => {

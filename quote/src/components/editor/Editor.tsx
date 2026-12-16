@@ -19,7 +19,7 @@ import { autosaveVersionAction, quickFormAction, productFactsAction, quickOption
 import { estimateWork, glueWait, initialWork, QuickWork, workInput, type WorkState } from "@/components/QuickWork";
 import type { QuickChoice, QuickProfile } from "@/lib/quick/plan";
 import { methodChoices, switchMethod } from "@/lib/editor/waterfall";
-import { sqftCheck, sqftWords } from "@/lib/quotes/sqftCheck";
+import { noMaterialFlag, noMaterialCheck, noMaterialWords, sqftCheck, sqftWords } from "@/lib/quotes/sqftCheck";
 import { newOptionIds, withFees } from "@/lib/quotes/fees";
 import { Financials } from "@/components/Financials";
 import { DEFAULT_PRIVATE_LABEL, PRIVATE_SECTION, SECTIONS, hstSplit, isPriced, lineCost, lineFlags, lineTotal, optionTotals, priceUsed, privateRollup, sectionOf, stageAmounts } from "@/lib/calc";
@@ -1764,6 +1764,24 @@ export default function Editor({
                     <p className="sand-flag sqft-flag" role="status">
                       ⚠ {sqftWords(sq)} It can&apos;t be sent until you check it.{" "}
                       <button type="button" className="btn small" onClick={() => apply(setSqftOk(quote, option.id, sq.key))}>OK, it&apos;s right</button>
+                    </p>
+                  );
+                })()}
+              {/* No flooring material on a measured flooring option (2026-12-16): stops a send until OK'd for this install. */}
+              {!customer &&
+                (() => {
+                  const on = { measured, flooring: optionScope(option) === "Flooring", change: !!version.change };
+                  const nm = noMaterialCheck(option.lines);
+                  if (!nm || !on.measured || !on.flooring || on.change) return null;
+                  return noMaterialFlag(option.lines, option.sqftOk, on) ? (
+                    <p className="sand-flag sqft-flag" role="status">
+                      ⚠ {noMaterialWords(nm)} It can&apos;t be sent until you add it, or OK it if the customer supplies the floor.{" "}
+                      <button type="button" className="btn small" onClick={() => apply(setSqftOk(quote, option.id, nm.key))}>OK, no material</button>
+                    </p>
+                  ) : (
+                    <p className="sqft-ok" role="note">
+                      No flooring material, OK&apos;d.{" "}
+                      <button type="button" className="linkbtn" onClick={() => apply(setSqftOk(quote, option.id, null))}>Undo</button>
                     </p>
                   );
                 })()}

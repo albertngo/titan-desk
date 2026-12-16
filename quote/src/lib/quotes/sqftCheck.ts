@@ -52,3 +52,33 @@ export function sqftFlag(lines: Line[], okKey: string | null | undefined): SqftC
   const c = sqftCheck(lines);
   return c && !c.inBand && c.key !== okKey ? c : null;
 }
+
+/**
+ * No flooring material on a measured quote (Albert, 2026-12-16: "When we are moving away from prelim -> measured… For
+ * Flooring, can we make a flagged check IF there is no flooring material. But still send-able if confirmed it is
+ * okay?"). A measured flooring option with install square feet and no square-foot Materials line is flagged, so a
+ * forgotten floor never goes out as labour only. Customer-supplied floors are real, so it is an OK, not a block: the OK
+ * is kept on the same Sqft Check OK field as "install/0", and a change to the install brings the flag back. Not on a
+ * preliminary (its material is often left open) or a change after acceptance (one adding labour only is normal).
+ */
+export type NoMaterial = { install: number; key: string };
+
+export function noMaterialCheck(lines: Line[]): NoMaterial | null {
+  const install = round2(
+    lines
+      .filter((l) => sqft(l) && sectionOf(l) === "Install" && !NOT_INSTALL.has(l.section ?? "") && !NOT_INSTALL.has(l.labourType ?? "") && !/^glue assist/i.test(l.spec ?? ""))
+      .reduce((a, l) => a + (l.qty ?? 0), 0),
+  );
+  if (install <= 0) return null;
+  if (lines.some((l) => sqft(l) && sectionOf(l) === "Materials")) return null;
+  return { install, key: sqftKey(install, 0) };
+}
+
+export const noMaterialWords = (c: NoMaterial) => `No flooring material on ${fmt(c.install)} sf of install.`;
+
+/** The option's no-material flag, or null: measured, flooring, not a change, and not OK'd for this install. */
+export function noMaterialFlag(lines: Line[], okKey: string | null | undefined, on: { measured: boolean; flooring: boolean; change: boolean }): NoMaterial | null {
+  if (!on.measured || !on.flooring || on.change) return null;
+  const c = noMaterialCheck(lines);
+  return c && c.key !== okKey ? c : null;
+}

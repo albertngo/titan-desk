@@ -22,6 +22,15 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-16",
+    kind: "new",
+    title: "Measured flooring with no flooring material is flagged",
+    details: [
+      "On a measured quote, a flooring option that has install square feet but no flooring in Materials now shows a warning in the editor, and the quote can't be sent until you deal with it.",
+      "Add the flooring, or press OK, no material if the customer is supplying it. The OK holds until the install square feet change. Preliminaries, stairs and changes after acceptance are not checked.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     kind: "fixed",
     title: "Edits on a change move the price again",
     details: [

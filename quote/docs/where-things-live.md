@@ -428,6 +428,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the figures OK'd on Quote Options → **Sqft Check OK** ("install/material", made that day; absent when not set, so older
   drafts keep their fingerprint). Change either figure and the flag comes back. The quote page's Send card names it and
   points to the editor. Tested in `tests/sqftCheck.test.ts`.
+- **No flooring material on a measured quote (Albert, 2026-12-16: "When we are moving away from prelim -> measured; we add
+  in a delivery fee standard. For Flooring, can we make a flagged check IF there is no flooring material. But still
+  send-able if confirmed it is okay?").** `noMaterialFlag()` in `src/lib/quotes/sqftCheck.ts`: an option that is
+  Flooring scope, on a version that is not Preliminary and not a change, with Install square feet (counted as
+  `sqftCheck()` counts them) and no included square-foot Materials line. `optionProblem()` refuses the send and the
+  editor shows the flag with **OK, no material** (customer-supplied floors), kept on the same Quote Options → **Sqft
+  Check OK** field as `<install>/0`; a different install brings it back, Undo clears it. A choice that follows its lead is
+  checked on the lead. Tested in `tests/sqftCheck.test.ts` and `tests/send.test.ts`.
 - **Stairs on the preliminary (Albert, 2026-10-18; presets 2026-10-20; Stair Item lines 2026-11-02).** A staircase
   is a row of the read-only Airtable table **Stair Profiles** (`PROFILE_TABLE`): a customer-facing name, a stair type
   (Main stairs / Townhome / Basement / Half staircase), a method (Sand & stain / Solid red oak caps / Vinyl treads /
