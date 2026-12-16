@@ -104,6 +104,21 @@ export function offeredAtAccept(kinds: readonly string[]): string[] {
   return kinds.filter((k) => !NOT_AT_ACCEPT.includes(k));
 }
 
+/**
+ * The underpad spec sheet is offered at Accept (Albert, 2026-12-16: "The acceptance page should also show the underpad
+ * if they want that sent to them as well"; vault `05_decisions/2026-12-16-underpad-spec-at-accept`). Told by its file
+ * name, so a new save under another name ("Underpad Specs IIC74.jpg") is still offered. The other product specs (the
+ * Floorway vinyl test reports) stay staff-sent.
+ */
+export const UNDERPAD = /underpad|underlay/i;
+
+/** Whether the Accept page lists a live document: warranty, insurance & terms minus `NOT_AT_ACCEPT`, plus the underpad spec sheet. */
+export function listedAtAccept(d: Pick<LiveDoc, "kind" | "title" | "group">): boolean {
+  if (NOT_AT_ACCEPT.includes(d.kind)) return false;
+  if (d.group === LIVE_GROUP) return true;
+  return d.group === SPECS_GROUP && UNDERPAD.test(d.title);
+}
+
 /** The live documents for the kinds asked for, in menu order; a kind no longer offered is dropped. */
 export function docsFor(docs: readonly LiveDoc[], kinds: readonly string[]): LiveDoc[] {
   return docs.filter((d) => kinds.includes(d.kind));

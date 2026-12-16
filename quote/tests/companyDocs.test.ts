@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_TYPE, docsFor, NOT_AT_ACCEPT, offeredAtAccept, formatOf, formatOfName, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
+import { CONTENT_TYPE, docsFor, listedAtAccept, NOT_AT_ACCEPT, offeredAtAccept, formatOf, formatOfName, kindOf, liveDocs, pickable, readKinds, savedOn, titlesList, type DocRow } from "@/lib/files/docs";
 
 const AT = "https://v5.airtableusercontent.com/x/";
 const NOW = Date.parse("2026-11-24T15:00:00Z");
@@ -149,6 +149,16 @@ describe("Product specs (2026-12-07)", () => {
     expect([pad.title, pad.format, pad.downloadName, pad.chip, pad.note]).toEqual(["Underpad Specs IIC72", "jpg", "Titan-Underpad-Specs-IIC72-2026-12-07.jpg", "Dec 7", "From the Product Specs folder"]);
     expect(docs.find((d) => d.kind === "spec-vinyl-test-reports-floorway")?.downloadName).toBe("Titan-Vinyl-Test-Reports-Floorway-2026-12-07.pdf");
     expect(pickable(docs, NOW).map((d) => d.group)).toEqual(["Warranty, insurance & terms", "Warranty, insurance & terms", "Product specs", "Product specs"]);
+  });
+
+  it("offers the underpad spec sheet at Accept, never the other specs or the warranty (2026-12-16)", () => {
+    expect(docs.filter(listedAtAccept).map((d) => d.kind)).toEqual(["expectations", "spec-underpad-specs-iic72"]);
+    // A new save under another name is still the underpad sheet; an underlay sheet counts too.
+    const later = liveDocs([row("Underpad Specs IIC74.jpg", "2026-12-10T12:00:00.000Z", { ...SPECS, format: "jpg" }), row("Underlay spec.pdf", "2026-12-10T12:00:00.000Z", SPECS)], null, NOW);
+    expect(later.filter(listedAtAccept).map((d) => d.title)).toEqual(["Underlay spec", "Underpad Specs IIC74"]);
+    // "Underpad" outside Product Specs follows the warranty and insurance rules; a warranty named for underpad still never shows.
+    expect(listedAtAccept({ kind: "warranty", title: "Underpad Warranty", group: "Warranty, insurance & terms" })).toBe(false);
+    expect(offeredAtAccept(["spec-underpad-specs-iic72", "warranty"])).toEqual(["spec-underpad-specs-iic72"]);
   });
 
   it("never takes a warranty or insurance name, so a spec sheet can't replace Titan's own documents", () => {

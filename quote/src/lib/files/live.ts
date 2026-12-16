@@ -4,7 +4,7 @@ import { isAirtableFile } from "@/lib/accept/terms";
 import { listRecords } from "@/lib/airtable/client";
 import { COMPANY_FILES, COMPANY_FILES_TABLE } from "@/lib/airtable/fields";
 import { isCustomerDeployment } from "@/lib/mode";
-import { formatOf, liveDocs, LIVE_GROUP, NOT_AT_ACCEPT, type DocRow, type LiveDoc } from "./docs";
+import { formatOf, listedAtAccept, liveDocs, type DocRow, type LiveDoc } from "./docs";
 
 /**
  * The live Company files (2026-11-23): the Company Files table, which Make fills from OneDrive, plus the newest
@@ -51,10 +51,11 @@ export async function companyDocs(): Promise<LiveDoc[]> {
 
 /**
  * What a customer may ask for at Accept (Albert, 2026-12-07: "quote when accepting for the client to select"): the
- * names of the live Warranty and Insurance documents, nothing else (no address, no row). Customer deployment only, for
+ * names of the live Warranty and Insurance documents and the underpad spec sheet, nothing else (no address, no row). Customer deployment only, for
  * the customer page's loader; the Project Expectations aren't listed, since the acceptance email always attaches them.
- * Product specs (2026-12-07) aren't offered here: they go from staff, in the popup and the Send card. Nor is the
- * warranty since 2026-12-15 (`NOT_AT_ACCEPT` in `docs.ts`): staff send it when a customer asks.
+ * Product specs (2026-12-07) aren't offered here, except the underpad spec sheet since 2026-12-16 (`listedAtAccept()` in
+ * `docs.ts`): the rest go from staff, in the popup and the Send card. Nor is the warranty since 2026-12-15
+ * (`NOT_AT_ACCEPT` in `docs.ts`): staff send it when a customer asks.
  * Kept for a minute; anything that can't be read reads as none, and the page simply offers nothing.
  */
 let choicesMemo: { at: number; docs: { kind: string; title: string }[] } | null = null;
@@ -64,7 +65,7 @@ export async function docChoices(): Promise<{ kind: string; title: string }[]> {
   try {
     const records = await listRecords(COMPANY_FILES_TABLE, { fields: [COMPANY_FILES.fileName, COMPANY_FILES.modifiedAt, COMPANY_FILES.pdf, COMPANY_FILES.hidden, COMPANY_FILES.folder] });
     const docs = liveDocs(records.map(rowOf), null)
-      .filter((d) => d.group === LIVE_GROUP && !NOT_AT_ACCEPT.includes(d.kind))
+      .filter(listedAtAccept)
       .map((d) => ({ kind: d.kind, title: d.title }));
     choicesMemo = { at: Date.now(), docs };
     return docs;
