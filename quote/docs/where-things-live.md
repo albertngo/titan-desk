@@ -2465,6 +2465,10 @@ the behaviour it describes.** New bullets go here, with a line in the index.
     Log says so. A quote never sent has none to offer. On the Send card it goes **on the quote's own email** (not the
     office's files email) and turns the page's PDF download on with it. This amends "never an attachment" (2026-10-27)
     for the quote PDF: it is attached only when staff tick it.
+  **Send again** (Albert, same day: "The 'send the quote again' should also have the option to attach files") has the
+  same Attach files under its email tick: the quote's PDF on the resend email (`resendQuote()`, the signed accepted PDF
+  for an Accepted or Won version, the page's download turned on for a Sent one), company files and uploads in the
+  office's files email after it; `ResendInput.files`.
   Uploads go in the office's files email with the company files; with one among them the email reads "the documents for
   your project", not "our company documents". The GHL note and Edit Log name every file.
 - **Product specs in Company files (Albert, 2026-12-07: "Can we add this folder route... for the underpad specs; and the

@@ -1,4 +1,5 @@
 import { optionHst, optionTotals, parityDiffs, round2, stageAmountProblems, stageAmounts } from "@/lib/calc";
+import { readKinds } from "@/lib/files/docs";
 import type { Quote } from "@/lib/quotes/types";
 import { scheduleLines } from "@/lib/quotes/scope";
 import { sqftFlag, sqftWords } from "@/lib/quotes/sqftCheck";
@@ -981,13 +982,14 @@ export function changeSmsMessage(copy: CustomerCopy, to: { contactId: string; fi
  * `pdf` turns on Download PDF on their page, if it was off, and puts the PDF's link in the message. Still
  * never an attachment (2026-10-27): the link is the PDF.
  */
-export type ResendInput = { channels: Channels; pdf: boolean };
+/** `files` (2026-12-17): kinds ticked under Attach files, as `readKinds()` trusts them; the quote's PDF among them rides on this email. */
+export type ResendInput = { channels: Channels; pdf: boolean; files?: string[] };
 
 export function parseResend(raw: unknown): ResendInput | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const ch = (r.channels ?? {}) as Record<string, unknown>;
-  return { channels: { email: ch.email === true, sms: ch.sms === true }, pdf: r.pdf === true };
+  return { channels: { email: ch.email === true, sms: ch.sms === true }, pdf: r.pdf === true, files: readKinds(r.files) };
 }
 
 const RESENDABLE = ["Sent", "Accepted", "Won"];

@@ -197,7 +197,7 @@ function StaffNoteField({ value, onChange, disabled, ghl }: { value: string; onC
  * Send the link again (Albert, 2026-10-30): when the customer asks for the PDF, or lost the message. The same
  * quote and link; "Include the PDF" turns on its Download button if it was off and puts its link in the message.
  */
-function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated, unsaved = null }: { versionId: string; sendAs?: SendAsList | null; email: string | null; phone: string | null; pdfOn: boolean; kind: "quote" | "accepted" | "change"; dated: boolean; /** Unsaved changes on this device (2026-11-05): Send again is off while there are. */ unsaved?: string | null }) {
+function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated, unsaved = null, companyFiles = [], uploads: uploadsAtOpen = [], quotePdf = null }: { versionId: string; sendAs?: SendAsList | null; email: string | null; phone: string | null; pdfOn: boolean; kind: "quote" | "accepted" | "change"; dated: boolean; /** Unsaved changes on this device (2026-11-05): Send again is off while there are. */ unsaved?: string | null; /** Attach files (Albert, 2026-12-17: "should also have the option to attach files"), as on the Send card. */ companyFiles?: PickDoc[]; uploads?: PickDoc[]; quotePdf?: PickDoc | null }) {
   const [asEmail, setAsEmail] = useState(sendAs?.me ?? "");
   const asOther = Boolean(sendAs && asEmail && asEmail !== sendAs.me);
   // Email and text alike go only from the sender's own address and number (2026-11-05).
@@ -212,6 +212,11 @@ function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated,
   const [bySms, setBySms] = useState(!email && !!phone);
   const [pdf, setPdf] = useState(true);
   const [note, setNote] = useState("");
+  const [files, setFiles] = useState<string[]>([]);
+  const [uploads, setUploads] = useState<PickDoc[]>(uploadsAtOpen);
+  const mailing = byEmail && canEmail && !!email;
+  const pdfAttached = mailing && files.includes(QUOTE_PDF_KIND);
+  const others = [...companyFiles, ...uploads].filter((d) => files.includes(d.kind));
   const [busy, start] = useTransition();
   const [result, setResult] = useState<{ text: string; bad: boolean; problems?: string[] } | null>(null);
   if (!open)
@@ -224,9 +229,10 @@ function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated,
   function go() {
     setResult(null);
     start(async () => {
-      const r = await resendQuoteAction(versionId, { channels: { email: byEmail && canEmail, sms: bySms && canText }, pdf, staffNote: note, ...(asOther ? { as: asEmail } : {}) });
+      const r = await resendQuoteAction(versionId, { channels: { email: byEmail && canEmail, sms: bySms && canText }, pdf, files: mailing ? files : [], staffNote: note, ...(asOther ? { as: asEmail } : {}) });
       if (r.ok) {
         setOpen(false);
+        setFiles([]);
         setResult({ text: `Sent again by ${r.sentTo.join(" and ").toLowerCase()}${r.pdf ? ", with the PDF" : ""}.${r.warning ? ` ${r.warning}` : ""}`, bad: false });
         router.refresh();
       } else setResult({ text: r.message, bad: true, problems: r.problems });
@@ -240,6 +246,18 @@ function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated,
       <label className="sq-tick"><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} /> Include the PDF <span className="faint">{accepted ? "(the signed, accepted PDF)" : pdfOn ? "(already on their page)" : "(turns on Download PDF on their page)"}</span></label>
       <label className="sq-tick"><input type="checkbox" checked={byEmail && canEmail} disabled={!email || !canEmail} onChange={(e) => setByEmail(e.target.checked)} /> Email {email ? <span className="faint">{email}{canEmail ? "" : ", can't go from this sender's address"}</span> : <span className="faint">no email on the contact</span>}</label>
       <label className="sq-tick"><input type="checkbox" checked={bySms && canText} disabled={!phone || !canText} onChange={(e) => setBySms(e.target.checked)} /> Text {phone ? <span className="faint">{phone}{canText ? "" : ", can't go: this sender's GHL user has no number of its own"}</span> : <span className="faint">no phone on the contact</span>}</label>
+      {mailing && (
+        <details className="sq-files" open={files.length > 0}>
+          <summary>
+            Attach files{" "}
+            <span className="faint">
+              {files.length ? [pdfAttached ? "the PDF on this email" : null, others.length ? `${others.length} in a separate email from the office` : null].filter(Boolean).join("; ") : "none"}
+            </span>
+          </summary>
+          <QuoteAttach versionId={versionId} quotePdf={quotePdf} uploads={uploads} onUploads={setUploads} picked={files} onChange={setFiles} disabled={busy} />
+          {companyFiles.length > 0 && <FilePicks docs={companyFiles} picked={files} onChange={setFiles} disabled={busy} />}
+        </details>
+      )}
       <StaffNoteField value={note} onChange={setNote} disabled={busy} ghl={false} />
       {result && (
         <div className={`sq-msg ${result.bad ? "bad" : "ok"}`} role="status">
@@ -251,7 +269,7 @@ function SendAgain({ versionId, sendAs = null, email, phone, pdfOn, kind, dated,
         <button type="button" className="btn primary small" disabled={busy || Boolean(unsaved) || (!(byEmail && canEmail) && !(bySms && canText))} onClick={go}>{busy ? "Sending…" : "Send"}</button>
         <button type="button" className="btn small" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
       </div>
-      <p className="faint sq-again-note">Nothing about the quote changes: same price, same link{dated ? ", same good-until date" : ""}. The message has a link to the PDF, never an attachment.</p>
+      <p className="faint sq-again-note">Nothing about the quote changes: same price, same link{dated ? ", same good-until date" : ""}.{pdfAttached ? " The PDF is attached to the email." : ""}</p>
     </div>
   );
 }
@@ -437,7 +455,7 @@ export function SendQuote({
           {s?.link && <CopyLink link={s.link} />}
           {/* Also straight after sending (2026-10-31): the version is Sent from that moment, no reload needed. */}
           {unsaved && !done && ["Sent", "Accepted", "Won"].includes(status ?? "") && s?.link && ready.ready && <UnsavedNote versionId={versionId} at={unsaved} sent />}
-          {(done || ["Sent", "Accepted", "Won"].includes(status ?? "")) && s?.link && ready.ready && <SendAgain unsaved={unsaved} versionId={versionId} sendAs={sendAs} email={email} phone={phone} pdfOn={done ? pdf : sent?.pdf === true} kind={!done && status !== "Sent" ? "accepted" : change ? "change" : "quote"} dated={(done || status === "Sent") && Boolean(s.validUntil)} />}
+          {(done || ["Sent", "Accepted", "Won"].includes(status ?? "")) && s?.link && ready.ready && <SendAgain companyFiles={companyFiles} uploads={uploadsAtOpen} quotePdf={quotePdf ? { ...quotePdf, note: done || status === "Sent" ? "Attached to this email; their quote page offers it too" : "The signed accepted PDF, attached to this email" } : null} unsaved={unsaved} versionId={versionId} sendAs={sendAs} email={email} phone={phone} pdfOn={done ? pdf : sent?.pdf === true} kind={!done && status !== "Sent" ? "accepted" : change ? "change" : "quote"} dated={(done || status === "Sent") && Boolean(s.validUntil)} />}
           <div className="sq-tools">
             <a href={`/q/${versionId}/preview`} target="_blank" rel="noreferrer">What the customer sees</a>
             <a href={`/q/${versionId}/preview/email`} target="_blank" rel="noreferrer">The email</a>
