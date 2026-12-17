@@ -31,6 +31,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Fix address (Albert, 2026-10-21).
 - A won job's address follows Notion (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-address-from-notion`): Street Address and City from the Notion project, marked Confirmed, read when the quote opens.
 - The GHL contact follows a won job's Notion address (Albert, 2026-11-29; vault `05_decisions/2026-11-29-quote-won-address-to-ghl-contact`): street and city through Make's link route after the page draws, postal code kept, a Notes line.
+- A repeat customer's address (Albert, 2026-12-17; vault `05_decisions/2026-12-17-quote-repeat-customer-address`): New quote flags a contact address already quoted and asks new site / same site / not known yet; another quote's site is never copied onto a quote.
 - Address arrived (Albert, 2026-10-27: "filled auto").
 - Two ways to start a quote (Albert, 2026-10-18).
 - Copy options from a past quote (Albert, 2026-11-16).

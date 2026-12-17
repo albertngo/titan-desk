@@ -16,6 +16,7 @@ import { Chips, copyWork, estimateWork, glueWait, initialWork, QuickWork, workIn
 import { DESCRIPTION_MAX } from "@/lib/quotes/group";
 import { PastQuotes, type PickedVersion } from "./PastQuotes";
 import type { DuplicateOf } from "@/lib/quotes/past";
+import type { SiteChoice } from "@/lib/link/repeatSite";
 
 type Choice = { contactId: string; opportunityId: string | null } | { newCustomer: true } | null;
 
@@ -44,6 +45,9 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
   // A duplicate starts the way the quote it copies went (2026-11-16).
   const [basis, setBasis] = useState<"Preliminary" | "Measured">(duplicate?.basis ?? "Preliminary");
   const [confirmed, setConfirmed] = useState(false);
+  /** A repeat customer's site (2026-12-17): asked only when the contact's address is already one of their quotes' site. */
+  const [site, setSite] = useState<SiteChoice>("new");
+  const [newSite, setNewSite] = useState({ address: "", city: "" });
   /** Where they found us (2026-10-27): preliminaries only; fills Quote Origin and Source in GHL where blank. */
   const [origin, setOrigin] = useState("");
   /** The quote's description (2026-11-03): optional, staff only, shown under the name on All quotes. */
@@ -62,6 +66,8 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
 
   function choose(next: Choice) {
     setChoice(next);
+    setSite("new");
+    setNewSite({ address: "", city: "" });
     setOrigin("");
     setError(null);
     setDupeNote(null);
@@ -70,6 +76,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
   const customers = result?.ok ? result.customers : [];
   const picked: FoundCustomer | null = choice && "contactId" in choice ? (customers.find((c) => c.contact.id === choice.contactId) ?? null) : null;
   const isNew = choice !== null && "newCustomer" in choice;
+  const repeat = picked?.sameSite?.length ? picked.sameSite : null;
 
   function search(e?: React.FormEvent) {
     e?.preventDefault();
@@ -87,7 +94,7 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
     setError(null);
     const shared = { timing, basis, kind: prelim ? "preliminary" : "measured", works: prelim ? works.map((w) => workInput({ ...w, building }, choices)) : undefined, building, origin: prelim && origin ? origin : undefined, description: description.trim() || undefined };
     const input = picked
-      ? { ...shared, contactId: picked.contact.id, opportunityId: (choice as { opportunityId: string | null }).opportunityId, addressConfirmed: confirmed }
+      ? { ...shared, contactId: picked.contact.id, opportunityId: (choice as { opportunityId: string | null }).opportunityId, addressConfirmed: confirmed, ...(repeat && picked.contact.address ? { site, newSite: site === "new" ? newSite : undefined } : {}) }
       : { ...shared, newCustomer: nc, forceNew };
     startCreate(async () => {
       const r = await startQuoteAction(input, copyFrom?.versionId ?? null, copyAll);
@@ -102,7 +109,8 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
   }
 
   const linked = picked !== null && (choice as { opportunityId: string | null }).opportunityId !== null;
-  const ready = timing !== null && building !== "" && (picked !== null || (isNew && (nc.firstName.trim() || nc.lastName.trim()) && (nc.phone.trim() || nc.email.trim())));
+  const siteReady = !(repeat && picked?.contact.address && site === "new" && !newSite.address.trim());
+  const ready = timing !== null && building !== "" && siteReady && (picked !== null || (isNew && (nc.firstName.trim() || nc.lastName.trim()) && (nc.phone.trim() || nc.email.trim())));
   const estimates = prelim ? works.map((w) => estimateWork(choices, profiles, w)) : [];
   const names = distinctNames(estimates);
   const estimate = prelim ? estimates[Math.min(tab, works.length - 1)] : null;
@@ -286,7 +294,61 @@ export function NewQuote({ ghlWrites, choices, profiles, kind, conversation = fa
           {picked && (
             <div className="nq-site">
               <span className="nq-site-h">Site address</span>
-              {picked.contact.address ? (
+              {picked.contact.address && repeat ? (
+                <>
+                  {/* A repeat customer (Albert, 2026-12-17: "it will most likely be for a different one"): flag it and ask. */}
+                  <p className="nq-repeat">
+                    The contact&apos;s address, <b>{[picked.contact.address, picked.contact.city].filter(Boolean).join(", ")}</b>, is already the site of{" "}
+                    {repeat.map((q, i) => (
+                      <span key={q.versionId ?? i}>
+                        {i > 0 && ", "}
+                        {q.versionId ? <Link href={`/q/${q.versionId}`}>{q.quoteNumber ?? "a quote"}</Link> : (q.quoteNumber ?? "a quote")}
+                        {q.won && " (won)"}
+                      </span>
+                    ))}
+                    . A new quote is usually somewhere else. Where is this one?
+                  </p>
+                  <fieldset className="nq-opps">
+                    <legend className="sr-only">Where is this quote?</legend>
+                    <label className="nq-opp">
+                      <input type="radio" name="nq-site" checked={site === "new"} onChange={() => setSite("new")} />
+                      <span className="nm">A new site</span>
+                      <span className="mt">Type it below. It goes on the GHL contact, as the next job&apos;s address.</span>
+                    </label>
+                    <label className="nq-opp">
+                      <input type="radio" name="nq-site" checked={site === "same"} onChange={() => setSite("same")} />
+                      <span className="nm">The same site</span>
+                      <span className="mt">Another unit or area at the same address. Say which in the description below.</span>
+                    </label>
+                    <label className="nq-opp">
+                      <input type="radio" name="nq-site" checked={site === "unknown"} onChange={() => { setSite("unknown"); setConfirmed(false); }} />
+                      <span className="nm">Not known yet</span>
+                      <span className="mt">No address for now. Put the new site on the GHL contact when you get it, and the quote follows.</span>
+                    </label>
+                  </fieldset>
+                  {site === "new" && (
+                    <div className="nq-form">
+                      <label>
+                        Site address
+                        <input id="nq-site-address" className="in" autoComplete="street-address" value={newSite.address} onChange={(e) => setNewSite({ ...newSite, address: e.target.value })} />
+                      </label>
+                      <label>
+                        City
+                        <input id="nq-site-city" className="in" autoComplete="address-level2" value={newSite.city} onChange={(e) => setNewSite({ ...newSite, city: e.target.value })} />
+                      </label>
+                    </div>
+                  )}
+                  {site !== "unknown" && (
+                    <>
+                      <label className="check-in">
+                        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                        {site === "new" ? "Checked with the customer: this is the site" : "This is the site for this quote"}
+                      </label>
+                      {!confirmed && <p className="note">Left unticked, the quote shows it as unconfirmed until it&apos;s confirmed at booking.</p>}
+                    </>
+                  )}
+                </>
+              ) : picked.contact.address ? (
                 <>
                   <p>
                     The contact&apos;s address is <b>{[picked.contact.address, picked.contact.city].filter(Boolean).join(", ")}</b>.

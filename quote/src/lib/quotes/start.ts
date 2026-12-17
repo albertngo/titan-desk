@@ -1,11 +1,12 @@
 import "server-only";
 import { requireQuoter, requireQuoterPerson } from "@/lib/auth";
-import { AirtableError, createRecord, getRecord, updateRecord } from "@/lib/airtable/client";
+import { AirtableError, createRecord, getRecord, listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, GhlError, GhlNotConfigured, opportunitiesForContact, pipelines, searchContacts, type GhlContact } from "@/lib/ghl/client";
 import { displayPhone, normalizePhone, quoteNumber, sameCustomer } from "@/lib/link/identity";
 import { addressStatus } from "@/lib/link/lead";
-import { buildGhlRequest } from "@/lib/link/ghlRequest";
+import { buildContactStreet, buildGhlRequest } from "@/lib/link/ghlRequest";
+import { sameSiteQuotes, type SiblingQuote } from "@/lib/link/repeatSite";
 import { parseNewQuote, type NewQuoteRequest } from "@/lib/link/newQuote";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
 import type { CustomerSearch, FoundCustomer, StartResult } from "./types";
@@ -38,15 +39,18 @@ export async function newQuoteSettings() {
 
 /** Each contact with their opportunities, labelled, and any quote already made for each. */
 async function withOpportunities(contacts: GhlContact[]): Promise<FoundCustomer[]> {
-  const [opps, pipes, existing] = await Promise.all([
+  const [opps, pipes, existing, theirs] = await Promise.all([
     Promise.all(contacts.map((c) => opportunitiesForContact(c.id))),
     pipelines().catch(() => []),
     quotesByOpportunity(),
+    quotesOfContacts(contacts.map((c) => c.id)).catch(() => new Map<string, SiblingQuote[]>()),
   ]);
   const stageName = new Map(pipes.flatMap((p) => p.stages.map((s) => [s.id, s.name] as const)));
   const pipeName = new Map(pipes.map((p) => [p.id, p.name] as const));
   return contacts.map((contact, i) => ({
     contact,
+    // A repeat customer (2026-12-17): the contact's address is already one of their quotes' site.
+    sameSite: sameSiteQuotes(contact.address, theirs.get(contact.id) ?? []).map((q) => ({ quoteNumber: q.quoteNumber, versionId: q.versionId, won: q.won })),
     opportunities: opps[i]
       .map((o) => ({
         id: o.id,
@@ -60,6 +64,32 @@ async function withOpportunities(contacts: GhlContact[]): Promise<FoundCustomer[
       // Open work first, then most recently touched.
       .sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")),
   }));
+}
+
+/** The quotes on these GHL contacts, with their sites, keyed by contact (2026-12-17). */
+async function quotesOfContacts(contactIds: string[]): Promise<Map<string, SiblingQuote[]>> {
+  const ids = contactIds.filter((c) => /^[A-Za-z0-9]{6,40}$/.test(c));
+  const out = new Map<string, SiblingQuote[]>();
+  if (ids.length === 0) return out;
+  const rows = await listRecords(T.quotes, {
+    fields: [QUOTE.ghlContactId, QUOTE.quoteNumber, QUOTE.versions, QUOTE.siteAddress, QUOTE.projectNumber],
+    filterByFormula: `OR(${ids.map((c) => `{${QUOTE.ghlContactId}}='${c}'`).join(",")})`,
+  });
+  for (const r of rows) {
+    const contact = str(r.fields[QUOTE.ghlContactId]);
+    if (!contact) continue;
+    const versions = r.fields[QUOTE.versions];
+    const q: SiblingQuote = {
+      id: r.id,
+      quoteNumber: str(r.fields[QUOTE.quoteNumber]),
+      versionId: Array.isArray(versions) ? ((versions as string[]).at(-1) ?? null) : null,
+      siteAddress: str(r.fields[QUOTE.siteAddress]),
+      won: Boolean(str(r.fields[QUOTE.projectNumber])),
+      createdTime: r.createdTime,
+    };
+    out.set(contact, [...(out.get(contact) ?? []), q]);
+  }
+  return out;
 }
 
 export async function findCustomers(query: string): Promise<CustomerSearch> {
@@ -119,6 +149,9 @@ export async function startQuote(raw: unknown): Promise<StartResult> {
         linkedOpp = { id: theirs.id, pipelineId: theirs.pipelineId, source: theirs.source ?? null };
       }
       who = { first: contact.firstName, last: contact.lastName, phone: displayPhone(contact.phone), email: contact.email, address: contact.address, city: contact.city };
+      // A repeat customer's site (2026-12-17): a new site typed on New quote, or none yet; "same" keeps the contact's.
+      if (req.site === "new" && req.newSite) who = { ...who, address: req.newSite.address, city: req.newSite.city ?? contact.city };
+      else if (req.site === "unknown") who = { ...who, address: null, city: null };
     } else {
       const n = req.newCustomer!;
       // "New" customers are checked against GHL first, so nobody is added twice by accident.
@@ -169,7 +202,9 @@ export async function startQuote(raw: unknown): Promise<StartResult> {
     });
     const quoteNo = str(quote.fields[QUOTE.quoteNumber]) ?? quoteNumber(num(quote.fields[QUOTE.seq]) ?? 0);
     const versionId = await firstVersion(quote.id, quoteNo, req.basis, person);
-    await pushToGhl(quote.id, quoteNo, str(quote.fields[QUOTE.displayName]) ?? quoteNo, req, who, linkedOpp, today, existing);
+    const oppId = await pushToGhl(quote.id, quoteNo, str(quote.fields[QUOTE.displayName]) ?? quoteNo, req, who, linkedOpp, today, existing);
+    if (req.site === "new" && req.newSite && req.contactId) await newSiteOnContact(quote.id, req.contactId, oppId, quoteNo, req.newSite, today);
+    else if (req.site === "unknown") await noteOnQuote(quote.id, `${today}: the contact's address is another quote's site, so this one starts with no address. Put the new site on the GHL contact when you have it.`);
     // The quick form's work goes in whatever the basis (2026-11-07: the basis is picked apart from the screen); a full quote opens empty.
     // Every new quote's customer goes into Lightspeed and Hike (Albert, 2026-12-07), after the answer: Hike's check reads
     // its whole customer list, which would hold up the start. Never fails the start.
@@ -292,8 +327,8 @@ async function pushToGhl(
   linkedOpp: { id: string; pipelineId: string | null; source?: string | null } | null,
   today: string,
   existing: { origin: string | null; source: string | null } | null = null,
-): Promise<void> {
-  if (!makeConfigured()) return;
+): Promise<string | null> {
+  if (!makeConfigured()) return linkedOpp?.id ?? null;
   try {
     const sent = await sendToGhl(
       buildGhlRequest({
@@ -318,7 +353,9 @@ async function pushToGhl(
       });
       // Appended, never written whole: the building and project description are already on the notes.
       await noteOnQuote(quoteId, `${today}: GHL ${req.contactId ? "opportunity" : "contact and opportunity"} created by the quote app.`);
+      return sent.opportunityId ?? null;
     }
+    return linkedOpp.id;
   } catch (e) {
     console.error("pushToGhl", e);
     await noteOnQuote(
@@ -327,5 +364,34 @@ async function pushToGhl(
         linkedOpp ? "Add the quote number to the opportunity by hand." : "Create the opportunity in GHL and link it."
       }`,
     ).catch(() => undefined);
+    return linkedOpp?.id ?? null;
+  }
+}
+
+/**
+ * A repeat customer's new site onto their GHL contact (2026-12-17): the contact's address is where the next
+ * appointment is, and this is the next job. Make's link route (the same one Address arrived and a won job's address
+ * use), so it needs the job's opportunity; without one the note says to do it by hand. Never fails the quote, and the
+ * opportunity's Project Address is left alone unless the site was confirmed (pushToGhl() already sent it then).
+ */
+async function newSiteOnContact(
+  quoteId: string,
+  contactId: string,
+  opportunityId: string | null,
+  quoteNo: string,
+  site: { address: string; city: string | null },
+  today: string,
+): Promise<void> {
+  const where = [site.address, site.city].filter(Boolean).join(", ");
+  if (!makeConfigured() || !opportunityId) {
+    await noteOnQuote(quoteId, `${today}: new site ${where}, not the contact's address. Put it on the GHL contact by hand.`).catch(() => undefined);
+    return;
+  }
+  try {
+    await sendToGhl(buildContactStreet({ contactId, opportunityId, quoteNumber: quoteNo, address: { line1: site.address, city: site.city } }));
+    await noteOnQuote(quoteId, `${today}: new site ${where}, put on the GHL contact (the contact's old address is another quote's site).`);
+  } catch (e) {
+    console.error("newSiteOnContact", e);
+    await noteOnQuote(quoteId, `${today}: new site ${where}; the quote app couldn't put it on the GHL contact. Do it by hand.`).catch(() => undefined);
   }
 }

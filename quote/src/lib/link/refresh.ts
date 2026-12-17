@@ -10,6 +10,8 @@ import { displayPhone, normalizeEmail, normalizePhone } from "./identity";
  * - A confirmed address is the site: it follows the opportunity's Project Address.
  * - Once won (a PP number), the address belongs to the Notion project and is left alone.
  * - Nothing is ever blanked: an empty value in GHL keeps what the quote has.
+ * - A contact address that is another of the customer's quotes' site is not copied (`contactTaken`, 2026-12-17,
+ *   `takenByAnother()` in ./repeatSite.ts): the contact has moved on to that job.
  */
 
 export type CustomerCopy = {
@@ -31,7 +33,7 @@ export type CustomerPatch = Partial<Pick<CustomerCopy, "firstName" | "lastName" 
 const t = (v: string | null | undefined) => v?.trim().replace(/\s+/g, " ") || null;
 const differs = (a: string | null, b: string | null) => (a ?? "").toLowerCase() !== (b ?? "").toLowerCase();
 
-export function customerRefresh(copy: CustomerCopy, contact: LiveContact | null, site: LiveSite | null): CustomerPatch {
+export function customerRefresh(copy: CustomerCopy, contact: LiveContact | null, site: LiveSite | null, contactTaken = false): CustomerPatch {
   const patch: CustomerPatch = {};
   if (contact) {
     const first = t(contact.firstName);
@@ -46,6 +48,7 @@ export function customerRefresh(copy: CustomerCopy, contact: LiveContact | null,
 
   if (t(copy.projectNumber)) return patch;
   const confirmed = copy.addressStatus === "Confirmed";
+  if (!confirmed && contactTaken) return patch;
   const from = confirmed ? site : contact;
   const address = t(from?.address);
   if (!address) return patch;

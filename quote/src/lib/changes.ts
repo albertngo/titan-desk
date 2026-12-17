@@ -32,6 +32,15 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-12-17",
+    kind: "new",
+    title: "New quote asks when a repeat customer's address is already quoted",
+    details: [
+      "On New quote, when the customer's GHL address is already the site of one of their quotes, the screen says which and asks where this one is: a new site (type it; it goes on the GHL contact), the same site (another unit or area), or not known yet.",
+      "An older quote no longer moves to the customer's new address when the GHL contact changes, and a won job's address isn't put back on the contact over a newer quote's site.",
+    ],
+  },
+  {
+    date: "2026-12-17",
     kind: "changed",
     title: "Options are sorted by area, and flooring and stairs are picked apart",
     details: [

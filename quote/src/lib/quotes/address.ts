@@ -7,6 +7,7 @@ import { conversationMessages, conversationsForContact, emailMessage, getContact
 import { addressLine, findAddress, type AddressFinding } from "@/lib/link/addressReply";
 import { sameSiteAs } from "@/lib/link/booking";
 import { buildContactAddress } from "@/lib/link/ghlRequest";
+import { holdStill } from "@/lib/link/repeatSite";
 import { customerRefresh } from "@/lib/link/refresh";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
 import type { AddressHeldReason, AddressScanQuote, AddressScanResult } from "./types";
@@ -140,7 +141,7 @@ async function scanOne(q: ScanQuote, all: ScanQuote[], twoWaiting: boolean): Pro
   const contactId = q.contactId as string;
   const contact = await getContact(contactId);
   if (!contact) return NOTHING;
-  if (contact.address) return (await syncFromContact(q, contact)) ? { kind: "synced" } : NOTHING;
+  if (contact.address) return (await syncFromContact(q, contact, all)) ? { kind: "synced" } : NOTHING;
 
   const conversations = (await conversationsForContact(contactId)).slice(0, MAX_CONVERSATIONS);
   if (conversations.length === 0) return NOTHING;
@@ -212,11 +213,14 @@ async function fill(q: ScanQuote, finding: AddressFinding & { kind: "found" }, a
 }
 
 /** The contact already has an address (staff typed it, or GHL had it): the quote copies it, by the same rule as opening the quote. */
-async function syncFromContact(q: ScanQuote, contact: GhlContact): Promise<boolean> {
+async function syncFromContact(q: ScanQuote, contact: GhlContact, all: ScanQuote[]): Promise<boolean> {
+  // Not when that address is already another of their quotes' site (2026-12-17): a repeat customer's new job waits for its own.
+  const siblings = all.filter((o) => o.contactId === q.contactId).map((o) => ({ ...o, won: Boolean(o.projectNumber) }));
   const patch = customerRefresh(
     { firstName: null, lastName: null, phone: null, email: null, siteAddress: q.siteAddress, siteCity: q.siteCity, addressStatus: q.addressStatus, projectNumber: q.projectNumber },
     contact,
     null,
+    holdStill(contact.address, q, siblings),
   );
   if (!patch.siteAddress) return false;
   await updateRecord(T.quotes, q.id, {
