@@ -246,8 +246,10 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     expect(loader).not.toMatch(/airtable|createRecord|updateRecord|make\/client|sendToGhl/);
     // The quote page's Photos tab and, since 2026-11-03, the site sheet reader (picking and downloading sheet photos).
     // The payout cards writer used it from 2026-11-04 to 2026-11-24. Since 2026-11-24 the Project Week run reads a job's
-    // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED).
-    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/sitesheet.ts"]);
+    // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED). Since 2026-12-17 opening a quote reads
+    // when the opportunity's CompanyCam project was made (camProjectCreatedAt), so an earlier job's project isn't taken.
+    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/refresh.ts", "lib/quotes/sitesheet.ts"]);
+    expect(all.filter((f) => /\bcamProjectCreatedAt\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/refresh.ts"]);
     expect(all.filter((f) => /\bembedFeedFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
     // Special Instructions' photo list (2026-12-10): key-gated like the embed feed, so only the run may call it. Pinned
     // photos are never downloaded or put on a Notion page (Albert, same day: "First in the gallery").
