@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-17",
+    kind: "changed",
+    title: "Options are sorted by area, and flooring and stairs are picked apart",
+    details: [
+      "In the editor, an option's Part is now Area: Main floor, Upper floor, Basement, or Not categorized. Tag a staircase with the area it is in, like a floor; its Scope (Stairs) keeps it apart from the flooring there.",
+      "The customer picks up to one flooring and one stairs option in each area, at least one in all. On their link each area is one box with a Flooring and a Stairs question in it, each with a \"No ... for now\" choice.",
+      "Options already tagged Main stairs or Basement stairs work as before and show as Main floor or Basement; Upstairs is now Upper floor.",
+    ],
+  },
+  {
     date: "2026-12-16",
     kind: "new",
     title: "Customers can ask for the underpad spec sheet when they accept",

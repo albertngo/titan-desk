@@ -87,7 +87,7 @@ const quote = (p: Partial<Quote> = {}): Quote => ({
   options: [
     option(OAK, "Oak", "Main floor", 10_000),
     option(VINYL, "Vinyl", "Main floor", 6_000),
-    option(UP, "Carpet", "Upstairs", 4_000),
+    option(UP, "Carpet", "Upper floor", 4_000),
     option(STAIRS, "Caps", "Main stairs", 2_000, { scope: "Stairs" }),
   ],
   legacyLineCount: 0,
@@ -98,7 +98,7 @@ const RULES: BundleDiscount = {
   any: 300,
   rules: [
     { parts: ["Main floor", "Main stairs"], amount: 500 },
-    { parts: ["Main floor", "Upstairs", "Main stairs"], amount: 900 },
+    { parts: ["Main floor", "Upper floor", "Main stairs"], amount: 900 },
     { parts: ["Main floor", "Main stairs"], pins: { "Main floor": VINYL }, amount: 200 },
   ],
 };
@@ -120,24 +120,24 @@ describe("which bundle discount fits", () => {
 
   it("the rule covering the most Parts wins, then a locked one, and anything no rule fits takes the default", () => {
     expect(bundleFor(RULES, [pick("Main floor", OAK), pick("Main stairs", STAIRS)])?.amount).toBe(500);
-    expect(bundleFor(RULES, [pick("Main floor", OAK), pick("Upstairs", UP), pick("Main stairs", STAIRS)])?.amount).toBe(900);
+    expect(bundleFor(RULES, [pick("Main floor", OAK), pick("Upper floor", UP), pick("Main stairs", STAIRS)])?.amount).toBe(900);
     // Locked to Vinyl: smaller than the default and still the one that applies (Albert: "specifics").
     expect(bundleFor(RULES, [pick("Main floor", VINYL), pick("Main stairs", STAIRS)])).toEqual({ amount: 200, rule: RULES.rules[2] });
-    expect(bundleFor(RULES, [pick("Main floor", OAK), pick("Upstairs", UP)])).toEqual({ amount: 300, rule: null });
+    expect(bundleFor(RULES, [pick("Main floor", OAK), pick("Upper floor", UP)])).toEqual({ amount: 300, rule: null });
   });
 
   it("a specific rule at $0 means nothing for that pairing; a blank one is no rule", () => {
-    const b: BundleDiscount = { any: 300, rules: [{ parts: ["Main floor", "Upstairs"], amount: 0 }, { parts: ["Main floor", "Main stairs"], amount: null }] };
-    expect(bundleFor(b, [pick("Main floor", OAK), pick("Upstairs", UP)])).toBeNull();
+    const b: BundleDiscount = { any: 300, rules: [{ parts: ["Main floor", "Upper floor"], amount: 0 }, { parts: ["Main floor", "Main stairs"], amount: null }] };
+    expect(bundleFor(b, [pick("Main floor", OAK), pick("Upper floor", UP)])).toBeNull();
     expect(bundleFor(b, [pick("Main floor", OAK), pick("Main stairs", STAIRS)])?.amount).toBe(300);
-    expect(bundleFor({ any: null, rules: [] }, [pick("Main floor", OAK), pick("Upstairs", UP)])).toBeNull();
+    expect(bundleFor({ any: null, rules: [] }, [pick("Main floor", OAK), pick("Upper floor", UP)])).toBeNull();
   });
 
   it("the next step: the biggest bundle one more Part gives, naming the option only when the others don't get it", () => {
     const offers = [
       { ...pick("Main floor", OAK), name: "Oak" },
       { ...pick("Main floor", VINYL), name: "Vinyl" },
-      { ...pick("Upstairs", UP), name: "Carpet" },
+      { ...pick("Upper floor", UP), name: "Carpet" },
       { ...pick("Main stairs", STAIRS), name: "Caps" },
     ];
     const one = nextStep(RULES, [pick("Main floor", OAK)], offers)!;
@@ -145,10 +145,10 @@ describe("which bundle discount fits", () => {
     expect(stepWords(one, 0)).toBe("Add Main stairs and save $500.");
     expect(optionStepWords(one)).toBe("Save $500 when you add Main stairs.");
     const two = nextStep(RULES, [pick("Main floor", OAK), pick("Main stairs", STAIRS)], offers)!;
-    expect(stepWords(two, 500)).toBe("Add Upstairs and save $900 instead of $500.");
+    expect(stepWords(two, 500)).toBe("Add Upper floor and save $900 instead of $500.");
     // From the stairs, only Oak reaches $500 (Vinyl is locked to $200).
     expect(nextStep(RULES, [pick("Main stairs", STAIRS)], offers)).toEqual({ part: "Main floor", name: "Oak", amount: 500 });
-    expect(nextStep(RULES, [pick("Main floor", OAK), pick("Upstairs", UP), pick("Main stairs", STAIRS)], offers)).toBeNull();
+    expect(nextStep(RULES, [pick("Main floor", OAK), pick("Upper floor", UP), pick("Main stairs", STAIRS)], offers)).toBeNull();
   });
 });
 
@@ -178,8 +178,13 @@ describe("stored on the version", () => {
     expect(cleanBundle("not json")).toBeNull();
     expect(cleanBundle({ any: null, rules: [] })).toBeNull();
     expect(
-      cleanBundle({ any: "250", rules: [{ parts: ["Main floor"], amount: 1 }, { parts: ["Main floor", "Upstairs", "Upstairs"], pins: { Basement: VINYL, "Main floor": OAK }, amount: -5 }] }),
-    ).toEqual({ any: 250, rules: [{ parts: ["Main floor", "Upstairs"], pins: { "Main floor": OAK }, amount: null }] });
+      cleanBundle({ any: "250", rules: [{ parts: ["Main floor"], amount: 1 }, { parts: ["Main floor", "Upper floor", "Upper floor"], pins: { Basement: VINYL, "Main floor": OAK }, amount: -5 }] }),
+    ).toEqual({ any: 250, rules: [{ parts: ["Main floor", "Upper floor"], pins: { "Main floor": OAK }, amount: null }] });
+    // A rule saved before 2026-12-17 named the upper floor Upstairs: it reads as Upper floor, pins too.
+    expect(cleanBundle({ any: null, rules: [{ parts: ["Main floor", "Upstairs"], pins: { Upstairs: OAK }, amount: 400 }] })).toEqual({
+      any: null,
+      rules: [{ parts: ["Main floor", "Upper floor"], pins: { "Upper floor": OAK }, amount: 400 }],
+    });
   });
 
   it("saves to its own field, blank when there is none, and joins the fingerprint only when set", () => {
@@ -220,7 +225,7 @@ describe("on the customer copy", () => {
     expect(bundleNote(offeredBundle(copy))).toEqual({
       title: "Doing more than one area with us?",
       body: "Choose more than one area together and save up to $900 on your project.",
-      list: ["Main floor (Vinyl) and Main stairs: save $200", "Main floor and Main stairs: save $500", "Main floor, Upstairs and Main stairs: save $900", "Any other two or more areas: save $300"],
+      list: ["Main floor (Vinyl) and Main stairs: save $200", "Main floor and Main stairs: save $500", "Main floor, Upper floor and Main stairs: save $900", "Any other two or more areas: save $300"],
     });
     expect(bundleEmailLine(copy.bundle)).toBe("Doing more than one area with us? Save up to $900 when you choose two or more together.");
     expect(bundleNote({ any: 250, rules: [] })!.body).toBe("Choose two or more areas together and save $250 on your project.");

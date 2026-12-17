@@ -1,5 +1,7 @@
 "use client";
 
+import { AreaBox } from "./AreaBox";
+import { areaGroups } from "@/lib/quotes/scope";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { acceptAction } from "@/app/c/[token]/actions";
@@ -143,7 +145,9 @@ export function AcceptPanel({
   return (
     <section ref={panel} className="cq-card cq-accept" aria-labelledby="acc-h">
       <h2 id="acc-h">Accept this quote</h2>
-      {parts.map((part) => {
+      {areaGroups(parts).map((g) => (
+        <AreaBox key={g.keys.join("|")} area={split ? g.area : null}>
+        {g.keys.map((part) => {
         const mine = options.filter((x) => x.part === part);
         const words = partWords(part);
         if (!split && mine.length < 2) return null;
@@ -184,7 +188,9 @@ export function AcceptPanel({
             )}
           </fieldset>
         );
-      })}
+        })}
+        </AreaBox>
+      ))}
       {addOns.length > 0 && (
         <fieldset className="acc-adds">
           <legend>Add anything?</legend>

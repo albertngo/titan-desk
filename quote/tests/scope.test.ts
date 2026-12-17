@@ -4,7 +4,7 @@ import { acceptedCopy, acceptProblems, addOnsOf, buildAcceptance, picksOf, readA
 import type { Terms } from "../src/lib/accept/terms";
 import { optionTotals, round2 } from "../src/lib/calc";
 import { fromQuote, updateOption } from "../src/lib/editor/model";
-import { firstOpenOption, optionScope, partKey, partValue, scopeGroups } from "../src/lib/quotes/scope";
+import { AREAS, areaGroups, areaOf, firstOpenOption, optionScope, partKey, partValue, scopeGroups } from "../src/lib/quotes/scope";
 import { cleanEditorQuote, fingerprint } from "../src/lib/quotes/savePlan";
 import type { Quote, QuoteLine, QuoteOption } from "../src/lib/quotes/types";
 import { contractOn, contractVersions, contractView, fromAcceptance, fromChange, legacyContract, parseContract, serializeContract, type Contract } from "../src/lib/contract/model";
@@ -299,29 +299,72 @@ describe("Parts", () => {
       ],
     });
 
-  it("a Part sets the scope when none was set, and stands for the option's alternatives", () => {
+  it("an area never sets the scope; an old stairs Part still does, and the space is the area and the scope", () => {
     expect(optionScope(option("A", [line({})], { part: "Main stairs" }))).toBe("Stairs");
-    expect(optionScope(option("A", [stair()], { part: "Basement" }))).toBe("Flooring");
+    expect(optionScope(option("A", [stair()], { part: "Basement" }))).toBe("Stairs");
+    expect(optionScope(option("A", [line({})], { part: "Basement" }))).toBe("Flooring");
     expect(optionScope(option("A", [line({})], { part: "Main stairs", scope: "Flooring" }))).toBe("Flooring");
     expect(partKey(option("A", [line({})], { part: "Basement" }))).toBe("Basement");
+    expect(partKey(option("A", [stair()], { part: "Basement" }))).toBe("Basement stairs");
+    expect(partKey(option("A", [line({})], { part: "Main floor", scope: "Stairs" }))).toBe("Main stairs");
+    expect(partKey(option("A", [line({})], { part: "Upper floor" }))).toBe("Upper floor");
+    expect(partKey(option("A", [stair()], { part: "Upper floor" }))).toBe("Upper stairs");
     expect(partKey(option("A", [stair()]))).toBe("Stairs");
+    // Values saved before 2026-12-17 keep their space; Upstairs is the upper floor's.
+    expect(partKey(option("A", [stair()], { part: "Main stairs" }))).toBe("Main stairs");
+    expect(partKey(option("A", [line({})], { part: "Upstairs" }))).toBe("Upper floor");
+    expect([areaOf("Main stairs"), areaOf("Basement stairs"), areaOf("Upstairs"), areaOf("Attic"), areaOf(null)]).toEqual(["Main floor", "Basement", "Upper floor", null, null]);
     expect(partValue("Basement")).toBe("Basement");
+    expect(partValue("Upper floor")).toBe("Upper floor");
     expect(partValue("Attic")).toBeNull();
+    expect(AREAS).toEqual(["Main floor", "Upper floor", "Basement"]);
   });
 
   it("is frozen on the copy, and the customer takes one option per Part, up to every Part", () => {
     const c = copyOf(parted());
     expect(c.options.map((o) => o.part)).toEqual(["Upstairs", "Upstairs", "Basement", "Main stairs"]);
-    expect(partOf(c.options[0])).toBe("Upstairs");
+    expect(partOf(c.options[0])).toBe("Upper floor");
     expect(acceptProblems(c, "open", input({ optionIndexes: [0, 2, 3] }), { terms: TERMS, method: "link" })).toEqual([]);
-    expect(acceptProblems(c, "open", input({ optionIndexes: [0, 1] }), { terms: TERMS, method: "link" })).toEqual(["Choose one option for the upstairs, not two."]);
+    expect(acceptProblems(c, "open", input({ optionIndexes: [0, 1] }), { terms: TERMS, method: "link" })).toEqual(["Choose one option for the upper floor, not two."]);
     expect(readAcceptInput({ optionIndexes: [0, 2, 3], name: "x" })?.optionIndexes).toEqual([0, 2, 3]);
     const a = buildAcceptance(c, input({ optionIndexes: [0, 2, 3] }), ctx);
     expect(picksOf(a).map((p) => p.part)).toEqual(["Upstairs", "Basement", "Main stairs"]);
     expect(fromAcceptance("recV1", a).items.map((i) => i.part)).toEqual(["Upstairs", "Basement", "Main stairs"]);
-    expect(partKeys(c.options.map((o) => ({ part: partOf(o) })))).toEqual(["Upstairs", "Basement", "Main stairs"]);
-    expect(partWords("Basement").which).toBe("Which option for the basement?");
+    expect(partKeys(c.options.map((o) => ({ part: partOf(o) })))).toEqual(["Upper floor", "Basement", "Main stairs"]);
+    expect(partWords("Basement")).toEqual({ which: "Flooring", none: "No basement flooring for now", label: "Basement · Flooring" });
+    expect(partWords("Main stairs")).toEqual({ which: "Stairs", none: "No main floor stairs for now", label: "Main floor · Stairs" });
     expect(partWords("Stairs").which).toBe("Which stairs option?");
+  });
+
+  /* One space per area, the scope splitting it (Albert, 2026-12-17): the Tahir quote, both staircases tagged by area. */
+  it("takes one flooring and one stairs option in each area, from one up to all four", () => {
+    const c = copyOf(
+      quote({
+        options: [
+          option("Vinyl main", [line({})], { part: "Main floor" }),
+          option("Laminate repair", [line({ unitPriceSnap: 7 })], { part: "Basement" }),
+          option("Main staircase", [stair()], { part: "Main floor", scope: "Stairs" }),
+          option("Basement staircase", [stair()], { part: "Basement", scope: "Stairs" }),
+        ],
+      }),
+    );
+    const keys = partKeys(c.options.map((o) => ({ part: partOf(o) })));
+    expect(keys).toEqual(["Main floor", "Basement", "Main stairs", "Basement stairs"]);
+    expect(areaGroups(keys)).toEqual([
+      { area: "Main floor", keys: ["Main floor", "Main stairs"] },
+      { area: "Basement", keys: ["Basement", "Basement stairs"] },
+    ]);
+    const all = c.options.map((_, i) => i);
+    expect(acceptProblems(c, "open", input({ optionIndexes: all }), { terms: TERMS, method: "link" })).toEqual([]);
+    expect(acceptProblems(c, "open", input({ optionIndexes: [1] }), { terms: TERMS, method: "link" })).toEqual([]);
+    expect(acceptProblems(c, "open", input({ optionIndexes: [] }), { terms: TERMS, method: "link" })).toEqual(["Choose the option you're accepting."]);
+    // Uncategorised options stand alone, after the areas.
+    expect(areaGroups(["Stairs", "Upper stairs", "Flooring", "Main floor"])).toEqual([
+      { area: "Main floor", keys: ["Main floor"] },
+      { area: "Upper floor", keys: ["Upper stairs"] },
+      { area: null, keys: ["Flooring"] },
+      { area: null, keys: ["Stairs"] },
+    ]);
   });
 
   it("keeps one recommended option per Part", () => {

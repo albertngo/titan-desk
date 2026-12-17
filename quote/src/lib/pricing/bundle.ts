@@ -43,6 +43,9 @@ const dollars = (v: unknown): number | null => {
 };
 
 /** A bundle as this code will trust it, from the field or a draft; null when there is nothing in it. */
+/** A space saved before 2026-12-17 as it reads now (src/lib/quotes/scope.ts): only Upstairs changed, to Upper floor. */
+const space = (k: string) => (k === "Upstairs" ? "Upper floor" : k);
+
 export function cleanBundle(raw: unknown): BundleDiscount | null {
   const r = typeof raw === "string" ? parseJson(raw) : raw;
   if (!r || typeof r !== "object") return null;
@@ -50,10 +53,10 @@ export function cleanBundle(raw: unknown): BundleDiscount | null {
   const rules: BundleRule[] = (Array.isArray(o.rules) ? o.rules : []).flatMap((x): BundleRule[] => {
     if (!x || typeof x !== "object") return [];
     const y = x as Record<string, unknown>;
-    const parts = [...new Set((Array.isArray(y.parts) ? y.parts : []).filter((p): p is string => typeof p === "string" && PART_NAME.test(p)))];
+    const parts = [...new Set((Array.isArray(y.parts) ? y.parts : []).filter((p): p is string => typeof p === "string" && PART_NAME.test(p)).map(space))];
     if (parts.length < 2) return [];
     const pins = Object.fromEntries(
-      Object.entries(y.pins && typeof y.pins === "object" ? (y.pins as Record<string, unknown>) : {}).filter(([k, v]) => parts.includes(k) && typeof v === "string" && OPTION_ID.test(v)),
+      Object.entries(y.pins && typeof y.pins === "object" ? (y.pins as Record<string, unknown>) : {}).map(([k, v]) => [space(k), v] as const).filter(([k, v]) => parts.includes(k) && typeof v === "string" && OPTION_ID.test(v)),
     ) as Record<string, string>;
     return [{ parts, ...(Object.keys(pins).length ? { pins } : {}), amount: dollars(y.amount) }];
   }).slice(0, BUNDLE_RULES_MAX);

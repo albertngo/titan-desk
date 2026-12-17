@@ -59,8 +59,10 @@ export type QuoteLine = LineInput & {
 /** What an option quotes (Albert, 2026-10-28): stairs are quoted apart from flooring, and a customer takes one of each. */
 export type Scope = "Flooring" | "Stairs";
 
-/** The part of the home an option covers (2026-10-30). Options in one Part are alternatives. See src/lib/quotes/scope.ts. */
-export type Part = "Main floor" | "Upstairs" | "Basement" | "Main stairs" | "Basement stairs";
+/** The area of the home an option covers (2026-12-17). Options sharing an area and a scope are alternatives. See src/lib/quotes/scope.ts. */
+export type Area = "Main floor" | "Upper floor" | "Basement";
+/** Quote Options → Part as stored: an area, or a value saved before 2026-12-17 (read as its area). */
+export type Part = Area | "Upstairs" | "Main stairs" | "Basement stairs";
 export const SCOPES: Scope[] = ["Flooring", "Stairs"];
 
 export type QuoteOption = {

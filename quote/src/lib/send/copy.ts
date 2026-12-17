@@ -3,7 +3,7 @@ import { cleanCopyBundle, copyBundle, type BundleOffer, type CopyBundle } from "
 import { DEFAULT_PRIVATE_LABEL, optionHst, PRIVATE_SECTION, SECTIONS, chargesHst, isPriced, lineTotal, optionTotals, priceUsed, privateRollup, round2, sectionOf, stageAmounts, type LineInput } from "@/lib/calc";
 import type { CopyChange } from "@/lib/change/diff";
 import { combinedPlan, defaultSchedule, MATERIAL_PURPOSE, MATERIAL_WHEN, optionPlan, payWords, sameSchedule, scheduleFacts, scheduleFor, type PayHow, type PaymentSchedule, type ScheduleFacts } from "@/lib/pricing/schedule";
-import { optionScope, scheduleLines, stairsOptionLines } from "@/lib/quotes/scope";
+import { areaOf, optionScope, scheduleLines, spaceKey, spaceOf, stairsOptionLines } from "@/lib/quotes/scope";
 import type { Part, Quote, QuoteLine, QuoteOption, Scope } from "@/lib/quotes/types";
 import { copyKind } from "./summary";
 
@@ -546,8 +546,8 @@ function choiceFields(o: QuoteOption): Pick<CopyOption, "choiceGroup" | "choiceL
 /** The scope a frozen option counts as. */
 export const scopeOf = (o: Pick<CopyOption, "scope">): Scope => (o.scope === "Stairs" ? "Stairs" : "Flooring");
 
-/** What a frozen option is an alternative within (2026-10-30): its Part, else its scope. */
-export const partOf = (o: Pick<CopyOption, "scope" | "part">): string => o.part ?? scopeOf(o);
+/** What a frozen option is an alternative within: its area and scope (2026-12-17, `spaceKey()`), else its scope. */
+export const partOf = (o: Pick<CopyOption, "scope" | "part">): string => spaceKey(areaOf(o.part), scopeOf(o));
 
 /** Every option of a copy as the bundle discount reads it (2026-11-30): its Part, its record and its name. */
 export const bundleOffers = (copy: Pick<CustomerCopy, "options">): BundleOffer[] => copy.options.map((o, i) => ({ part: partOf(o), ref: o.ref ?? null, name: optionTitle(copy, i) }));
@@ -562,12 +562,17 @@ export function offeredBundle(copy: Pick<CustomerCopy, "options" | "bundle" | "b
 }
 export const partKeys = (options: { part: string }[]): string[] => [...new Set(options.map((o) => o.part))];
 
-/** The words for choosing within one Part: "Which flooring option?" / "Which option for the basement?", and "No … for now". */
+/**
+ * The words for choosing within one space. With no area: "Which flooring option?" and "No flooring for now". Within an
+ * area (2026-12-17) the area is the box's heading, so the question is the scope alone ("Flooring", "Stairs") and the
+ * way out names both: "No main floor stairs for now". `label` is for staff: "Main floor · Stairs".
+ */
 export function partWords(part: string): { which: string; none: string; label: string } {
-  const lower = part.toLowerCase();
-  return part === "Flooring" || part === "Stairs"
-    ? { which: `Which ${lower} option?`, none: `No ${lower} for now`, label: `${part} option` }
-    : { which: `Which option for the ${lower}?`, none: `No ${lower} for now`, label: part };
+  const { area, scope } = spaceOf(part);
+  const lower = scope.toLowerCase();
+  return area === null
+    ? { which: `Which ${lower} option?`, none: `No ${lower} for now`, label: `${scope} option` }
+    : { which: scope, none: `No ${area.toLowerCase()} ${lower} for now`, label: `${area} · ${scope}` };
 }
 
 /** The scopes a copy offers, flooring first. */

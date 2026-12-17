@@ -1,6 +1,6 @@
 import { sectionOf } from "@/lib/calc";
 import { quoteKind } from "@/lib/send/summary";
-import type { Part, Scope } from "./types";
+import type { Area, Part, Scope } from "./types";
 
 /**
  * Scopes (Albert, 2026-10-28: "For stair quotes, generally I like to keep them separate from the
@@ -16,27 +16,83 @@ export const scopeValue = (v: unknown): Scope | null => (v === "Flooring" || v =
 
 /**
  * Parts (Albert, 2026-10-30, vault 05_decisions/2026-10-30-quote-one-working-quote): the part of the home an
- * option covers. Options in one Part are alternatives, and a customer takes at most one option per Part; what
- * an option covers in detail goes in its description. An option with no Part counts its scope as its Part,
- * so a quote made before Parts still takes one flooring and one stairs option.
+ * option covers. Since 2026-12-17 (Albert: "Shouldn't there just be one space per area… And the flooring and stair
+ * separation brings the options"; vault 05_decisions/2026-12-17-quote-parts-are-areas-scope-splits) a Part is an
+ * area only, Main floor, Upper floor or Basement, and the option's scope splits it: options sharing an area AND a
+ * scope are alternatives, and a customer takes at most one of each. That pair is the option's space (`partKey()`):
+ * the area for flooring ("Main floor"), the area's stairs for stairs ("Main stairs"), the scope alone with no area.
+ * An option with no Part counts its scope as its space, so a quote made before Parts still takes one flooring and
+ * one stairs option.
+ *
+ * Values stored before 2026-12-17 read as the new ones, keeping the scope they implied: Upstairs is Upper floor,
+ * Main stairs and Basement stairs are Main floor and Basement on a stairs option. Their space is unchanged
+ * (Upstairs's became "Upper floor"; a bundle rule naming it is read that way, `cleanBundle()`), so a copy frozen before reads the same.
  */
-export const PARTS: { part: Part; scope: Scope }[] = [
-  { part: "Main floor", scope: "Flooring" },
-  { part: "Upstairs", scope: "Flooring" },
-  { part: "Basement", scope: "Flooring" },
-  { part: "Main stairs", scope: "Stairs" },
-  { part: "Basement stairs", scope: "Stairs" },
+export const AREAS: Area[] = ["Main floor", "Upper floor", "Basement"];
+
+/** The parts editors could pick before 2026-12-17, as area and the scope they implied. */
+const LEGACY: Record<string, { area: Area; scope: Scope }> = {
+  Upstairs: { area: "Upper floor", scope: "Flooring" },
+  "Main stairs": { area: "Main floor", scope: "Stairs" },
+  "Basement stairs": { area: "Basement", scope: "Stairs" },
+};
+
+/** Kept for readers of the old list; the editor offers `AREAS`. */
+export const PARTS: { part: Part; scope: Scope | null }[] = [
+  ...AREAS.map((part) => ({ part, scope: null })),
+  ...Object.entries(LEGACY).map(([part, v]) => ({ part: part as Part, scope: v.scope })),
 ];
 
-/** Quote Options → Part as stored: anything off the list reads as blank. */
+/** Quote Options → Part as stored: an area or a pre-2026-12-17 value; anything off the list reads as blank. */
 export const partValue = (v: unknown): Part | null => PARTS.find((p) => p.part === v)?.part ?? null;
 
-/** What an option is an alternative within: its Part, else its scope. */
-export const partKey = (o: { part?: Part | null } & Parameters<typeof optionScope>[0]): string => o.part ?? optionScope(o);
+/** The area a stored Part names (an old value read as its area), or null. */
+export const areaOf = (part: string | null | undefined): Area | null =>
+  part ? ((AREAS as string[]).includes(part) ? (part as Area) : (LEGACY[part]?.area ?? null)) : null;
 
-/** The scope an option counts as: what was set, else its Part's, else what its lines say. */
+/** The scope an old stored Part implied (Main stairs → Stairs), or null for an area. */
+const impliedScope = (part: string | null | undefined): Scope | null => (part ? (LEGACY[part]?.scope ?? null) : null);
+
+const STAIRS_SPACE: Record<Area, string> = { "Main floor": "Main stairs", "Upper floor": "Upper stairs", Basement: "Basement stairs" };
+
+/** The space of an area and a scope: "Main floor" / "Main stairs", or the scope alone with no area. */
+export const spaceKey = (area: Area | null, scope: Scope): string => (area ? (scope === "Stairs" ? STAIRS_SPACE[area] : area) : scope);
+
+/** A space read back as its area and scope (an unknown or old name falls back as it was read before). */
+export function spaceOf(key: string): { area: Area | null; scope: Scope } {
+  if (key === "Flooring" || key === "Stairs") return { area: null, scope: key };
+  const stairs = (Object.entries(STAIRS_SPACE) as [Area, string][]).find(([, k]) => k === key);
+  if (stairs) return { area: stairs[0], scope: "Stairs" };
+  const area = areaOf(key);
+  return { area, scope: impliedScope(key) ?? "Flooring" };
+}
+
+/** What an option is an alternative within (its space): its area and scope, else its scope. */
+export const partKey = (o: { part?: Part | null } & Parameters<typeof optionScope>[0]): string => spaceKey(areaOf(o.part), optionScope(o));
+
+/** The scope an option counts as: what was set, else what an old Part implied, else what its lines say. */
 export function optionScope(o: Parameters<typeof quoteKind>[0] & { scope?: Scope | null; part?: Part | null }): Scope {
-  return o.scope ?? PARTS.find((p) => p.part === o.part)?.scope ?? (quoteKind(o) === "stairs" ? "Stairs" : "Flooring");
+  return o.scope ?? impliedScope(o.part) ?? (quoteKind(o) === "stairs" ? "Stairs" : "Flooring");
+}
+
+/**
+ * The spaces grouped by area for the customer's choices (2026-12-17): each area once, in `AREAS` order, its flooring
+ * space then its stairs space; spaces with no area last, flooring first. Order only, nothing dropped.
+ */
+export function areaGroups(keys: string[]): { area: Area | null; keys: string[] }[] {
+  const rank = (k: string) => {
+    const s = spaceOf(k);
+    return (s.area ? AREAS.indexOf(s.area) : AREAS.length) * 2 + (s.scope === "Stairs" ? 1 : 0);
+  };
+  const sorted = [...keys].sort((a, b) => rank(a) - rank(b));
+  const out: { area: Area | null; keys: string[] }[] = [];
+  for (const k of sorted) {
+    const area = spaceOf(k).area;
+    const last = out[out.length - 1];
+    if (last && last.area === area && area !== null) last.keys.push(k);
+    else out.push({ area, keys: [k] });
+  }
+  return out;
 }
 
 /**
