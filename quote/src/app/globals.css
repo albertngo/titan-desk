@@ -1247,6 +1247,10 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .acc-opts label, .acc-adds label { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .acc-opts label.on { border-color: var(--accent); background: var(--accent-soft); }
 .acc-opts .amt, .acc-adds .amt { font-variant-numeric: tabular-nums; color: var(--fg-dim); white-space: nowrap; }
+/* One box per area, its Flooring and Stairs questions inside (2026-12-17; AreaBox.tsx). */
+.acc-area { display: grid; gap: 12px; padding: 0 12px 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; overflow: hidden; }
+.acc-area-h { margin: 0 -12px; padding: 10px 14px; font-size: 16px; font-weight: 700; background: var(--card-2); border-bottom: 1px solid var(--line-strong, var(--line)); }
+.cq .acc-area-h { color: var(--navy); }
 .acc-sum { margin: 0; display: grid; gap: 4px; padding: 12px; background: var(--card-2); border-radius: 8px; }
 .acc-sum div { display: flex; justify-content: space-between; gap: 12px; }
 .acc-sum dt { display: grid; color: var(--fg-dim); }

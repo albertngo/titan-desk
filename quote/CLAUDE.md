@@ -101,6 +101,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - Changes after acceptance (Albert, 2026-10-27: "verbal, sent for record").
 - The contract is a list of pointers (Albert, 2026-10-30; vault `05_decisions/2026-10-30-quote-contract-from-any-version`).
 - Parts and Not offered (Albert, 2026-10-30; vault `05_decisions/2026-10-30-quote-one-working-quote`).
+- Areas, split by scope (Albert, 2026-12-17; vault `05_decisions/2026-12-17-quote-parts-are-areas-scope-splits`): Part is Main floor / Upper floor / Basement; one flooring and one stairs option per area; the customer's choices in one box per area.
 - One working quote (Albert, 2026-10-30; vault `05_decisions/2026-10-30-quote-one-working-quote`).
 - Put on contract, swap from any version, schedule restaged (Albert, 2026-10-30; step 2 of the contract).
 - What an option can add follows its scope (Albert, 2026-10-30: "For stairs, the only options should be from stair items. And the select op…

@@ -1,5 +1,7 @@
 "use client";
 
+import { AreaBox } from "./AreaBox";
+import { areaGroups } from "@/lib/quotes/scope";
 import { useMemo, useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { acceptPlan, acceptStages, depositSplit, shownStage, type PayHow } from "@/lib/pricing/schedule";
@@ -71,7 +73,9 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
     <section ref={panel} className="cq-card cq-plan" aria-labelledby="plan-h">
       <h2 id="plan-h">Payment schedule{ranged ? ", on the final price" : withHst ? ", with HST" : ""}</h2>
       {(split || options.length > 1) && <p className="cq-plan-note">It follows the options you choose.</p>}
-      {parts.map((part) => {
+      {areaGroups(parts).map((g) => (
+        <AreaBox key={g.keys.join("|")} area={split ? g.area : null}>
+        {g.keys.map((part) => {
         const mine = options.filter((x) => x.part === part);
         if (!split && mine.length < 2) return null;
         const words = partWords(part);
@@ -98,7 +102,9 @@ export function PlanAtEnd({ copy }: { copy: CustomerCopy }) {
             )}
           </fieldset>
         );
-      })}
+        })}
+        </AreaBox>
+      ))}
       {chosen.length > 0 && (
         <dl className="acc-sum cq-plan-sum">
           {chosen.map((x) => (

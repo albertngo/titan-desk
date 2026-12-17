@@ -79,7 +79,7 @@ import { manualLine,
 import { ghlContactUrl } from "@/lib/ghl/ids";
 import { money, pct, rate } from "@/lib/format";
 import type { RateCard } from "@/lib/quotes/types";
-import { firstOpenOption, STAIRS_FOLDED, optionScope, PARTS, partKey, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
+import { AREAS, areaOf, firstOpenOption, STAIRS_FOLDED, optionScope, partKey, partValue, scheduleLines, scopeGroups } from "@/lib/quotes/scope";
 import { PutOnContract } from "@/components/AcceptStaff";
 import { Picker } from "./Picker";
 import { ScheduleEditor } from "./ScheduleEditor";
@@ -1552,7 +1552,7 @@ export default function Editor({
                     {blendKey && <BlendTick blendKey={blendKey} option={{ id: o.id, notOffered: o.notOffered === true, accepted: choicesOf(quote, o).some((x) => acceptedSet.has(x.id)), space: partKey(o) }} label={o.name || "this option"} among={blendFigures} />}
                     {choicesOf(quote, o).some((x) => acceptedSet.has(x.id)) && <span className="t-acc">✓ Accepted</span>}
                     {o.notOffered && <span className="t-off">Not offered</span>}
-                    {o.part && <span className="t-part">{o.part}</span>}
+                    {areaOf(o.part) && <span className="t-part">{areaOf(o.part)}</span>}
                     <span className="t-name">
                       {o.name || "Untitled"}
                       {choicesOf(quote, o).length > 1 && <span className="t-choices"> · {choiceCount(choicesOf(quote, o))}</span>}
@@ -1824,19 +1824,26 @@ export default function Editor({
                         <option value="Stairs">Stairs</option>
                       </select>
                     </label>
-                    {/* The part of the home (2026-10-30): options in one Part are alternatives; the customer takes one per Part. */}
-                    <label className="check-in" title="Options in one Part are alternatives: the customer takes one per Part. Say exactly what it covers in the description.">
-                      Part{" "}
+                    {/* The area of the home (2026-12-17): options sharing an area and a scope are alternatives; the customer takes one of each.
+                        An old stored Part (Main stairs…) shows as its area and is kept until the area is changed, so its scope reads the same. */}
+                    <label className="check-in" title="The area this option covers. Options in the same area and scope (flooring or stairs) are alternatives: the customer takes one of each. Say exactly what it covers in the description.">
+                      Area{" "}
                       <select
                         className="in"
-                        aria-label="Part"
-                        value={option.part ?? ""}
-                        onChange={(e) => apply(updateOption(quote, option.id, { part: partValue(e.target.value) }))}
+                        aria-label="Area"
+                        value={areaOf(option.part) ?? ""}
+                        onChange={(e) => {
+                          const area = partValue(e.target.value);
+                          if (area === areaOf(option.part)) return;
+                          // An old stairs Part implied Stairs: a stairs option keeps that scope when its area changes.
+                          const keep = !option.scope && optionScope(option) === "Stairs" && optionScope({ ...option, part: null }) !== "Stairs" ? { scope: "Stairs" as const } : {};
+                          apply(updateOption(quote, option.id, { part: area, ...keep }));
+                        }}
                       >
-                        <option value="">None ({optionScope({ ...option, part: null })})</option>
-                        {PARTS.map((p) => (
-                          <option key={p.part} value={p.part}>
-                            {p.part}
+                        <option value="">Not categorized</option>
+                        {AREAS.map((a) => (
+                          <option key={a} value={a}>
+                            {a}
                           </option>
                         ))}
                       </select>

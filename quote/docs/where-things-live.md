@@ -1571,6 +1571,19 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   load, after Discard and after deleting an option) and Analysis's accepted price open on `firstOpenOption()` in
   `src/lib/quotes/scope.ts`: the first offered option in tab order (flooring, then stairs), else the first tab.
   A link with `?opt=` still opens that option, offered or not. Tested in `tests/scope.test.ts`.
+  **Areas, split by scope (Albert, 2026-12-17; vault `05_decisions/2026-12-17-quote-parts-are-areas-scope-splits`: "Shouldn't
+  there just be one space per area. Not Categorized / Main Floor / Basement / Upper Floor. And the flooring and stair
+  separation brings the options").** The editor's select is now **Area**: Not categorized, Main floor, Upper floor,
+  Basement (`AREAS`; Upper floor reaches Airtable by typecast). An area never sets the scope. Options sharing an area AND
+  a scope are alternatives, so the customer takes at most one flooring and one stairs option per area: their space,
+  `partKey()` / `partOf()` via `spaceKey()`, is the area for flooring ("Main floor") and the area's stairs for stairs
+  ("Main stairs", "Upper stairs", "Basement stairs"); no area is the scope alone, as before. Values saved before read as
+  areas and keep the scope they implied (`areaOf()`, `PARTS`): Main stairs and Basement stairs are Main floor and Basement
+  on a stairs option with the same space as before, Upstairs is Upper floor (its space renamed; a bundle rule naming it
+  is read that way in `cleanBundle()`). Changing an old stairs Part's area sets Stairs on the option so it stays stairs.
+  On the customer's link the Accept panel and the schedule at the bottom put each area in one box (`AreaBox.tsx`,
+  `areaGroups()`), its Flooring and Stairs questions inside, "No main floor stairs for now" as each way out; unsorted
+  options come after, as before. Tested in `tests/scope.test.ts`, `tests/bundle.test.ts`.
 - **One working quote (Albert, 2026-10-30; vault `05_decisions/2026-10-30-quote-one-working-quote`).** Staff work on
   one quote and its options; versions are the send history. **No Save as new version button**: a Draft saves in place;
   a sent version's editor saves **as the next draft** (`saveAsNewVersion()`, every option carried over, the basis picked
