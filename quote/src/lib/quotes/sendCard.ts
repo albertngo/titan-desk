@@ -1,4 +1,6 @@
 import "server-only";
+import { quoteUploads } from "@/lib/files/attach";
+import { quotePdfPick, uploadPicks } from "@/lib/files/uploads";
 import { isFollower, staffName } from "@/lib/editor/choices";
 import { outsideFor } from "./followup";
 import type { ComponentProps } from "react";
@@ -89,7 +91,11 @@ export async function sendCardData(quote: Quote, customer: boolean) {
         outside,
         markSent,
         // Company files to attach to the email (Albert, 2026-12-07: "in the quote manual"): a quote's first send only, not a change.
-        companyFiles: draft ? pickable(await companyDocs()) : [],
+        // Since 2026-12-17 also on Send again (Albert: "should also have the option to attach files").
+        companyFiles: pickable(await companyDocs().catch(() => [])),
+        // The quote's own files (Albert, 2026-12-17): its PDF on the quote's email, and files uploaded to it by hand.
+        uploads: quote.link?.quoteRecordId ? uploadPicks(await quoteUploads(quote.link.quoteRecordId).catch(() => [])) : [],
+        quotePdf: quotePdfPick({ quoteNumber: quote.link?.quoteNumber ?? null, version: quote.version, accepted: quote.status === "Accepted" || quote.status === "Won" }, true),
       };
   return { props, link, sendAs, base };
 }

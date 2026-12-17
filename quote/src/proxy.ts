@@ -19,7 +19,8 @@ const OPEN_ON_STAFF = /^\/(login|auth\/|denied|api\/booking|api\/activity|api\/a
  */
 const CUSTOMER_PAGES = /^\/(c\/[A-Za-z0-9]+(\/[^/]+)?|g\/\d{1,15}(~\d{1,15}(\.\d{1,15}){0,49})?-[0-9a-f]{32}|w\/[0-9a-f]{32}-[0-9a-f]{32}-[0-9a-f]{32})$/;
 /** Company files sent by email (2026-12-07): a signed row and a PDF's name, nothing else. */
-const CUSTOMER_FILES = /^\/d\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\/[A-Za-z0-9-]{1,120}\.(pdf|jpg|png)$/;
+// 2026-12-17: also `u`, a quote's own uploaded file (the Quotes row and the attachment id).
+const CUSTOMER_FILES = /^\/d\/([ct]rec[A-Za-z0-9]{14}|urec[A-Za-z0-9]{14}att[A-Za-z0-9]{14})-[0-9a-f]{32}\/[A-Za-z0-9-]{1,120}\.(pdf|jpg|png)$/;
 
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
 

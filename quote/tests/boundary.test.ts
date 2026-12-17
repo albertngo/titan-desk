@@ -173,7 +173,7 @@ describe("booking step (Make, no sign-in)", () => {
     // Open tracking and acceptance (2026-10-27) are the other two key-gated routes; see their own blocks below.
     // Report a bug and Upload site sheet (2026-10-28) and Mark a payout card final (2026-11-04) are the API routes that are NOT open: the proxy signs people in first.
     // Project Week (2026-11-24) and the QA dispatch (2026-12-11) are key-gated; see their own blocks below.
-    expect(all.filter((f) => f.rel.startsWith("app/api/")).map((f) => f.rel).sort()).toEqual(["app/api/accept/route.ts", "app/api/activity/route.ts", ROUTE, "app/api/bug/route.ts", "app/api/followups/payments/route.ts", "app/api/followups/recheck/route.ts", "app/api/followups/route.ts", "app/api/payout/route.ts", "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts", "app/api/sitesheet/route.ts"]);
+    expect(all.filter((f) => f.rel.startsWith("app/api/")).map((f) => f.rel).sort()).toEqual(["app/api/accept/route.ts", "app/api/activity/route.ts", "app/api/attachment/route.ts", ROUTE, "app/api/bug/route.ts", "app/api/followups/payments/route.ts", "app/api/followups/recheck/route.ts", "app/api/followups/route.ts", "app/api/payout/route.ts", "app/api/project-week/route.ts", "app/api/qa-dispatch/route.ts", "app/api/sitesheet/route.ts"]);
   });
 
   it("keeps the shared quote helpers away from pages and actions", () => {
@@ -955,7 +955,9 @@ describe("company files by email (2026-12-07: signed links on the customer deplo
     expect(serve).not.toMatch(/\b(createRecords?|updateRecords?|uploadAttachment|createReviewRecord|write)\(/);
     // A row ticked Hidden opens nothing, and only Airtable's file host is ever fetched.
     expect(serve).toMatch(/if \(f\[COMPANY_FILES\.hidden\] === true\) return null;/);
-    expect(serve.match(/isAirtableFile\(/g)?.length).toBe(2);
+    expect(serve.match(/isAirtableFile\(/g)?.length).toBe(3);
+    // An uploaded file (2026-12-17) opens only while that attachment is still on its quote.
+    expect(serve).toMatch(/if \(ref\.table === "u"\) \{[\s\S]*?getRecord\(T\.quotes, ref\.id\)\)\.fields\[QUOTE\.customerAttachments\]/);
   });
 
   it("the route reaches only the file reader and the token's name rule", () => {
@@ -966,18 +968,21 @@ describe("company files by email (2026-12-07: signed links on the customer deplo
 
   it("the proxy serves a file link only on the customer deployment, in one shape", () => {
     const proxy = code(all.find((f) => f.rel === "proxy.ts")!.text);
-    expect(proxy).toContain("const CUSTOMER_FILES = /^\\/d\\/[ct]rec[A-Za-z0-9]{14}-[0-9a-f]{32}\\/[A-Za-z0-9-]{1,120}\\.(pdf|jpg|png)$/;");
+    expect(proxy).toContain("const CUSTOMER_FILES = /^\\/d\\/([ct]rec[A-Za-z0-9]{14}|urec[A-Za-z0-9]{14}att[A-Za-z0-9]{14})-[0-9a-f]{32}\\/[A-Za-z0-9-]{1,120}\\.(pdf|jpg|png)$/;");
   });
 
-  it("the standalone email is signed in, sends only an email and a contact note, and writes only the Edit Log", () => {
+  it("the standalone email is signed in, sends only an email and a contact note, and writes only the Edit Log, a sent copy's PDF switch and the quote's uploads", () => {
     const text = code(all.find((f) => f.rel === SENDER)!.text);
     expect(all.find((f) => f.rel === SENDER)!.text).toMatch(/^import "server-only";/);
     for (const fn of text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoterPerson\(\);/g) ?? []) expect(fn).toBeTruthy();
     expect((text.match(/export async function/g) ?? []).length).toBe((text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoterPerson\(\);/g) ?? []).length);
     expect(text).toMatch(/import \{ addContactNote, makeConfigured, sendMessage \} from "@\/lib\/make\/client";/);
-    expect(text.match(/updateRecord\(T\.(\w+)/g)).toEqual(["updateRecord(T.versions"]);
+    // 2026-12-17: the sent copy's PDF switch (as Send again does) and Quotes → Customer Attachments, nothing else.
+    expect([...new Set(text.match(/updateRecord\(T\.(\w+)/g))].sort()).toEqual(["updateRecord(T.quotes", "updateRecord(T.versions"]);
+    expect([...text.matchAll(/updateRecord\(T\.quotes, [^,]+, \{ \[QUOTE\.(\w+)\]/g)].map((m) => m[1])).toEqual(["customerAttachments"]);
+    expect([...text.matchAll(/uploadAttachment\(T\.(\w+), [^,]+, QUOTE\.(\w+)/g)].map((m) => `${m[1]}.${m[2]}`)).toEqual(["quotes.customerAttachments"]);
     expect(text).not.toMatch(/createRecords?\(|updateRecords\(/);
-    expect(all.filter((f) => /from ["']@\/lib\/quotes\/companyFiles["']/.test(f.text)).map((f) => f.rel)).toEqual(["app/q/[id]/actions.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/quotes\/companyFiles["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/api/attachment/route.ts", "app/q/[id]/actions.ts"]);
   });
 
   it("the signing key is read in one file for files, and a gallery signature can't open a file", () => {

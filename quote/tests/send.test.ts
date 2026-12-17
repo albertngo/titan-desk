@@ -1109,8 +1109,10 @@ describe("send again (2026-10-30)", () => {
   const contact = { email: "sam@example.com", phone: "+15555550100" };
 
   it("reads what the browser sends, and nothing else", () => {
-    expect(parseResend({ channels: { email: true }, pdf: true })).toEqual({ channels: { email: true, sms: false }, pdf: true });
-    expect(parseResend({ channels: { sms: "yes" } })).toEqual({ channels: { email: false, sms: false }, pdf: false });
+    expect(parseResend({ channels: { email: true }, pdf: true })).toEqual({ channels: { email: true, sms: false }, pdf: true, files: [] });
+    expect(parseResend({ channels: { sms: "yes" } })).toEqual({ channels: { email: false, sms: false }, pdf: false, files: [] });
+    // Attach files (2026-12-17): only kinds readKinds() trusts.
+    expect(parseResend({ channels: { email: true }, files: ["quote-pdf", "up-attAAAAAAAAAAAAA1", "../x", 3] })!.files).toEqual(["quote-pdf", "up-attAAAAAAAAAAAAA1"]);
     expect(parseResend(null)).toBeNull();
   });
 

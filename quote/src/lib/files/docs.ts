@@ -85,10 +85,13 @@ export function pickable(docs: readonly LiveDoc[], now: number = Date.now()): Pi
   }));
 }
 
-/** The kinds asked for, as the server will trust them: known shapes only, no repeats, at most 12. */
+/**
+ * The kinds asked for, as the server will trust them: known shapes only, no repeats, at most 12. Since 2026-12-17 also
+ * `up-att…`, a file uploaded to the quote by hand (`src/lib/files/uploads.ts`).
+ */
 export function readKinds(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
-  return [...new Set(raw.filter((k): k is string => typeof k === "string" && /^[a-z0-9-]{1,80}$/.test(k)))].slice(0, 12);
+  return [...new Set(raw.filter((k): k is string => typeof k === "string" && (/^[a-z0-9-]{1,80}$/.test(k) || /^up-att[A-Za-z0-9]{14}$/.test(k))))].slice(0, 12);
 }
 
 /**

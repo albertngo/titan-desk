@@ -33,7 +33,8 @@ import { changeOptions, externalFor, pushExternal } from "./externalCosts";
 import { assignedBefore, fillOnChange } from "./wonFill";
 import { after } from "next/server";
 import { readKinds } from "@/lib/files/docs";
-import { attachedFiles } from "@/lib/files/attach";
+import { attachedFiles, attachedUploads } from "@/lib/files/attach";
+import { attOfKind, QUOTE_PDF_KIND } from "@/lib/files/uploads";
 import type { Quote, ResendResult, SendResult } from "./types";
 import { ids, str } from "./values";
 
@@ -59,7 +60,7 @@ import { ids, str } from "./values";
 const REC_ID = /^rec[A-Za-z0-9]{14}$/;
 
 /** Where customer links point: the customer deployment's address. Unset = sending is off. */
-function customerBase(): string | null {
+export function customerBase(): string | null {
   const u = process.env.QUOTE_CUSTOMER_URL?.trim();
   return u && /^https:\/\/[^\s/]+/.test(u) ? u : null;
 }
@@ -345,8 +346,11 @@ async function buildCopy(quote: Quote, input: SendFields, today: string, base: s
 export async function sendQuote(versionId: string, raw: unknown): Promise<SendResult> {
   const actor = await requireQuoterPerson();
   // `actor` pressed Send; `person` is who it goes out as: the same, unless they picked someone (2026-11-05).
-  const input = readInput(raw);
-  if (!REC_ID.test(versionId) || !input) return { ok: false, message: "That request didn't make sense. Reload the page." };
+  const read = readInput(raw);
+  if (!REC_ID.test(versionId) || !read) return { ok: false, message: "That request didn't make sense. Reload the page." };
+  // The quote's PDF attached to its email (Albert, 2026-12-17): only by email, and their page then offers it too.
+  const pdfAttached = read.channels.email && read.files.includes(QUOTE_PDF_KIND);
+  const input = pdfAttached ? { ...read, pdf: true } : read;
   const picked = await senderFor(actor, (raw as Record<string, unknown>).as);
   if (!picked.ok) return { ok: false, message: picked.message };
   const person = picked.sender;
@@ -370,8 +374,13 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   // Company files ticked on the Send card (Albert, 2026-12-07): PDFs in a second, separate email right after the quote's
   // ("easy for clients to forward the email without the quote information"), never with the text. Worked out before the
   // version locks, so a file that can't be attached stops the send instead of going without it.
-  const attach = input.channels.email ? await attachedFiles(input.files) : { files: [], missing: [] };
+  // Files uploaded to the quote by hand (2026-12-17) go with them; the quote's own PDF goes on the quote's email instead.
+  const company = input.channels.email ? await attachedFiles(input.files.filter((k) => k !== QUOTE_PDF_KIND && !attOfKind(k))) : { files: [], missing: [] };
+  const uploaded = input.channels.email ? await attachedUploads(quote.link!.quoteRecordId, input.files) : { files: [], missing: [], gone: 0 };
+  const attach = { files: [...company.files, ...uploaded.files], missing: [...company.missing, ...uploaded.missing] };
   if (attach.missing.length) return { ok: false, message: `Not sent: ${attach.missing.join(", ")} can't be attached on this deployment (the file links aren't set up). Untick it, or ask Albert.` };
+  if (uploaded.gone) return { ok: false, message: "Not sent: an uploaded file you ticked was removed. Reload the page and pick again." };
+  const quotePdfUrl = pdfAttached ? customerLinks(base, token, pdfName(copy)).pdfUrl : null;
   // They go from the office, the sender cc'd (Albert, 2026-12-07).
   const officeFrom = officeFromAttempts(copy.company.email);
   if (attach.files.length && !officeFrom.length) return { ok: false, message: "Not sent: company files go from the office, and the office email (QUOTE_COMPANY_EMAIL) isn't set for this deployment. Untick them, or ask Albert." };
@@ -403,11 +412,11 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
     let last: unknown = attempts.length ? null : new Error(noSenderWords(from.email));
     for (const emailFrom of attempts) {
       try {
-        await sendMessage(
-          copy.change
-            ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom })
-            : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online }),
-        );
+        const message = copy.change
+          ? changeEmailMessage(copy, { contactId, firstName, link }, from, { emailFrom })
+          : emailMessage(copy, { contactId, firstName, link }, from, { emailFrom, booking: booking(), acceptOnline: online });
+        // The quote's PDF, ticked under Attach files (2026-12-17): fetched by GHL from its customer link.
+        await sendMessage(quotePdfUrl && message.type === "Email" ? { ...message, attachments: [...(message.attachments ?? []), quotePdfUrl] } : message);
         sentTo.push("Email");
         sentFrom = emailFrom;
         last = null;
@@ -426,7 +435,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
     let last: unknown = null;
     for (const emailFrom of officeFrom) {
       try {
-        await sendMessage(companyFilesEmailMessage(copy, attach.files, { contactId, firstName }, { emailFrom, withQuote: true, cc: me !== office ? [me] : [] }));
+        await sendMessage(companyFilesEmailMessage(copy, attach.files, { contactId, firstName }, { emailFrom, withQuote: true, cc: me !== office ? [me] : [], uploaded: uploaded.files.length > 0 }));
         filesSent = true;
         last = null;
         break;
@@ -476,7 +485,7 @@ export async function sendQuote(versionId: string, raw: unknown): Promise<SendRe
   }
 
   try {
-    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${filesSent ? `, then ${attach.files.map((f) => f.title).join(", ")} in a separate email from the office` : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
+    const how = `sent by ${sentTo.join(" and ").toLowerCase()}${sentFrom ? ` from ${sentFrom}` : ""}${sentTo.includes("Text") ? `, text from ${textedFrom}` : ""}${input.pdf ? ", PDF on the quote page" : ""}${pdfAttached && sentTo.includes("Email") ? ", PDF attached to the email" : ""}${filesSent ? `, then ${attach.files.map((f) => f.title).join(", ")} in a separate email from the office` : ""}${chosenWords(quote, input.optionIds) ? `, ${chosenWords(quote, input.optionIds)}` : ""}${prelim && !input.range ? ", exact price, no range" : ""}`;
     await updateRecord(T.versions, quote.id, { [VERSION.sentTo]: sentTo.join(", "), ...authorFields(actor, new Date(), withNote(picked.as ? `${how}, as ${person.email}` : how, input.staffNote), quote.editLog) });
   } catch {
     notes.push("Airtable didn't record how it was sent.");
@@ -636,10 +645,23 @@ export async function resendQuote(versionId: string, raw: unknown): Promise<Rese
   const a = accepted ? parseAcceptance(str(stored[0]?.fields[VERSION.acceptance])) : null;
   if (accepted && (!a || a.cancelled)) return { ok: false, message: "This version's acceptance couldn't be read, so it can't be sent again." };
 
+  // Attach files on Send again (Albert, 2026-12-17: "The 'send the quote again' should also have the option to attach
+  // files"): the quote's PDF on this email, the rest in the office's files email after it, as on the Send card.
+  const files = input.channels.email ? (input.files ?? []) : [];
+  const pdfAttached = files.includes(QUOTE_PDF_KIND);
+  const company = await attachedFiles(files.filter((k) => k !== QUOTE_PDF_KIND && !attOfKind(k)));
+  const uploaded = await attachedUploads(quote.link?.quoteRecordId ?? "", files);
+  const attach = [...company.files, ...uploaded.files];
+  const missingFiles = [...company.missing, ...uploaded.missing];
+  if (missingFiles.length) return { ok: false, message: `Not sent: ${missingFiles.join(", ")} can't be attached on this deployment (the file links aren't set up). Untick it, or ask Albert.` };
+  if (uploaded.gone) return { ok: false, message: "Not sent: an uploaded file you ticked was removed. Reload the page and pick again." };
+  const officeFrom = officeFromAttempts(frozen.company.email);
+  if (attach.length && !officeFrom.length) return { ok: false, message: "Not sent: files go from the office, and the office email (QUOTE_COMPANY_EMAIL) isn't set for this deployment. Untick them, or ask Albert." };
+
   const notes: string[] = [];
   let copy = frozen;
   let turnedOn = false;
-  if (!accepted && input.pdf && !offersPdf(frozen)) {
+  if (!accepted && (input.pdf || pdfAttached) && !offersPdf(frozen)) {
     copy = { ...frozen, pdf: true };
     await updateRecord(T.versions, quote.id, { [VERSION.customerCopy]: serializeCopy(copy) });
     turnedOn = true;
@@ -654,7 +676,8 @@ export async function resendQuote(versionId: string, raw: unknown): Promise<Rese
     let last: unknown = attempts.length ? null : new Error(noSenderWords(from.email));
     for (const emailFrom of attempts) {
       try {
-        await sendMessage(resendEmailMessage(copy, to, from, { emailFrom }));
+        const message = resendEmailMessage(copy, to, from, { emailFrom });
+        await sendMessage(pdfAttached && message.type === "Email" ? { ...message, attachments: [...new Set([...(message.attachments ?? []), pdfUrl])] } : message);
         sentTo.push("Email");
         last = null;
         break;
@@ -663,6 +686,24 @@ export async function resendQuote(versionId: string, raw: unknown): Promise<Rese
       }
     }
     if (last) failed.push(`Email: ${last instanceof Error ? last.message : String(last)}`);
+  }
+  // The files email, only once this one went: from the office, the sender cc'd (2026-12-17, as the Send card's).
+  let filesSent = false;
+  if (sentTo.includes("Email") && attach.length) {
+    const office = officeFrom.at(-1)!;
+    const me = from.email.trim().toLowerCase();
+    let last: unknown = null;
+    for (const emailFrom of officeFrom) {
+      try {
+        await sendMessage(companyFilesEmailMessage(copy, attach, { contactId, firstName: quote.link?.firstName ?? null }, { emailFrom, withQuote: true, cc: me !== office ? [me] : [], uploaded: uploaded.files.length > 0 }));
+        filesSent = true;
+        last = null;
+        break;
+      } catch (e) {
+        last = e;
+      }
+    }
+    if (last) notes.push(`The quote went again, but the files email didn't (${last instanceof Error ? last.message : String(last)}). Send them from the ⋯ menu's Email company files.`);
   }
   if (input.channels.sms) {
     try {
@@ -677,7 +718,7 @@ export async function resendQuote(versionId: string, raw: unknown): Promise<Rese
   }
   if (sentTo.length === 0) return { ok: false, message: `Nothing was sent. ${failed.join(" ")}${turnedOn ? " The PDF download is now on their page." : ""}` };
   try {
-    const how = `sent again by ${sentTo.join(" and ").toLowerCase()}${input.pdf ? ", with the PDF link" : ""}${turnedOn ? ", PDF download turned on" : ""}`;
+    const how = `sent again by ${sentTo.join(" and ").toLowerCase()}${input.pdf ? ", with the PDF link" : ""}${pdfAttached && sentTo.includes("Email") ? ", PDF attached to the email" : ""}${turnedOn ? ", PDF download turned on" : ""}${filesSent ? `, then ${attach.map((f) => f.title).join(", ")} in a separate email from the office` : ""}`;
     const note = cleanStaffNote(raw && typeof raw === "object" ? (raw as Record<string, unknown>).staffNote : null);
     await updateRecord(T.versions, quote.id, authorFields(actor, new Date(), withNote(picked.as ? `${how}, as ${person.email}` : how, note), quote.editLog));
   } catch {

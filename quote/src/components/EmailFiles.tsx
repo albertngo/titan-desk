@@ -5,6 +5,7 @@ import { companyFilesPickAction, emailCompanyFilesAction } from "@/app/q/[id]/ac
 import { CC_MAX, NOTE_MAX } from "@/lib/files/emailPlan";
 import type { PickDoc } from "@/lib/files/docs";
 import { FilePicks } from "./FilePicks";
+import { QuoteAttach } from "./QuoteAttach";
 
 /**
  * Email company files (Albert, 2026-12-07: "outside on main edit screen (popup modal)"; vault
@@ -14,6 +15,9 @@ import { FilePicks } from "./FilePicks";
  */
 export function EmailFiles({ versionId, onClose }: { versionId: string; onClose: () => void }) {
   const [docs, setDocs] = useState<PickDoc[] | null>(null);
+  // The quote's own files (2026-12-17): its PDF and files uploaded to it by hand.
+  const [uploads, setUploads] = useState<PickDoc[]>([]);
+  const [quotePdf, setQuotePdf] = useState<{ pick: PickDoc | null; why: string | null }>({ pick: null, why: null });
   const [to, setTo] = useState<{ name: string | null; email: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -29,6 +33,8 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
         if (!live) return;
         if (r.ok) {
           setDocs(r.docs);
+          setUploads(r.uploads);
+          setQuotePdf({ pick: r.quotePdf, why: r.quotePdfWhy });
           setTo(r.to);
         } else setError(r.message);
       })
@@ -70,8 +76,12 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
                 <input type="text" inputMode="email" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="name@company.ca" autoComplete="off" spellCheck={false} disabled={busy} />
               </label>
               <div className="ef-group">
+                <span className="ef-h">This quote</span>
+                <QuoteAttach versionId={versionId} quotePdf={quotePdf.pick} quotePdfNote={quotePdf.why} uploads={uploads} onUploads={setUploads} picked={picked} onChange={setPicked} disabled={busy} />
+              </div>
+              <div className="ef-group">
                 <span className="ef-h">{docs.some((d) => d.group === "Product specs") ? "Company files" : "Warranty, insurance & terms"}</span>
-                <FilePicks docs={docs} picked={picked} onChange={setPicked} disabled={busy} />
+                {docs.length ? <FilePicks docs={docs} picked={picked} onChange={setPicked} disabled={busy} /> : <p className="sub">The company files can&apos;t be read right now. Try again in a minute.</p>}
               </div>
               <label className="ef-field">
                 <span>
@@ -79,7 +89,7 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
                 </span>
                 <textarea rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} />
               </label>
-              <p className="sub">They get each file as an attachment (a PDF, or a picture for a spec sheet saved as one), from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
+              <p className="sub">They get each file as an attachment (a PDF, or a picture for a spec sheet or upload saved as one), from the office email, with you cc&apos;d. A note goes on the GHL contact.</p>
               {result && !result.ok && <p className="note bad">{result.message}</p>}
               <div className="hst-all-acts">
                 <button type="button" className="btn primary" disabled={busy || picked.length === 0 || !to.email} onClick={go}>
