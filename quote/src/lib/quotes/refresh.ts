@@ -4,7 +4,7 @@ import { listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunityProject, opportunitySite } from "@/lib/ghl/client";
 import { after } from "next/server";
-import { newerHolds, takenByAnother, type SiblingQuote } from "@/lib/link/repeatSite";
+import { holdStill, newerHolds, takenByAnother, type SiblingQuote } from "@/lib/link/repeatSite";
 import { customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
 import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
@@ -102,7 +102,9 @@ async function refreshCopy(quote: Quote): Promise<Quote> {
     ]);
     const copy = { ...link, siteAddress: quote.siteAddress, siteCity: quote.siteCity };
     const self = siblings.find((s) => s.id === link.quoteRecordId);
-    const taken = takenByAnother(contact?.address, { id: link.quoteRecordId, siteAddress: quote.siteAddress }, siblings);
+    const taken = self
+      ? holdStill(contact?.address, { ...self, siteAddress: quote.siteAddress }, siblings)
+      : takenByAnother(contact?.address, { id: link.quoteRecordId, siteAddress: quote.siteAddress }, siblings);
     patch = { ...customerRefresh(copy, contact, site, taken), ...wonSiteRefresh(copy, notionSite) };
     // And the GHL contact follows it (2026-11-29), once the page has drawn, so the write never holds the quote up; never
     // over a newer quote's site (2026-12-17): the contact has moved on to that job.

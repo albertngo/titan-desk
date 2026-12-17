@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newerHolds, sameSiteQuotes, takenByAnother, type SiblingQuote } from "../src/lib/link/repeatSite";
+import { hasNewer, holdStill, newerHolds, sameSiteQuotes, takenByAnother, type SiblingQuote } from "../src/lib/link/repeatSite";
 import { customerRefresh } from "../src/lib/link/refresh";
 import { parseNewQuote } from "../src/lib/link/newQuote";
 
@@ -27,6 +27,13 @@ describe("a repeat customer's address (2026-12-17)", () => {
     const copy = { firstName: null, lastName: null, phone: null, email: null, siteAddress: "12 Example Crt", siteCity: "Town", addressStatus: "Unconfirmed", projectNumber: null };
     expect(customerRefresh(copy, contact, null, true)).toEqual({});
     expect(customerRefresh(copy, contact, null, false).siteAddress).toBe("99 Sample Ave");
+  });
+
+  it("only the newest quote follows the contact, so a Not known yet quote leaves the older ones alone", () => {
+    const fresh = q("3", null, "2026-09-01T00:00:00Z");
+    expect(hasNewer(later, [old, later, fresh])).toBe(true);
+    expect(holdStill("5 Other Rd", later, [old, later, fresh])).toBe(true);
+    expect(holdStill("5 Other Rd", fresh, [old, later, fresh])).toBe(false);
   });
 
   it("a won job's address isn't pushed over a newer quote's site", () => {

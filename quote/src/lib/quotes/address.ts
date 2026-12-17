@@ -7,7 +7,7 @@ import { conversationMessages, conversationsForContact, emailMessage, getContact
 import { addressLine, findAddress, type AddressFinding } from "@/lib/link/addressReply";
 import { sameSiteAs } from "@/lib/link/booking";
 import { buildContactAddress } from "@/lib/link/ghlRequest";
-import { takenByAnother } from "@/lib/link/repeatSite";
+import { holdStill } from "@/lib/link/repeatSite";
 import { customerRefresh } from "@/lib/link/refresh";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
 import type { AddressHeldReason, AddressScanQuote, AddressScanResult } from "./types";
@@ -220,7 +220,7 @@ async function syncFromContact(q: ScanQuote, contact: GhlContact, all: ScanQuote
     { firstName: null, lastName: null, phone: null, email: null, siteAddress: q.siteAddress, siteCity: q.siteCity, addressStatus: q.addressStatus, projectNumber: q.projectNumber },
     contact,
     null,
-    takenByAnother(contact.address, q, siblings),
+    holdStill(contact.address, q, siblings),
   );
   if (!patch.siteAddress) return false;
   await updateRecord(T.quotes, q.id, {

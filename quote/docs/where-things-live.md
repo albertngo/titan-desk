@@ -145,8 +145,9 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   the description) or **Not known yet** (no address, never confirmed, a Notes line). Two rules follow, in
   `src/lib/link/repeatSite.ts` (tested in `tests/repeatSite.test.ts`): a contact address that is another of the
   customer's quotes' site is never copied onto a quote that doesn't have it (`takenByAnother()`, passed to
-  `customerRefresh()` by the quote page and by Address arrived's sync), so an older unconfirmed quote stays put when the
-  contact moves on and a Not known yet quote waits for the new address; and a won job's Notion address is not pushed back
+  `customerRefresh()` by the quote page and by Address arrived's sync), and only the customer's newest quote follows the contact at all
+  (`hasNewer()`, together `holdStill()`), so an older unconfirmed quote stays put however the contact changes and a Not
+  known yet quote waits for the new address; and a won job's Notion address is not pushed back
   onto the contact while a newer quote holds the contact's address (`newerHolds()`). Booking is unchanged: it confirms
   the contact's address, so put the new site on the contact before a visit is booked.
 - **Address arrived (Albert, 2026-10-27: "filled auto").** A quote booked before anyone had the

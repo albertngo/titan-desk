@@ -41,6 +41,18 @@ export function takenByAnother(contactAddress: string | null | undefined, self: 
   return quotes.some((q) => q.id !== self.id && sameStreet(q.siteAddress, contactAddress));
 }
 
+/**
+ * Only the customer's newest quote follows the contact's address (2026-12-17): an older one, unconfirmed, stays where it
+ * is however the contact changes. Together with `takenByAnother()`: `holdStill()` is what the refresh is told.
+ */
+export function hasNewer(self: { id: string; createdTime: string }, quotes: SiblingQuote[]): boolean {
+  return quotes.some((q) => q.id !== self.id && q.createdTime > self.createdTime);
+}
+
+export function holdStill(contactAddress: string | null | undefined, self: { id: string; siteAddress: string | null; createdTime: string }, quotes: SiblingQuote[]): boolean {
+  return takenByAnother(contactAddress, self, quotes) || hasNewer(self, quotes);
+}
+
 /** A quote started after this one has the contact's address as its site: the contact belongs to that job now. */
 export function newerHolds(contactAddress: string | null | undefined, self: { id: string; createdTime: string }, quotes: SiblingQuote[]): boolean {
   if (!contactAddress?.trim()) return false;
