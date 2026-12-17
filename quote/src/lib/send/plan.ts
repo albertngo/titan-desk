@@ -609,7 +609,7 @@ export function companyFilesEmailMessage(
   co: Pick<CustomerCopy, "company">,
   files: readonly AttachedFile[],
   to: { contactId: string; firstName: string | null },
-  options: { emailFrom?: string | null; cc?: string[]; note?: string | null; quoteNumber?: string | null; withQuote?: boolean } = {},
+  options: { emailFrom?: string | null; cc?: string[]; note?: string | null; quoteNumber?: string | null; withQuote?: boolean; /** A file uploaded by hand is among them (2026-12-17): not "our company" documents. */ uploaded?: boolean } = {},
 ): GhlMessage {
   const company = co.company;
   const hi = greetingName(to.firstName);
@@ -617,7 +617,7 @@ export function companyFilesEmailMessage(
   // Ticked on the Send card, they follow the quote as their own email (Albert, 2026-12-07: "easy for clients to forward
   // the email without the quote information"): nobody asked, so "our documents"; and no quote number, nothing about the quote.
   const asked = !options.withQuote;
-  const subject = titles.length > 2 ? `${company.name}: ${asked ? "the documents you asked for" : "our documents"} (${titles.length})` : `${company.name}: ${titles.join(" and ")}`;
+  const subject = titles.length > 2 ? `${company.name}: ${asked ? "the documents you asked for" : options.uploaded ? "your documents" : "our documents"} (${titles.length})` : `${company.name}: ${titles.join(" and ")}`;
   // All PDFs reads as before; once a picture is among them (a Product Specs JPG, 2026-12-07), just "attached".
   const allPdf = files.every((f) => !f.picture);
   const preheader = `${titles.length > 2 ? `${titles.length} documents` : titles.join(" and ")}, attached${allPdf ? ` as PDF${titles.length > 1 ? "s" : ""}` : ""}.`;
@@ -630,7 +630,7 @@ export function companyFilesEmailMessage(
   const body =
     row(
       eyebrow(`Documents${asked && options.quoteNumber ? ` &middot; ${esc(options.quoteNumber)}` : ""}`) +
-        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};letter-spacing:-.01em;">${hi ? `Hi ${esc(hi)}, here` : "Here"} ${asked ? `${titles.length > 1 ? "are the documents" : "is the document"} you asked for` : `${titles.length > 1 ? "are our company documents" : "is our company document"}`}.</h1>` +
+        `<h1 class="h1" style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.2;color:${C.ink};letter-spacing:-.01em;">${hi ? `Hi ${esc(hi)}, here` : "Here"} ${asked ? `${titles.length > 1 ? "are the documents" : "is the document"} you asked for` : options.uploaded ? `${titles.length > 1 ? "are the documents for your project" : "is the document for your project"}` : `${titles.length > 1 ? "are our company documents" : "is our company document"}`}.</h1>` +
         para(`${titles.length > 1 ? "They&rsquo;re" : "It&rsquo;s"} attached to this email${allPdf ? ` as ${titles.length > 1 ? "PDFs" : "a PDF"}` : ""}.`),
       "40px 40px 16px",
     ) +

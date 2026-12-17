@@ -2,7 +2,7 @@ import "server-only";
 import { termsById } from "@/lib/accept/live";
 import { isAirtableFile } from "@/lib/accept/terms";
 import { getRecord } from "@/lib/airtable/client";
-import { COMPANY_FILES, COMPANY_FILES_TABLE } from "@/lib/airtable/fields";
+import { COMPANY_FILES, COMPANY_FILES_TABLE, QUOTE, T } from "@/lib/airtable/fields";
 import { isCustomerDeployment } from "@/lib/mode";
 import { formatOf, type DocFormat } from "./docs";
 import { fileRef } from "./token";
@@ -21,6 +21,13 @@ export async function filePdfUrl(token: string, format: DocFormat = "pdf"): Prom
       if (format !== "pdf") return null;
       const url = (await termsById(ref.id))?.pdfUrl ?? null;
       return url && isAirtableFile(url) ? url : null;
+    }
+    if (ref.table === "u") {
+      // A file uploaded by hand to email this quote's customer (2026-12-17): that one attachment on the quote, while it
+      // is still there. Removing it in the app closes every link to it.
+      const list = (await getRecord(T.quotes, ref.id)).fields[QUOTE.customerAttachments];
+      const hit = (Array.isArray(list) ? (list as { id?: unknown; url?: unknown; type?: unknown }[]) : []).find((x) => x.id === ref.att);
+      return hit && typeof hit.url === "string" && isAirtableFile(hit.url) && formatOf(hit.type) === format ? hit.url : null;
     }
     const f = (await getRecord(COMPANY_FILES_TABLE, ref.id)).fields;
     if (f[COMPANY_FILES.hidden] === true) return null;

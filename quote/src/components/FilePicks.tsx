@@ -25,7 +25,7 @@ export function FilePicks({ docs, picked, onChange, disabled = false, staff = tr
   return (
     <div className="fpicks">
       {docs.length > 1 && (
-        <button type="button" className="linkbtn fpicks-all" disabled={disabled} onClick={() => onChange(all ? [] : docs.map((d) => d.kind))}>
+        <button type="button" className="linkbtn fpicks-all" disabled={disabled} onClick={() => onChange(all ? picked.filter((k) => !docs.some((d) => d.kind === k)) : [...new Set([...picked, ...docs.map((d) => d.kind)])])}>
           {all ? "Clear all" : "Select all"}
         </button>
       )}

@@ -7,7 +7,7 @@ import { saveRooms } from "@/lib/quotes/rooms";
 import { saveInstructions, savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
-import { companyFilesPick, emailCompanyFiles, type CompanyFilesPick, type CompanyFilesSent } from "@/lib/quotes/companyFiles";
+import { companyFilesPick, emailCompanyFiles, removeQuoteFile, type CompanyFilesPick, type CompanyFilesSent, type UploadsResult } from "@/lib/quotes/companyFiles";
 import { deletePreview, deleteQuote } from "@/lib/quotes/deleteQuote";
 import type { DeletePreviewResult, DeleteResult } from "@/lib/quotes/deletePlan";
 import { clearSheet, jobCamPhotos, saveFloorSheet, saveSiteSheet, sheetCamPhotos } from "@/lib/quotes/sitesheet";
@@ -147,4 +147,9 @@ export async function companyFilesPickAction(versionId: string): Promise<Company
 
 export async function emailCompanyFilesAction(versionId: string, input: unknown): Promise<CompanyFilesSent> {
   return emailCompanyFiles(String(versionId ?? ""), input);
+}
+
+/** Take a file uploaded by hand off the quote (2026-12-17). The upload itself is `/api/attachment` (too big for an action). */
+export async function removeQuoteFileAction(versionId: string, kind: string): Promise<UploadsResult> {
+  return removeQuoteFile(String(versionId ?? ""), String(kind ?? ""));
 }

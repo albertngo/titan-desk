@@ -2431,6 +2431,25 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `NOT_AT_ACCEPT` / `offeredAtAccept()` in `src/lib/files/docs.ts` take it off the customer's Accept list
   (`docChoices()`) and out of what `src/lib/accept/record.ts` attaches, whatever the request asks. Insurance and WSIB
   stay at Accept; the warranty goes only from the ⋯ menu's popup or the Send card.
+- **Your own file and the quote's PDF in the files (Albert, 2026-12-17: "Can we add an additional manual upload in the
+  'attach' files send to customer a custom attachement? Also an option to attach the quote as a PDF there too"; vault
+  `05_decisions/2026-12-17-quote-attach-upload-and-quote-pdf`).** Both places staff email files gain a **This quote**
+  block (`src/components/QuoteAttach.tsx`) above the company files:
+  - **Upload a file**: a PDF, JPG or PNG up to 4 MB (`uploadProblem()` in `src/lib/files/uploads.ts`, checked in the
+    browser and again on the server, with the bytes sniffed). Posted to `/api/attachment` (signed in; a route because a
+    file is larger than a server action takes), kept on **Quotes → Customer Attachments** (`fldZ9m5WFtP7grohc`, at most
+    20) by `uploadQuoteFile()` in `src/lib/quotes/companyFiles.ts`, and ticked straight away. It stays on the quote to
+    tick on a later send; **Remove** takes it off (`removeQuoteFile()`), which also closes its link. Its kind is `up-` and
+    the attachment id; its lasting address is `/d/u<quote id><attachment id>-<signature>/<name>` (`fileLink()`), served by
+    `filePdfUrl()` only while the attachment is still on that quote.
+  - **This quote as a PDF** (`quote-pdf`). In the popup: the version open if it is Sent, Accepted or Won, else the newest
+    accepted, else the newest sent (`pdfVersion()`); the address is its customer link's PDF (`/c/<token>/<file>.pdf`), the
+    signed accepted PDF once accepted. A Sent copy without the PDF on gets it turned on, as Send again does, and the Edit
+    Log says so. A quote never sent has none to offer. On the Send card it goes **on the quote's own email** (not the
+    office's files email) and turns the page's PDF download on with it. This amends "never an attachment" (2026-10-27)
+    for the quote PDF: it is attached only when staff tick it.
+  Uploads go in the office's files email with the company files; with one among them the email reads "the documents for
+  your project", not "our company documents". The GHL note and Edit Log name every file.
 - **Product specs in Company files (Albert, 2026-12-07: "Can we add this folder route... for the underpad specs; and the
   Floorway vinyl test reports to be available in the company files sending as well?"; vault
   `05_decisions/2026-12-07-quote-company-files-product-specs`).** A fourth heading, **Product specs**, offers OneDrive

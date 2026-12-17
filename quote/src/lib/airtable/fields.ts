@@ -130,6 +130,12 @@ export const QUOTE = {
   /** 2026-11-04: each payout card image as pushed to the job's CompanyCam project. Attachments, app-written only. */
   payoutCards: "fldPJSJKTm5D0MPLz",
   /**
+   * 2026-12-17 (Albert: "an additional manual upload in the attach files"; vault
+   * 05_decisions/2026-12-17-quote-attach-upload-and-quote-pdf): files staff uploaded to email to the customer, PDF, JPG
+   * or PNG. Attachments, app-written only (src/lib/files/quoteFiles.ts); served by a signed `/d/u…` link.
+   */
+  customerAttachments: "fldZ9m5WFtP7grohc",
+  /**
    * 2026-12-10 (Albert; vault 05_decisions/2026-12-10-special-instructions-panel): the Instructions tab's Special
    * Instructions for installers (line notes, manual items, pinned photos), JSON written by the app only
    * (src/lib/instructions/model.ts). Staff-only: read by the Project Week run, never by the customer copy.

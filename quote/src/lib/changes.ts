@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-17",
+    kind: "new",
+    title: "Attach your own file, or the quote itself as a PDF, when emailing files",
+    details: [
+      "Email company files (the ⋯ menu, or Job on a phone) now starts with This quote: tick the quote's PDF, or press Upload a file to add a PDF, JPG or PNG up to 4 MB. An upload stays on the quote, so you can tick it again next time, or Remove it.",
+      "On the Send card, Attach files has the same: the quote's PDF goes attached to the quote email itself (and their page offers the PDF too), and uploads go with the company files in the separate email from the office.",
+      "The quote's PDF is the version the customer has: the signed accepted PDF once accepted. A quote that hasn't been sent yet has no PDF to attach from the popup.",
+    ],
+  },
+  {
+    date: "2026-12-17",
     kind: "changed",
     title: "Options are sorted by area, and flooring and stairs are picked apart",
     details: [
