@@ -162,3 +162,19 @@ export async function camProjectCreatedAt(companyCamUrl: string): Promise<string
   if (!companyCamConfigured()) throw new Error(NOT_CONFIGURED);
   return (await getProject(id, companyCamUrl))?.createdAt ?? null;
 }
+
+/**
+ * When a job's CompanyCam project was made, for the booking step (2026-12-17): read with the server's token on the
+ * key-gated booking route, so no quoter is signed in. Only the project the opportunity links; null when it has no date,
+ * CompanyCam isn't set up or doesn't answer. Called only from src/lib/quotes/booking.ts.
+ */
+export async function bookingCamMadeAt(companyCamUrl: string): Promise<string | null> {
+  const id = projectIdOf(companyCamUrl);
+  if (!id || !companyCamConfigured()) return null;
+  try {
+    return (await Promise.race([getProject(id, companyCamUrl), slow()]))?.createdAt ?? null;
+  } catch (e) {
+    console.error("bookingCamMadeAt", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    return null;
+  }
+}

@@ -129,6 +129,8 @@ describe("Airtable boundary", () => {
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function embedFeedFor\(/g) ?? []));
       // And (2026-12-10) Special Instructions' photo list for the same run (ids, tags and notes; no image download).
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function instructionPhotosFor\(/g) ?? []));
+      // And (2026-12-17) when a job's CompanyCam project was made, for the key-gated booking step; only booking.ts calls it.
+      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function bookingCamMadeAt\(/g) ?? []));
       // And (2026-11-27) the automatic payment reminder, key-gated by the follow-ups' key (Payment requests block).
       if (rel === "lib/quotes/paymentRequest.ts") keyed.push(...(text.match(/export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []));
       expect(exported.length).toBeGreaterThan(0);
@@ -248,7 +250,9 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // The payout cards writer used it from 2026-11-04 to 2026-11-24. Since 2026-11-24 the Project Week run reads a job's
     // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED). Since 2026-12-17 opening a quote reads
     // when the opportunity's CompanyCam project was made (camProjectCreatedAt), so an earlier job's project isn't taken.
-    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/refresh.ts", "lib/quotes/sitesheet.ts"]);
+    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/booking.ts", "lib/quotes/refresh.ts", "lib/quotes/sitesheet.ts"]);
+    // And the key-gated booking step reads the same date (bookingCamMadeAt), only from booking.ts.
+    expect(all.filter((f) => /\bbookingCamMadeAt\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/booking.ts"]);
     expect(all.filter((f) => /\bcamProjectCreatedAt\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/refresh.ts"]);
     expect(all.filter((f) => /\bembedFeedFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
     // Special Instructions' photo list (2026-12-10): key-gated like the embed feed, so only the run may call it. Pinned
