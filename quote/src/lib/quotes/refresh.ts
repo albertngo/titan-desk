@@ -4,6 +4,7 @@ import { listRecords, updateRecord } from "@/lib/airtable/client";
 import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunityProject, opportunitySite } from "@/lib/ghl/client";
 import { after } from "next/server";
+import { newerHolds, takenByAnother, type SiblingQuote } from "@/lib/link/repeatSite";
 import { customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
 import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
@@ -40,6 +41,26 @@ async function quotesOnOpportunity(opportunityId: string): Promise<number> {
   return (await listRecords(T.quotes, { fields: [QUOTE.ghlOpportunityId], filterByFormula: `{${QUOTE.ghlOpportunityId}}='${opportunityId}'` })).length;
 }
 
+/**
+ * Every quote on one GHL contact, with its site (2026-12-17, ./../link/repeatSite.ts): a contact address that is
+ * another quote's site isn't copied, and a won job's address isn't pushed over a newer quote's.
+ */
+async function contactQuotes(contactId: string): Promise<SiblingQuote[]> {
+  if (!/^[A-Za-z0-9]{6,40}$/.test(contactId)) return [];
+  const rows = await listRecords(T.quotes, {
+    fields: [QUOTE.quoteNumber, QUOTE.versions, QUOTE.siteAddress, QUOTE.projectNumber],
+    filterByFormula: `{${QUOTE.ghlContactId}}='${contactId}'`,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    quoteNumber: typeof r.fields[QUOTE.quoteNumber] === "string" ? (r.fields[QUOTE.quoteNumber] as string) : null,
+    versionId: Array.isArray(r.fields[QUOTE.versions]) ? ((r.fields[QUOTE.versions] as string[]).at(-1) ?? null) : null,
+    siteAddress: typeof r.fields[QUOTE.siteAddress] === "string" ? (r.fields[QUOTE.siteAddress] as string) : null,
+    won: typeof r.fields[QUOTE.projectNumber] === "string" && (r.fields[QUOTE.projectNumber] as string).trim() !== "",
+    createdTime: r.createdTime,
+  }));
+}
+
 type RefreshOpts = { fillProject?: boolean };
 
 export async function refreshFromGhl(quote: Quote, opts?: RefreshOpts): Promise<Quote> {
@@ -68,19 +89,25 @@ async function refreshCopy(quote: Quote): Promise<Quote> {
   let patch: CustomerPatch;
   let project: Record<string, string> = {};
   try {
-    const [contact, site, live, notionSite] = await Promise.race([
+    const [contact, site, live, notionSite, siblings] = await Promise.race([
       Promise.all([
         getContact(link.ghlContactId),
         confirmed && link.ghlOpportunityId ? opportunitySite(link.ghlOpportunityId) : Promise.resolve(null),
         awaitingProject ? opportunityProject(link.ghlOpportunityId!) : Promise.resolve(null),
         won ? projectSite(link.notionProjectUrl).catch(() => null) : Promise.resolve(null),
+        // A repeat customer (2026-12-17): the contact's other quotes, read unless this site is confirmed and not won.
+        confirmed && !won ? Promise.resolve([] as SiblingQuote[]) : contactQuotes(link.ghlContactId).catch(() => [] as SiblingQuote[]),
       ]),
       slow(),
     ]);
     const copy = { ...link, siteAddress: quote.siteAddress, siteCity: quote.siteCity };
-    patch = { ...customerRefresh(copy, contact, site), ...wonSiteRefresh(copy, notionSite) };
-    // And the GHL contact follows it (2026-11-29), once the page has drawn, so the write never holds the quote up.
-    if (notionSite && wonContactFix(link.projectNumber, contact, notionSite)) {
+    const self = siblings.find((s) => s.id === link.quoteRecordId);
+    const taken = takenByAnother(contact?.address, { id: link.quoteRecordId, siteAddress: quote.siteAddress }, siblings);
+    patch = { ...customerRefresh(copy, contact, site, taken), ...wonSiteRefresh(copy, notionSite) };
+    // And the GHL contact follows it (2026-11-29), once the page has drawn, so the write never holds the quote up; never
+    // over a newer quote's site (2026-12-17): the contact has moved on to that job.
+    const movedOn = self ? newerHolds(contact?.address, self, siblings) : false;
+    if (notionSite && !movedOn && wonContactFix(link.projectNumber, contact, notionSite)) {
       const q = { quoteRecordId: link.quoteRecordId, contactId: link.ghlContactId, opportunityId: link.ghlOpportunityId, quoteNumber: link.quoteNumber, projectNumber: link.projectNumber };
       after(() => syncWonContact(q, notionSite).catch((e) => console.error("syncWonContact", q.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error")));
     }

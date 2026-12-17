@@ -297,7 +297,13 @@ export type FoundOpportunity = {
   existing: { quoteNumber: string | null; versionId: string | null } | null;
 };
 
-export type FoundCustomer = { contact: GhlContact; opportunities: FoundOpportunity[] };
+/**
+ * A repeat customer (2026-12-17): their quotes whose site is the contact's address now, newest first. A new quote is
+ * most likely somewhere else, so New quote asks.
+ */
+export type SameSiteQuote = { quoteNumber: string | null; versionId: string | null; won: boolean };
+
+export type FoundCustomer = { contact: GhlContact; opportunities: FoundOpportunity[]; sameSite?: SameSiteQuote[] };
 
 export type CustomerSearch =
   | { ok: true; customers: FoundCustomer[] }

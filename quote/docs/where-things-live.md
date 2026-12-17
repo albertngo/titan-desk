@@ -133,6 +133,22 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   Notes line with the old address. The postal code is never sent (Notion has none); when the contact has one the note
   says it was kept, to check. Once they agree, opening the quote sends nothing. Needs the quote linked (the link route
   needs the opportunity). Tested in `tests/refresh.test.ts`, `tests/ghlRequest.test.ts` and `tests/boundary.test.ts`.
+- **A repeat customer's address (Albert, 2026-12-17: "If the address you have for quotes for the same customer already
+  has a quote that is that address, it will most likely be for a different one"; he chose "Flag it and ask"; vault
+  `05_decisions/2026-12-17-quote-repeat-customer-address`).** The GHL contact holds one address, the next appointment's,
+  so a returning customer's contact still holds the last job's site. New quote's customer search reads the contact's
+  quotes (`quotesOfContacts()` in `src/lib/quotes/start.ts`) and, when the contact's address is already one of their
+  quotes' site (`sameSiteQuotes()`, by `sameStreet()`), says which and asks: **A new site** (the default: street and city
+  typed, sent as `site: "new"`; the quote takes it, and after the start it goes on the GHL contact through Make's link
+  route, `buildContactStreet()`, with a Notes line; the opportunity's Project Address only when ticked as checked with
+  the customer, as before), **The same site** (another unit or area: the contact's address, as before; say which in
+  the description) or **Not known yet** (no address, never confirmed, a Notes line). Two rules follow, in
+  `src/lib/link/repeatSite.ts` (tested in `tests/repeatSite.test.ts`): a contact address that is another of the
+  customer's quotes' site is never copied onto a quote that doesn't have it (`takenByAnother()`, passed to
+  `customerRefresh()` by the quote page and by Address arrived's sync), so an older unconfirmed quote stays put when the
+  contact moves on and a Not known yet quote waits for the new address; and a won job's Notion address is not pushed back
+  onto the contact while a newer quote holds the contact's address (`newerHolds()`). Booking is unchanged: it confirms
+  the contact's address, so put the new site on the contact before a visit is booked.
 - **Address arrived (Albert, 2026-10-27: "filled auto").** A quote booked before anyone had the
   address says No address yet; the booking workflow then texts "Just to make sure we have the right
   address, could you send it to me here if you haven't already?" (`ADDRESS_ASK`), a person asks in

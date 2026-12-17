@@ -249,6 +249,15 @@ export function buildContactAddress(i: {
  * never changed here. Same "link" route through Make, so Make needs no change.
  */
 export function buildWonContactAddress(i: { contactId: string; opportunityId: string; quoteNumber: string; address: { line1: string; city: string | null } }): GhlRequest {
+  return buildContactStreet(i);
+}
+
+/**
+ * A street and city onto a GHL contact, replacing what it holds, through Make's link route: a won job's Notion address
+ * (above), and a repeat customer's new site typed on New quote (2026-12-17, ./repeatSite.ts). The opportunity gets only
+ * its quote number again; its Project Address is never changed here.
+ */
+export function buildContactStreet(i: { contactId: string; opportunityId: string; quoteNumber: string; address: { line1: string; city: string | null } }): GhlRequest {
   return {
     mode: "link",
     contactId: i.contactId,
