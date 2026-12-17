@@ -36,6 +36,8 @@ export type GhlOpportunity = {
   siteAddress: string | null;
   /** Its Source (2026-10-27): replaced by the picked origin unless it is already one of the exact options. */
   source?: string | null;
+  /** When it was made (2026-12-17): a CompanyCam project older than it is an earlier job's. Absent reads as unknown. */
+  createdAt?: string | null;
 };
 
 /** One of a contact's conversations in GHL; its messages come separately (src/lib/conversation/thread.ts). */

@@ -110,6 +110,7 @@ export async function opportunitiesForContact(contactId: string): Promise<GhlOpp
       folderUrl: customValue(o.customFields, OPP_FIELDS.jobFolder),
       siteAddress: customValue(o.customFields, OPP_FIELDS.projectAddress),
       source: s(o.source),
+      createdAt: s(o.createdAt),
     }));
 }
 

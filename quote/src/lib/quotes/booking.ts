@@ -8,6 +8,8 @@ import { buildBookingOpportunity } from "@/lib/link/ghlRequest";
 import { displayPhone, normalizeEmail, quoteNumber } from "@/lib/link/identity";
 import { addressStatus } from "@/lib/link/lead";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
+import { camOlderThanJob } from "@/lib/link/refresh";
+import { bookingCamMadeAt } from "./companycam";
 import { jobTokenOk } from "./jobToken";
 import { after } from "next/server";
 import { syncPosCustomers } from "./pos";
@@ -59,6 +61,16 @@ export function bookingKeyOk(given: string | null): boolean {
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const appendNote = (old: unknown, line: string) => [str(old), `${today()}: ${line}`].filter(Boolean).join("\n");
+
+/**
+ * The opportunity as the booking sees it: its CompanyCam link dropped when CompanyCam says that project was made before
+ * the opportunity (Albert, 2026-12-17: "ignore ccam project thats older than the opp"). Mahadwi's new opportunity held
+ * July's project, copied off the contact by GHL, so the booking took it and made no new one. Undated, either side: kept.
+ */
+async function ownCam<O extends { companyCamUrl: string | null; createdAt?: string | null }>(opp: O | undefined): Promise<O | undefined> {
+  if (!opp?.companyCamUrl || !opp.createdAt) return opp;
+  return camOlderThanJob(await bookingCamMadeAt(opp.companyCamUrl), opp.createdAt) ? { ...opp, companyCamUrl: null } : opp;
+}
 
 /** Find the job an appointment is for, find or start its quote, confirm the site, and return the name its folder and CompanyCam project take. */
 export async function bookQuote(key: string | null, raw: unknown): Promise<BookingResult> {
@@ -160,7 +172,7 @@ export async function bookQuote(key: string | null, raw: unknown): Promise<Booki
   if (warning) await updateRecord(T.quotes, record.id, { [QUOTE.notes]: appendNote(record.fields[QUOTE.notes], warning) }).catch(() => undefined);
 
   const mine = quotes.find((q) => q.id === record.id);
-  const jobOpp = opps.find((o) => o.id === finalOpp);
+  const jobOpp = await ownCam(opps.find((o) => o.id === finalOpp));
   // A job booked before the app has its CompanyCam link on the opportunity only: keep it on the quote too.
   if (jobOpp?.companyCamUrl && !mine?.companyCamUrl) {
     await updateRecord(T.quotes, record.id, { [QUOTE.companyCamUrl]: jobOpp.companyCamUrl }).catch(() => undefined);
@@ -201,7 +213,7 @@ async function fromApp(
   if (!mine || mine.contactId !== contactId) return { ok: false, status: 409, message: "That quote isn't this contact's." };
   const record = await getRecord(T.quotes, mine.id);
   const quoteNo = str(record.fields[QUOTE.quoteNumber]) ?? quoteNumber(num(record.fields[QUOTE.seq]) ?? 0);
-  const jobOpp = allOpps.find((o) => o.id === mine.opportunityId);
+  const jobOpp = await ownCam(allOpps.find((o) => o.id === mine.opportunityId));
   if (jobOpp?.companyCamUrl && !mine.companyCamUrl) {
     await updateRecord(T.quotes, mine.id, { [QUOTE.companyCamUrl]: jobOpp.companyCamUrl }).catch(() => undefined);
   }
