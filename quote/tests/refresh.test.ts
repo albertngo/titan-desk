@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonContactFix, wonOutside, wonSiteRefresh } from "../src/lib/link/refresh";
+import { camOlderThanJob, customerRefresh, type CustomerCopy, type LiveContact, projectPickup, wonContactFix, wonOutside, wonSiteRefresh } from "../src/lib/link/refresh";
 
 // INVENTED people and addresses only: this repo is public.
 const copy = (o: Partial<CustomerCopy> = {}): CustomerCopy => ({
@@ -87,6 +87,18 @@ describe("an accepted quote picks up its Notion project (2026-10-27)", () => {
     expect(projectPickup(blank, { projectNumber: "412", notionUrl: "http://example.com/x" })).toEqual({});
     expect(projectPickup(blank, { projectNumber: "Q-1234", notionUrl: "https://evil.example/notion.so/" })).toEqual({});
     expect(projectPickup(blank, null)).toEqual({});
+  });
+});
+
+describe("a CompanyCam project older than the opportunity is another job's (2026-12-17)", () => {
+  it("is left off only when both dates are known and the project came first", () => {
+    // Mahadwi: July's project, December's opportunity.
+    expect(camOlderThanJob("2026-07-09T13:59:53.000Z", "2026-12-17T16:16:36.823Z")).toBe(true);
+    // Made at the booking, after the opportunity: the job's own.
+    expect(camOlderThanJob("2026-12-17T18:00:00.000Z", "2026-12-17T16:16:36.823Z")).toBe(false);
+    expect(camOlderThanJob(null, "2026-12-17T16:16:36.823Z")).toBe(false);
+    expect(camOlderThanJob("2026-07-09T13:59:53.000Z", null)).toBe(false);
+    expect(camOlderThanJob("not a date", "2026-12-17T16:16:36.823Z")).toBe(false);
   });
 });
 

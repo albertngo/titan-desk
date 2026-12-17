@@ -149,3 +149,16 @@ export async function instructionPhotosFor(companyCamUrl: string | null): Promis
     return null;
   }
 }
+
+/**
+ * When the linked CompanyCam project was made (2026-12-17), for `camOlderThanJob()` before a quote takes its
+ * opportunity's CompanyCam link. Null when it has no date; throws when CompanyCam can't be asked or doesn't answer,
+ * so the caller leaves the link for the next open. Only a quoter may ask: it is called when a quote opens.
+ */
+export async function camProjectCreatedAt(companyCamUrl: string): Promise<string | null> {
+  await requireQuoter();
+  const id = projectIdOf(companyCamUrl);
+  if (!id) return null;
+  if (!companyCamConfigured()) throw new Error(NOT_CONFIGURED);
+  return (await getProject(id, companyCamUrl))?.createdAt ?? null;
+}

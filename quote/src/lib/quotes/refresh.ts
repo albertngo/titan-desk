@@ -5,12 +5,13 @@ import { QUOTE, T, VERSION } from "@/lib/airtable/fields";
 import { getContact, ghlConfigured, opportunityProject, opportunitySite } from "@/lib/ghl/client";
 import { after } from "next/server";
 import { holdStill, newerHolds, takenByAnother, type SiblingQuote } from "@/lib/link/repeatSite";
-import { customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
+import { camOlderThanJob, customerRefresh, projectPickup, wonContactFix, wonOutside, wonSiteRefresh, type CustomerPatch } from "@/lib/link/refresh";
 import { projectSite, projectStatusOn } from "@/lib/notion/projectStatus";
 import { getQuote } from "./load";
 import { syncWonContact } from "./wonContact";
 import { contractOptions, externalFor, pushExternal } from "./externalCosts";
 import { fillOnOpen } from "./wonFill";
+import { camProjectCreatedAt } from "./companycam";
 import type { Quote } from "./types";
 
 /**
@@ -34,6 +35,16 @@ const FIELD: Record<keyof CustomerPatch, string> = {
 /** GHL gets three seconds; past that the quote opens with the copy it has. */
 const WAIT_MS = 3000;
 const slow = () => new Promise<never>((_, reject) => setTimeout(() => reject(new Error("GHL too slow")), WAIT_MS));
+
+/** The opportunity's CompanyCam project is this job's: made after the opportunity, or either has no date. False when CompanyCam couldn't be asked. */
+async function camIsThisJobs(url: string, opportunityCreatedAt: string | null): Promise<boolean> {
+  try {
+    const made = await Promise.race([camProjectCreatedAt(url), slow()]);
+    return !camOlderThanJob(made, opportunityCreatedAt);
+  } catch {
+    return false;
+  }
+}
 
 /** How many quotes hold this GHL opportunity (2026-11-26), for `wonOutside()`. */
 async function quotesOnOpportunity(opportunityId: string): Promise<number> {
@@ -117,7 +128,11 @@ async function refreshCopy(quote: Quote): Promise<Quote> {
     // link to any linked one.
     const sharing = live && !accepted && live.status === "won" && live.projectNumber ? await quotesOnOpportunity(link.ghlOpportunityId!) : 0;
     const takesProject = accepted || wonOutside(accepted, live, sharing);
-    const pp = projectPickup(link, live && !takesProject ? { projectNumber: null, notionUrl: null, companyCamUrl: live.companyCamUrl } : live);
+    // A CompanyCam project older than the opportunity is an earlier job's (2026-12-17): not taken. Not dated this time
+    // (CompanyCam slow or down): left for the next open, never taken unchecked.
+    const camOk = live?.companyCamUrl && !link.companyCamUrl ? await camIsThisJobs(live.companyCamUrl, live.createdAt) : true;
+    const job = live && !camOk ? { ...live, companyCamUrl: null } : live;
+    const pp = projectPickup(link, job && !takesProject ? { projectNumber: null, notionUrl: null, companyCamUrl: job.companyCamUrl } : job);
     project = {
       ...(pp.projectNumber ? { [QUOTE.projectNumber]: pp.projectNumber } : {}),
       ...(pp.notionProjectUrl ? { [QUOTE.notionProjectUrl]: pp.notionProjectUrl } : {}),

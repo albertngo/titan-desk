@@ -113,8 +113,11 @@ describe("CompanyCam photos", () => {
       address: "1 Example St, Toronto, ON",
       url,
       embedUrl: null,
+      createdAt: null,
     });
     expect(toProject(null, url)).toBeNull();
+    // created_at is Unix seconds (2026-12-17).
+    expect(toProject({ id: 42, created_at: 1783605593 }, url)?.createdAt).toBe("2026-07-09T13:59:53.000Z");
     // The embed feed (2026-11-24, Project Week): only CompanyCam's own /embed/ address is kept.
     expect(toProject({ id: 42, embedded_project_url: "https://app.companycam.com/embed/projects/AbC123" }, url)?.embedUrl).toBe("https://app.companycam.com/embed/projects/AbC123");
     expect(toProject({ id: 42, embedded_project_url: "https://evil.test/embed/x" }, url)?.embedUrl).toBeNull();

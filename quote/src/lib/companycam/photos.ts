@@ -54,7 +54,7 @@ export const looksLikeSheet = (p: Pick<CamPhoto, "tags" | "description">): boole
  * app.companycam.com/embed/ address. Installer Project Week may send it as the scope link (Albert, 2026-11-24: "Try the
  * embed feed link"), once it is shown to open without a login.
  */
-export type CamProject = { id: string; name: string | null; address: string | null; url: string; embedUrl?: string | null };
+export type CamProject = { id: string; name: string | null; address: string | null; url: string; embedUrl?: string | null; createdAt?: string | null };
 
 export type CamDay = { day: string; label: string; photos: CamPhoto[] };
 
@@ -130,7 +130,9 @@ export function toProject(raw: unknown, url: string): CamProject | null {
   const a = (p.address && typeof p.address === "object" ? p.address : {}) as Record<string, unknown>;
   const address = [str(a.street_address_1), str(a.street_address_2), str(a.city), str(a.state), str(a.postal_code)].filter(Boolean).join(", ") || null;
   const embed = https(p.embedded_project_url);
-  return { id: String(p.id), name: str(p.name), address, url: https(p.project_url) ?? url, embedUrl: embed && /^https:\/\/app\.companycam\.com\/embed\//.test(embed) ? embed : null };
+  // CompanyCam gives created_at in Unix seconds (2026-12-17: a project older than the job's opportunity isn't the job's).
+  const made = typeof p.created_at === "number" && Number.isFinite(p.created_at) && p.created_at > 0 ? new Date(p.created_at * 1000).toISOString() : null;
+  return { id: String(p.id), name: str(p.name), address, url: https(p.project_url) ?? url, embedUrl: embed && /^https:\/\/app\.companycam\.com\/embed\//.test(embed) ? embed : null, createdAt: made };
 }
 
 const TZ = "America/Toronto";

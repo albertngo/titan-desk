@@ -132,6 +132,17 @@ export function wonOutside(accepted: boolean, live: { status?: string | null } |
   return !accepted && live?.status === "won" && quotesOnOpportunity === 1;
 }
 
+/**
+ * A CompanyCam project made before the job's opportunity belongs to an earlier job (Albert, 2026-12-17: "ignore ccam
+ * project thats older than the opp"). Mahadwi's new opportunity got July's project link from GHL, copied off the
+ * contact, and the quote took it. True only when both dates are known and the project is the older one.
+ */
+export function camOlderThanJob(projectCreatedAt: string | null | undefined, opportunityCreatedAt: string | null | undefined): boolean {
+  const cam = projectCreatedAt ? Date.parse(projectCreatedAt) : NaN;
+  const opp = opportunityCreatedAt ? Date.parse(opportunityCreatedAt) : NaN;
+  return Number.isFinite(cam) && Number.isFinite(opp) && cam < opp;
+}
+
 export function projectPickup(
   copy: { projectNumber: string | null; notionProjectUrl: string | null; companyCamUrl?: string | null },
   live: { projectNumber: string | null; notionUrl: string | null; companyCamUrl?: string | null } | null,
