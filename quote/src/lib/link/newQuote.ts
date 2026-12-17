@@ -3,6 +3,7 @@ import { buildingType, type BuildingType } from "@/lib/quick/plan";
 import { isTiming, type Timing } from "./lead";
 import { isOrigin, type Origin } from "./origin";
 import { cleanDescription } from "@/lib/quotes/group";
+import { SITE_CHOICES, type SiteChoice } from "./repeatSite";
 
 /**
  * What the New quote screen sends, checked before anything is written. Pure, no I/O.
@@ -47,6 +48,12 @@ export type NewQuoteRequest = {
   description: string | null;
   /** Building Type (2026-12-01), required: one of BUILDINGS. */
   building: BuildingType;
+  /**
+   * A repeat customer's site (2026-12-17, ./repeatSite.ts), existing contacts only: "same" takes the contact's address
+   * (as every quote did before), "new" the site typed in `newSite`, "unknown" none for now.
+   */
+  site: SiteChoice;
+  newSite: { address: string; city: string | null } | null;
 };
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -78,7 +85,14 @@ export function parseNewQuote(raw: unknown): Parsed<NewQuoteRequest> {
   const origin = isOrigin(r.origin) ? r.origin : null;
   const description = cleanDescription(r.description);
   if (contactId) {
-    return { ok: true, value: { contactId, opportunityId, timing: r.timing, addressConfirmed: r.addressConfirmed === true, newCustomer: null, forceNew: false, basis, origin, description, building } };
+    const site: SiteChoice = (SITE_CHOICES as readonly unknown[]).includes(r.site) ? (r.site as SiteChoice) : "same";
+    const ns = (r.newSite && typeof r.newSite === "object" ? r.newSite : {}) as Record<string, unknown>;
+    const newAddress = site === "new" ? text(ns.address) : null;
+    if (site === "new" && !newAddress) return { ok: false, message: "Type the new site's street address, or pick Not known yet." };
+    const newSite = newAddress ? { address: newAddress, city: text(ns.city, 80) } : null;
+    // Nothing to confirm when there's no address yet.
+    const addressConfirmed = site !== "unknown" && r.addressConfirmed === true;
+    return { ok: true, value: { contactId, opportunityId, timing: r.timing, addressConfirmed, newCustomer: null, forceNew: false, basis, origin, description, building, site, newSite } };
   }
   if (opportunityId) return { ok: false, message: "Pick the customer before their opportunity." };
 
@@ -107,6 +121,8 @@ export function parseNewQuote(raw: unknown): Parsed<NewQuoteRequest> {
       origin,
       description,
       building,
+      site: "same",
+      newSite: null,
     },
   };
 }

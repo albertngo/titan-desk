@@ -145,7 +145,7 @@ describe("the New quote form", () => {
     const r = parseNewQuote({ building: "House", contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true });
     expect(r).toEqual({
       ok: true,
-      value: { contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true, newCustomer: null, forceNew: false, basis: "Preliminary", origin: null, description: null, building: "House" },
+      value: { contactId: "abcDEF123456", opportunityId: "oppXYZ987654", timing: "1 to 3 months", addressConfirmed: true, newCustomer: null, forceNew: false, basis: "Preliminary", origin: null, description: null, building: "House", site: "same", newSite: null },
     });
     const n = parseNewQuote({ building: "House", contactId: "abcDEF123456", opportunityId: "", timing: "Not sure" });
     expect(n.ok && n.value.opportunityId).toBeNull();
@@ -203,6 +203,8 @@ describe("the New quote form", () => {
         origin: null,
         description: null,
         building: "House",
+        site: "same",
+        newSite: null,
       },
     });
   });
