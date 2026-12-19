@@ -93,6 +93,7 @@ import { Ph } from "../Ph";
 import { QuoteTabs } from "../QuoteTabs";
 import { QTAB_EVENT, tabsFor } from "@/lib/phone/tabs";
 import { StaffTimer } from "./StaffTimer";
+import { ProductInfo } from "./ProductInfo";
 import { ChoiceList } from "./ChoiceList";
 import { addChoice, addProblem, choiceCount, choicesOf, orderAlternatives, orderOptions, slotsOf, isFollower, removeAlternative, removeChoice, slotOf, staffName, startChoices, startProblem, syncChoices } from "@/lib/editor/choices";
 import { autoLink, fits, followInstall, glueChip, glueForWidth, installName, installOf, isLinkableInstall, linkMaterial, linkProblems, linkTargets, materialsOf, resetMethod, type GlueNotice, type ProductFacts } from "@/lib/editor/links";
@@ -926,7 +927,11 @@ export default function Editor({
           {l.sourceKind === "manual" ? (
             <TextCell value={l.description} label="Description" placeholder="Describe the work" onCommit={(v) => upd({ description: v })} />
           ) : (
-            <div className="desc" title={l.sourceKind === "rate" && l.labourType ? `${l.labourType} | ${l.spec ?? ""}` : undefined}>{l.description}</div>
+            <div className="desc" title={l.sourceKind === "rate" && l.labourType ? `${l.labourType} | ${l.spec ?? ""}` : undefined}>
+              {l.description}
+              {/* The flooring's details behind an (i) (Albert, 2026-12-19). */}
+              {!customer && l.sourceKind === "product" && l.sourceId && <ProductInfo recordId={l.sourceId} name={l.description || "this flooring"} />}
+            </div>
           )}
           {/* The method, in place (2026-11-06): same quantity and crew; the glue stays when it fits. */}
           {methods.length > 1 && (
