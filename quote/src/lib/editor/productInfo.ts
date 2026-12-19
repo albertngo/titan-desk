@@ -40,6 +40,8 @@ export type ProductDetails = {
   /** The supplier's product page and price list (2026-12-19: "a link to the company page… pdf… price list"); https only. */
   supplierPage: string | null;
   priceList: string | null;
+  /** The price list's Effective Date, YYYY-MM-DD (Albert, 2026-12-19: "Price list Effective Date is good to have on there"). */
+  priceDate: string | null;
   active: boolean;
 };
 
@@ -115,4 +117,13 @@ export function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** An Airtable date ("2026-11-03") as "Nov 3, 2026", read as written (no time zone); anything else, nothing. */
+export function dateLabel(v: string | null): string | null {
+  const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const mo = Number(m[2]);
+  return mo >= 1 && mo <= 12 ? `${MONTHS[mo - 1]} ${Number(m[3])}, ${m[1]}` : null;
 }

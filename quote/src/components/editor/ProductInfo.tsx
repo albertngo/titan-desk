@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { productDetailsAction } from "@/app/q/[id]/edit/actions";
-import { deskProductUrl, hostOf, infoFlags, infoRows, infoTitle, type ProductDetails } from "@/lib/editor/productInfo";
+import { dateLabel, deskProductUrl, hostOf, infoFlags, infoRows, infoTitle, type ProductDetails } from "@/lib/editor/productInfo";
 
 /** Details already read this visit, by catalogue record id; null = not found. Shared by every (i) on the page. */
 const known = new Map<string, ProductDetails | null>();
@@ -166,9 +166,10 @@ function ProductModal({ d, failed, name, onClose }: { d: ProductDetails | null |
                   )}
                   {d.priceList && (
                     <a className="btn" href={d.priceList} target="_blank" rel="noreferrer">
-                      Price list ↗
+                      Price list{dateLabel(d.priceDate) ? ` · effective ${dateLabel(d.priceDate)}` : ""} ↗
                     </a>
                   )}
+                  {!d.priceList && dateLabel(d.priceDate) && <span className="faint">Price list effective {dateLabel(d.priceDate)}</span>}
                   {d.supplierPage && (
                     <a className="btn" href={d.supplierPage} target="_blank" rel="noreferrer">
                       {hostOf(d.supplierPage)} ↗

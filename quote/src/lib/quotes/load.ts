@@ -711,6 +711,7 @@ export async function productDetails(recordId: string): Promise<ProductDetails |
     swatch: typeof pic === "string" && /^https:\/\/([a-z0-9-]+\.)*airtableusercontent\.com\//.test(pic) ? pic : null,
     supplierPage: safeLink(str(f[C.supplierPage])),
     priceList: safeLink(str(f[C.priceList])),
+    priceDate: str(f[C.priceDate]),
     active: f[C.active] !== false,
   };
 }

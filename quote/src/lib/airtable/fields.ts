@@ -589,6 +589,8 @@ export const CAT_INFO = {
   /** The supplier's page for the product, and their price list (a PDF link), both URLs. */
   supplierPage: "flduFw93z4YwnOA3I",
   priceList: "fldEmZtBFeNQcVa0I",
+  /** The price list's Effective Date (2026-12-19), a date field: YYYY-MM-DD. */
+  priceDate: "fld67650y8QClqoMc",
 } as const;
 
 /**
