@@ -4,10 +4,11 @@ import { SENT_WORDS, sentOutside } from "@/lib/followup/offchannel";
 import { stairCost } from "@/lib/pricing/stairCost";
 import { requireQuoter } from "@/lib/auth";
 import { AirtableError, getRecord, listByIds, listRecords, type AirtableRecord } from "@/lib/airtable/client";
-import { CAT, CATALOGUE_TABLE, LINE, MATERIAL, MATERIAL_TABLE, OPTION, PROFILE, PROFILE_TABLE, QUICK, QUICK_TABLE, QUOTE, RATE, RATE_TABLE, STAIR, STAIR_TABLE, T, VERSION } from "@/lib/airtable/fields";
+import { CAT, CAT_INFO, CATALOGUE_TABLE, LINE, MATERIAL, MATERIAL_TABLE, OPTION, PROFILE, PROFILE_TABLE, QUICK, QUICK_TABLE, QUOTE, RATE, RATE_TABLE, STAIR, STAIR_TABLE, T, VERSION } from "@/lib/airtable/fields";
 import { QUICK_GROUPS, quickProfiles, splitPath, type QuickChoice, type QuickGroup, type QuickPart, type QuickPartMaterial, type QuickProduct, type QuickProfile } from "@/lib/quick/plan";
 import { buildCatalogue, materialWords, rankProducts } from "@/lib/editor/model";
 import type { ProductFacts } from "@/lib/editor/links";
+import { safeLink, type ProductDetails } from "@/lib/editor/productInfo";
 import { stairLineUom } from "@/lib/editor/stairGroups";
 import { parseAcceptance } from "@/lib/accept/plan";
 import { cleanCombined, cleanSchedule } from "@/lib/pricing/schedule";
@@ -658,6 +659,60 @@ export async function productFacts(recordIds: string[]): Promise<Record<string, 
     out[r.id] = { boxSf: b !== null && b > 0 ? b : null, category: lookupText(r.fields[CAT.category]), widthIn: w !== null && w > 0 ? w : null, profile: lookupText(r.fields[CAT.profile]) };
   }
   return out;
+}
+
+/**
+ * One flooring's details for the (i) on its Materials line (Albert, 2026-12-19; src/lib/editor/productInfo.ts). Read only;
+ * any product, active or not, since a saved line may point at one switched off since. Null = not found.
+ */
+export async function productDetails(recordId: string): Promise<ProductDetails | null> {
+  await requireQuoter();
+  if (!/^rec[A-Za-z0-9]{14}$/.test(recordId)) return null;
+  const C = { ...CAT, ...CAT_INFO };
+  const [r] = await listByIds(CATALOGUE_TABLE, [recordId], [C.sku, C.name, C.brand, C.collection, C.category, C.boxSf, C.widthIn, C.profile, C.active, ...Object.values(CAT_INFO)]);
+  if (!r) return null;
+  const f = r.fields;
+  const text = (v: unknown) => lookupText(v) ?? str(v);
+  const pos = (v: unknown) => { const x = num(v); return x !== null && x > 0 ? x : null; };
+  const swatch = (Array.isArray(f[C.swatches]) ? f[C.swatches] : []) as { url?: unknown; thumbnails?: { large?: { url?: unknown } } }[];
+  const pic = swatch[0]?.thumbnails?.large?.url ?? swatch[0]?.url;
+  const padType = text(f[C.underpadType]);
+  const underpad = bool(f[C.underpadIncluded]) ? `Included${padType ? `, ${padType}` : ""}` : padType;
+  return {
+    recordId: r.id,
+    sku: str(f[C.sku]),
+    name: str(f[C.name]),
+    brand: text(f[C.brand]),
+    collection: text(f[C.collection]),
+    category: text(f[C.category]),
+    materialType: text(f[C.materialType]),
+    species: text(f[C.species]),
+    colour: text(f[C.colour]),
+    grade: text(f[C.grade]),
+    widthIn: pos(f[C.widthIn]),
+    length: text(f[C.length]),
+    thicknessMm: pos(f[C.thicknessMm]),
+    wearLayerMil: pos(f[C.wearLayerMil]),
+    veneerMm: pos(f[C.veneerMm]),
+    acRating: text(f[C.acRating]),
+    finish: text(f[C.finish]),
+    profile: text(f[C.profile]),
+    installMethod: text(f[C.installMethod]),
+    underpad,
+    waterproof: bool(f[C.waterproof]),
+    radiantHeat: bool(f[C.radiantHeat]),
+    petFriendly: bool(f[C.petFriendly]),
+    warrantyRes: pos(f[C.warrantyRes]),
+    warrantyCom: pos(f[C.warrantyCom]),
+    boxSf: pos(f[C.boxSf]),
+    piecesPerBox: pos(f[C.piecesPerBox]),
+    stock: text(f[C.stock]),
+    notes: str(f[C.salesNotes]),
+    swatch: typeof pic === "string" && /^https:\/\/([a-z0-9-]+\.)*airtableusercontent\.com\//.test(pic) ? pic : null,
+    supplierPage: safeLink(str(f[C.supplierPage])),
+    priceList: safeLink(str(f[C.priceList])),
+    active: f[C.active] !== false,
+  };
 }
 
 /**

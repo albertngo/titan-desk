@@ -2705,3 +2705,13 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   invoices, accept, lost and payout card final; test mode emails the person's own GHL contact until Settings' Claude
   connector switch is on, and accept is refused until then. Env: `QUOTE_MCP_SIGNING_KEY` (32+ chars), `QUOTE_MCP_READERS`
   (`@titanfloors.ca`); the address is `QUOTE_STAFF_URL`, else the production domain, as `staffUrl()`. Hard rule 2i.
+- **A flooring's details behind an (i) (Albert, 2026-12-19; vault `05_decisions/2026-12-19-quote-flooring-details-info`:
+  "hover/click over an i in the materials flooring section, to see MORE details for the floor"; "it could open a modal
+  for it; then also link to the askbert page"; "as well as a link to the company page, pdf, price list").** A catalogue
+  flooring line in Materials, and each row of Floorings the customer can choose, has an (i): hover for the main specs,
+  click for a popup with everything (swatch, specs, checkboxes ticked, warranty, box, stock, salesperson notes) and links
+  to the desk's product page (`/p/<sku>`, photos, prices, Ask Bert; `NEXT_PUBLIC_DESK_URL`, else the desk's Vercel address),
+  the supplier's price list and product page (https only). Read once per product per visit through
+  `productDetails()` in `load.ts` (`CAT_INFO`, read only, quoters only); pure rows in `src/lib/editor/productInfo.ts`,
+  the (i) and popup in `src/components/editor/ProductInfo.tsx`. Staff only, never in Customer view. The public website
+  gets a link when it has product pages.

@@ -22,6 +22,16 @@ export type Change = {
 export const CHANGES: Change[] = [
   {
     date: "2026-12-19",
+    kind: "new",
+    title: "An (i) beside a flooring shows its details from the catalogue",
+    details: [
+      "In the editor, a catalogue flooring in Materials, and each flooring the customer can choose, has an (i). Hover it for the main specs: type, species, colour, size, wear layer.",
+      "Click it for everything: the swatch, waterproof / radiant heat / pet friendly, warranty, box size, stock and the salesperson notes, with buttons to open the product on the desk (photos, prices, Ask Bert), the supplier's price list and the supplier's own page.",
+      "Staff only: customers don't see it.",
+    ],
+  },
+  {
+    date: "2026-12-19",
     kind: "changed",
     title: "The Installation Labor Warranty is now Titan Care",
     details: [

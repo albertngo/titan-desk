@@ -1101,6 +1101,21 @@ html[data-side-open] .edge-tabs { right: min(600px, 100vw); }
 .fin .info .pc-tipbox, .fin-parts .info .pc-tipbox { left: 12px; right: 12px; width: auto; transform: none; top: calc(100% - 8px); }
 /* The totals open upward: the pinned Financials column scrolls, so a box below its last row would be cut off. */
 .fin .info .pc-tipbox { top: auto; bottom: calc(100% - 10px); }
+/* A flooring's details (Albert, 2026-12-19): a short (i) on hover, everything in a popup on click. */
+.prod-sub { color: rgba(255, 255, 255, .7); font-size: 11px; }
+.prod-modal .card-b { overflow-y: auto; display: grid; gap: 14px; }
+.prod-modal-top { display: flex; gap: 14px; align-items: flex-start; }
+.prod-modal-top p { margin: 0; }
+.prod-modal-pic { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; flex: none; background: var(--head); }
+.prod-modal-name { font-size: 16px; font-weight: 650; margin: 2px 0 !important; }
+.prod-modal-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px !important; }
+.prod-modal-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 0; }
+.prod-modal-rows div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.prod-modal-rows dt { color: var(--fg-dim); }
+.prod-modal-rows dd { margin: 0; text-align: right; font-weight: 500; }
+.prod-modal-notes p { margin: 4px 0 0; white-space: pre-wrap; font-size: 13px; }
+.prod-modal-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; }
+@media (max-width: 560px) { .prod-modal-rows { grid-template-columns: 1fr; } .prod-modal-pic { width: 84px; height: 84px; } }
 .info-line { display: block; }
 .info-line + .info-line { margin-top: 4px; }
 /* Drag to order the floorings (Albert, 2026-12-01): the top one is shown first; ↑ ↓ on a phone (phone.css). */

@@ -6,6 +6,7 @@ import { money } from "@/lib/format";
 import { altKey, choiceLabel, choiceLineOf, inSlot, MAX_CHOICES, slotsOf } from "@/lib/editor/choices";
 import { installName, isLinkableInstall, methodLabel } from "@/lib/editor/links";
 import { Info } from "../Info";
+import { ProductInfo } from "./ProductInfo";
 import { boxOf, fullBoxes, type EditorLine, type EditorOption } from "@/lib/editor/model";
 
 /**
@@ -205,6 +206,7 @@ export function ChoiceList({
                     )}
                     {i === 0 && <span className="chip">Shown first</span>}
                     {editingThis && <span className="chip ok">Editing</span>}
+                    {a.line.sourceKind === "product" && a.line.sourceId && <ProductInfo recordId={a.line.sourceId} name={a.line.description} />}
                     {inst && <InstallInfo l={inst} />}
                   </span>
                   <small>
@@ -270,6 +272,7 @@ export function ChoiceList({
                   )}
                   {i === 0 && <span className="chip">Shown first</span>}
                   {o.id === editing ? <span className="chip ok">Editing</span> : null}
+                  {l?.sourceKind === "product" && l.sourceId && <ProductInfo recordId={l.sourceId} name={choiceLabel(o)} />}
                   {/* The plank-width rule (2026-11-30): this flooring's install has glue assist the others don't. */}
                   {(() => {
                     const inst = l?.link ? o.lines.find((x) => x.link === l.link && isLinkableInstall(x)) : undefined;

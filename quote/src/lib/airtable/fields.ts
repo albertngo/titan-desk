@@ -560,6 +560,38 @@ export const CAT = {
 } as const;
 
 /**
+ * 2026-12-19: more of the catalogue, for a flooring's details behind the (i) on its Materials line
+ * (src/lib/editor/productInfo.ts). Read only, one product at a time. Kept apart from CAT so searches don't fetch it.
+ */
+export const CAT_INFO = {
+  materialType: "fldIM2DCPpSon7A3J",
+  species: "fldvWLfeSvsMnd1vL",
+  colour: "fldNTc3qponIjsNLV",
+  grade: "fld42aGNM67nKH2hp",
+  length: "fldnx613WYktJTVpT",
+  thicknessMm: "fldEevOqBS3QngAGu",
+  wearLayerMil: "fldM0h6glmExHSWwH",
+  veneerMm: "fldT6pX7eAeneU6Ez",
+  acRating: "fld6d4PhPa1yZBKoZ",
+  finish: "fldo6Em81uoydl9Jj",
+  installMethod: "fldRbQwtrXcKNYZo4",
+  underpadType: "fld66Qq8UteH8kNeh",
+  underpadIncluded: "fldVhtPuaLy2v6nXS",
+  waterproof: "fldzCXqsqj6kwSiOk",
+  radiantHeat: "fld9QVoh2IdPqTGlh",
+  petFriendly: "fldtm2O7rcdJ52sBy",
+  warrantyRes: "fldpDLLqVkhMrU9QN",
+  warrantyCom: "fldkMjKlwCoGWNPbF",
+  piecesPerBox: "fldjznD2AfUlFXqan",
+  stock: "fld0sft4ZRTMHt5Hi",
+  salesNotes: "fldm06jdSIM9o3PXI",
+  swatches: "fldbRlqkxa7hp7quH",
+  /** The supplier's page for the product, and their price list (a PDF link), both URLs. */
+  supplierPage: "flduFw93z4YwnOA3I",
+  priceList: "fldEmZtBFeNQcVa0I",
+} as const;
+
+/**
  * Invoices and Receipts (Albert, 2026-10-30): the same fields in each table. `seq` is Airtable's autonumber and
  * `number` its formula (INV- & 82570 + Seq; R- & 10244 + Seq, REC- after the cut-off of 2026-12-09), so a number is never chosen by the app and never
  * reused. The app writes the rest; nobody deletes a row.
