@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { deletePreviewAction, deleteQuoteAction } from "@/app/q/[id]/actions";
 import { CONFIRM_WORD, confirmOk, type DeletePreview, type DeleteResult } from "@/lib/quotes/deletePlan";
 
@@ -42,8 +43,10 @@ export function DeleteQuote({ versionId, onClose }: { versionId: string; onClose
     start(async () => setResult(await deleteQuoteAction(versionId, typed).catch(() => ({ ok: false as const, message: "That didn't go through. Try again in a moment." }))));
   };
 
-  return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Delete quote, project and opportunity" onClick={close} onKeyDown={(e) => e.key === "Escape" && close()}>
+  // On document.body (2026-12-19): the editor's sticky header has a backdrop blur, which made it the box a fixed
+  // popup is placed in, so the popup was cut off to the header and picked up its button styles.
+  return createPortal(
+    <div className="modal modal-top" role="dialog" aria-modal="true" aria-label="Delete quote, project and opportunity" onClick={close} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal-card del-q" onClick={(e) => e.stopPropagation()}>
         <div className="card-h">
           Delete quote, project and opportunity
@@ -116,6 +119,7 @@ export function DeleteQuote({ versionId, onClose }: { versionId: string; onClose
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

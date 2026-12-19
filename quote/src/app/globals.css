@@ -507,6 +507,8 @@ table.items.edit .desc { font-weight: 500; }
 .modal { position: fixed; inset: 0; background: rgba(20, 30, 45, .35); display: grid; place-items: start center; padding: 10vh 16px 16px; z-index: 50; }
 .modal-card { width: min(560px, 100%); max-height: 78vh; display: flex; flex-direction: column; background: var(--card); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(20, 30, 45, .25); overflow: hidden; }
 .modal-card .card-h .right { margin-left: auto; }
+/* A popup put on document.body (Email company files, Delete quote) goes over a phone's Job card and sheets (z 58-60). */
+.modal-top { z-index: 70; }
 .pick-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--line); }
 .pick { width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 16px; cursor: pointer; display: grid; gap: 2px; color: var(--fg); }
 .pick:hover, .pick:focus { background: var(--accent-soft); outline: 0; }
@@ -3718,7 +3720,7 @@ fieldset.ed-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .fpick .sub { display: block; font-size: 12px; color: var(--fg-dim); }
 .fpick .fpick-warn { color: var(--warn); }
 .fpick-v { font-size: 12px; color: var(--fg-dim); white-space: nowrap; }
-.ef .card-b { display: grid; gap: 12px; }
+.ef .card-b { display: grid; gap: 12px; overflow-y: auto; overscroll-behavior: contain; }
 .ef-to { margin: 0; font-size: 13.5px; }
 .ef-bad { color: var(--bad); }
 .ef-group { display: grid; gap: 6px; }
