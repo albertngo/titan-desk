@@ -228,6 +228,10 @@ make a decision from it.** The writer and CLI live in titan-agents (`scripts/led
   `05_decisions/2026-12-12-staff-activity-ledger-ingest`): entity types `task` and `person`
   (a daily count per person, id = their slug, never an email); sources `companycam` and `outlook`.
   Written by titan-agents' `/daily-ingest` (`ledger.py staff`).
+- **Bookkeeping decisions** (migration 013, 2026-12-19; vault
+  `05_decisions/2026-12-19-bookkeeping-decisions-in-ledger`): entity type `document`, one supplier
+  paper or bill, id = its Notion Receipts / Cash purchases page id. Written by titan-agents'
+  `/receipts-archive` (`books_ledger.py` → `ledger.py append`). Decisions only, never amounts.
 - `ledger.current_state`: latest **executed** row per (source, type, id, `state_key`);
   a later row with a null `state_value` clears it; an expired `valid_until` drops it.
 - Database-side guards: `reason` ≤ 280 chars, `payload` an object ≤ 2 KB, enumerated
