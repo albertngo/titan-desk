@@ -127,7 +127,7 @@ export function docsFor(docs: readonly LiveDoc[], kinds: readonly string[]): Liv
   return docs.filter((d) => kinds.includes(d.kind));
 }
 
-/** "WSIB Clearance Certificate, Installation Labor Warranty and Commercial Insurance Policy". */
+/** "WSIB Clearance Certificate, Titan Care and Commercial Insurance Policy". */
 export function titlesList(titles: readonly string[]): string {
   return titles.length > 1 ? `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}` : (titles[0] ?? "");
 }
@@ -146,9 +146,13 @@ export const SPECS_FOLDER = "Product Specs";
 
 const isSpecs = (r: Pick<DocRow, "folder">) => (r.folder ?? "").trim().toLowerCase() === SPECS_FOLDER.toLowerCase();
 
-/** The known documents, in menu order, each with the words its file name carries. */
+/**
+ * The known documents, in menu order, each with the words its file name carries. The labour warranty is Titan Care
+ * (Albert, 2026-12-19: "Lets change the \"Labor Warranty\" to Titan Care"; vault `05_decisions/2026-12-19-labor-warranty-renamed-titan-care`):
+ * its OneDrive file is `Titan_Flooring_Titan_Care.docx` from v1.3, and older saves named "...Labor_Warranty..." still count.
+ */
 const KNOWN: { kind: string; match: RegExp; title: string; note: string }[] = [
-  { kind: "warranty", match: /warrant/i, title: "Installation Labor Warranty", note: "Our 12-month workmanship warranty" },
+  { kind: "warranty", match: /warrant|titan.?care/i, title: "Titan Care", note: "Our 12-month workmanship warranty" },
   { kind: "insurance", match: /commercial/i, title: "Commercial Insurance Policy", note: "Co-operators: liability, property and stock" },
   { kind: "auto", match: /\bauto\b/i, title: "Auto Insurance Policy", note: "Our vehicles' policy" },
   { kind: "wsib", match: /wsib/i, title: "WSIB Clearance Certificate", note: "Proof we're in good standing with WSIB" },
@@ -188,7 +192,9 @@ function entry(kind: string, title: string, note: string, group: FileGroup, form
   const chip = savedOn(modifiedAt, now);
   if (!chip) return null;
   const name = title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
-  return { kind, title, note, group, format, chip, pdfUrl, ref, savedAt: modifiedAt, downloadName: `Titan-${name}-${torontoDay(modifiedAt)}.${format}` };
+  // "Titan-Care-…", not "Titan-Titan-Care-…".
+  const base = /^titan-/i.test(name) ? name : `Titan-${name}`;
+  return { kind, title, note, group, format, chip, pdfUrl, ref, savedAt: modifiedAt, downloadName: `${base}-${torontoDay(modifiedAt)}.${format}` };
 }
 
 /** The groups in menu order: warranty and insurance first, then product specs. */

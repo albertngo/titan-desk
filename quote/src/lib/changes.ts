@@ -21,6 +21,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-19",
+    kind: "changed",
+    title: "The Installation Labor Warranty is now Titan Care",
+    details: [
+      "Company files, Email company files and the Send card list our 12-month workmanship warranty as Titan Care, and it downloads as Titan-Care-<date>.pdf.",
+      "The document itself is now Titan Care v1.3 (December 2026) in OneDrive's Warranty and Insurance folder: the same terms, under the new name.",
+      "The Project Expectations are now v2.3 (December 2026): they call the warranty Titan Care. Customers who accept from now on agree to v2.3; quotes already accepted keep the version they agreed to.",
+    ],
+  },
+  {
     date: "2026-12-17",
     kind: "new",
     title: "Attach your own file, or the quote itself as a PDF, when emailing files",

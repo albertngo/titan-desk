@@ -15,6 +15,8 @@ const row = (fileName: string, modifiedAt: string, extra: Partial<DocRow> = {}):
 describe("kindOf", () => {
   it("tells the known documents by their file names, whatever the case", () => {
     expect(kindOf("Titan_Flooring_Labor_Warranty.docx")).toBe("warranty");
+    expect(kindOf("Titan_Flooring_Titan_Care.docx")).toBe("warranty");
+    expect(kindOf("Titan Care v1.3.pdf")).toBe("warranty");
     expect(kindOf("commercial policy 2026-2027.pdf")).toBe("insurance");
     expect(kindOf("renewal auto policy till Nov 21 2026.pdf")).toBe("auto");
     expect(kindOf("WSIBClearanceCertificate - Feb 2027.pdf")).toBe("wsib");
@@ -46,7 +48,7 @@ describe("liveDocs", () => {
       ["wsib", "Nov 23"],
     ]);
     expect(got.find((d) => d.kind === "wsib")?.pdfUrl).toContain("Feb%202027");
-    expect(got[1].downloadName).toBe("Titan-Installation-Labor-Warranty-2026-11-22.pdf");
+    expect(got[1].downloadName).toBe("Titan-Care-2026-11-22.pdf");
     expect(got.every((d) => d.group === "Warranty, insurance & terms")).toBe(true);
     // Each names the row it came from (2026-12-07): the terms row for the expectations, a Company Files row otherwise.
     expect(got[0].ref).toBe("trecTERMS000000001");
@@ -70,7 +72,7 @@ describe("liveDocs", () => {
   it("offers any other file under its own name, after the known ones", () => {
     const got = liveDocs([row("Bond Letter.pdf", "2026-05-05T12:00:00.000Z"), row("Labor Warranty.docx", "2026-05-01T12:00:00.000Z")], null);
     expect(got.map((d) => [d.kind, d.title, d.downloadName])).toEqual([
-      ["warranty", "Installation Labor Warranty", "Titan-Installation-Labor-Warranty-2026-05-01.pdf"],
+      ["warranty", "Titan Care", "Titan-Care-2026-05-01.pdf"],
       ["doc-bond-letter", "Bond Letter", "Titan-Bond-Letter-2026-05-05.pdf"],
     ]);
   });
@@ -166,7 +168,7 @@ describe("Product specs (2026-12-07)", () => {
     expect(kindOf("Floorway Warranty.pdf")).toBe("warranty");
     const got = liveDocs([row("Floorway Warranty.pdf", "2026-12-01T12:00:00.000Z", SPECS), row("Titan_Flooring_Labor_Warranty.docx", "2026-11-01T12:00:00.000Z")], null, NOW);
     expect(got.map((d) => [d.kind, d.title])).toEqual([
-      ["warranty", "Installation Labor Warranty"],
+      ["warranty", "Titan Care"],
       ["spec-floorway-warranty", "Floorway Warranty"],
     ]);
   });
