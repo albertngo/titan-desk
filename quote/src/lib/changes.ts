@@ -23,6 +23,14 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-19",
     kind: "new",
+    title: "A flooring's details show when its price list took effect",
+    details: [
+      "Click a flooring's (i) in the editor: the Price list button now says the date it took effect, from the catalogue's Effective Date.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    kind: "new",
     title: "An (i) beside a flooring shows its details from the catalogue",
     details: [
       "In the editor, a catalogue flooring in Materials, and each flooring the customer can choose, has an (i). Hover it for the main specs: type, species, colour, size, wear layer.",

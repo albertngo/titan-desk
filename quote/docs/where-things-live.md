@@ -2711,7 +2711,7 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   flooring line in Materials, and each row of Floorings the customer can choose, has an (i): hover for the main specs,
   click for a popup with everything (swatch, specs, checkboxes ticked, warranty, box, stock, salesperson notes) and links
   to the desk's product page (`/p/<sku>`, photos, prices, Ask Bert; `NEXT_PUBLIC_DESK_URL`, else the desk's Vercel address),
-  the supplier's price list and product page (https only). Read once per product per visit through
+  the supplier's price list (with its Effective Date, same day) and product page (https only). Read once per product per visit through
   `productDetails()` in `load.ts` (`CAT_INFO`, read only, quoters only); pure rows in `src/lib/editor/productInfo.ts`,
   the (i) and popup in `src/components/editor/ProductInfo.tsx`. Staff only, never in Customer view. The public website
   gets a link when it has product pages.
