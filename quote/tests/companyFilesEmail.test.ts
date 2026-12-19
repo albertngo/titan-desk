@@ -86,7 +86,7 @@ describe("the email", () => {
     expect(one.subject).toBe("Titan Flooring: WSIB Clearance Certificate");
     expect(one.html).toContain("Here is the document you asked for.");
     expect(one).not.toHaveProperty("emailCc");
-    const three = companyFilesEmailMessage({ company }, [...files, { title: "Installation Labor Warranty", url: "https://quote.example/d/c/w.pdf" }], { contactId: "c", firstName: null });
+    const three = companyFilesEmailMessage({ company }, [...files, { title: "Titan Care", url: "https://quote.example/d/c/w.pdf" }], { contactId: "c", firstName: null });
     expect(three.type === "Email" && three.subject).toBe("Titan Flooring: the documents you asked for (3)");
   });
 });

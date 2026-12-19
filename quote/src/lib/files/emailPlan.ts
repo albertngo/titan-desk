@@ -35,7 +35,7 @@ export function readFilesEmail(raw: unknown): { ok: true; input: FilesEmailInput
   return { ok: true, input: { kinds, cc, note: note || null } };
 }
 
-/** The contact note and Edit Log words: "Emailed company files: WSIB Clearance Certificate and Installation Labor Warranty, cc office@x.ca". */
+/** The contact note and Edit Log words: "Emailed company files: WSIB Clearance Certificate and Titan Care, cc office@x.ca". */
 export function sentWords(titles: readonly string[], cc: readonly string[], where = "company files"): string {
   const list = titles.length > 1 ? `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}` : (titles[0] ?? "");
   return `Emailed ${where}: ${list}${cc.length ? `, cc ${cc.join(", ")}` : ""}`;
