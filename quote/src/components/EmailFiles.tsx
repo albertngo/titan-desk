@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { companyFilesPickAction, emailCompanyFilesAction } from "@/app/q/[id]/actions";
 import { CC_MAX, NOTE_MAX } from "@/lib/files/emailPlan";
 import type { PickDoc } from "@/lib/files/docs";
@@ -52,8 +53,10 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
     start(async () => setResult(await emailCompanyFilesAction(versionId, { kinds: picked, cc, note }).catch(() => ({ ok: false, message: "That didn't go through. Try again in a moment." }))));
   };
 
-  return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Email company files" onClick={close} onKeyDown={(e) => e.key === "Escape" && close()}>
+  // On document.body (2026-12-19): the editor's sticky header has a backdrop blur, which made it the box a fixed
+  // popup is placed in, so the popup was cut off to the header and picked up its button styles.
+  return createPortal(
+    <div className="modal modal-top" role="dialog" aria-modal="true" aria-label="Email company files" onClick={close} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal-card ef" onClick={(e) => e.stopPropagation()}>
         <div className="card-h">
           Email company files
@@ -104,6 +107,7 @@ export function EmailFiles({ versionId, onClose }: { versionId: string; onClose:
           {done && <p className="note">{result.message}</p>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
