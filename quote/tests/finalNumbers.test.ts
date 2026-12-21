@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareFinal, notReadyYet, type FinalFigures } from "@/lib/projects/finalNumbers";
+import { compareFinal, notReadyYet, uncountedCosts, type FinalFigures } from "@/lib/projects/finalNumbers";
 
 /** Quoted against final (2026-12-07). Invented numbers only. */
 
@@ -14,6 +14,7 @@ const fig = (over: Partial<FinalFigures> = {}): FinalFigures & { revenue: number
   creditLost: 0,
   unloggedReturns: 0,
   costsComplete: true,
+  counted: null,
   ...over,
 } as FinalFigures & { revenue: number; profit: number });
 
@@ -67,4 +68,25 @@ describe("quoted against final", () => {
     expect(Math.abs(c.reasons[0].profit)).toBeGreaterThanOrEqual(Math.abs(c.reasons.at(-1)!.profit));
   });
 
+  it("names a cost Notion's profit doesn't count, without changing the profit or blaming it for the difference", () => {
+    const costs = [
+      { cost: 150, quoted: null, why: "Extra Given", made: "added" as const, name: "Boxes", id: "a" },
+      { cost: 400, quoted: null, why: "Extra Given", made: "added" as const, name: "Late boxes", id: "b" },
+      { cost: 0, quoted: null, why: null, made: "added" as const, name: "Removed: Bin", id: "c" },
+    ];
+    const c = compareFinal(now, [], fig({ counted: ["a"] }), costs);
+    expect(c.uncounted).toEqual([{ name: "Late boxes", amount: 400 }]);
+    expect(c.final.profit).toBe(2500);
+    expect(c.reasons.find((r) => r.label === "Costs added: Extra Given")?.profit).toBe(-150);
+    // The row's list couldn't be read whole: nothing is called missing.
+    expect(uncountedCosts(null, costs)).toEqual([]);
+  });
+
+  it("names a cost typed into Notion with no Why only when its kind is Other", () => {
+    const typed = (category: string, cost: number) => ({ cost, quoted: null, why: null, made: "other" as const, name: category, category });
+    const c = compareFinal(now, [], fig(), [typed("Labor", 3000), typed("Disposal", 450), typed("Materials (Non-Flooring)", 750), typed("Other", 500)]);
+    const added = c.reasons.filter((r) => r.label.startsWith("Costs added"));
+    expect(added).toEqual([{ label: "Costs added: Other, typed into Notion", profit: -500 }]);
+    expect(c.reasons.reduce((a, r) => a + r.profit, 0)).toBeCloseTo(c.difference.profit, 2);
+  });
 });

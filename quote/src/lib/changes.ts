@@ -21,6 +21,26 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-21",
+    kind: "new",
+    title: "A won quote shows the job's final profit from Notion",
+    details: [
+      "Open a won quote: under Financials, Final profit is what the job made in the end, read from Notion each time, with what was quoted and why it moved. Financials itself stays as sold.",
+      "It shows once the job is finished and Costs Complete is ticked on its Project Financials row, as in Show numbers, changes and costs.",
+      "It says so when a cost on the project isn't in Notion's profit yet.",
+      "Staff only: customers don't see it.",
+    ],
+  },
+  {
+    date: "2026-12-21",
+    kind: "fixed",
+    title: "+C/O's Cost tab lists every cost on the project, not only some",
+    details: [
+      "Already on this project now includes costs typed straight into Notion. Before, it could say No costs added yet on a job that had several, so the same cost could go in twice.",
+      "The same-amount warning checks those too, and so does the list under Show numbers, changes and costs.",
+    ],
+  },
+  {
     date: "2026-12-19",
     kind: "new",
     title: "A flooring's details show when its price list took effect",

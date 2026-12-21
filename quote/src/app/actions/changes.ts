@@ -1,6 +1,6 @@
 "use server";
 
-import { loadChanges, type ChangesLog } from "@/lib/quotes/changesLoad";
+import { loadChanges, loadFinalNumbers, type ChangesLog } from "@/lib/quotes/changesLoad";
 import { externalNow } from "@/lib/quotes/externalCosts";
 import type { ExternalSync } from "@/lib/notion/projectCosts";
 
@@ -9,6 +9,14 @@ export async function changesAction(quoteRecordId: string): Promise<ChangesLog |
   return loadChanges(String(quoteRecordId ?? "")).catch((e) => {
     console.error("changesAction", e);
     return { error: "The changes couldn't be read. Try again." };
+  });
+}
+
+/** The won quote's Final profit card (2026-12-21). Read only; the loader checks the quoter. Null when it can't be read. */
+export async function finalNumbersAction(quoteRecordId: string): Promise<ChangesLog["numbers"]> {
+  return loadFinalNumbers(String(quoteRecordId ?? "")).catch((e) => {
+    console.error("finalNumbersAction", e);
+    return null;
   });
 }
 

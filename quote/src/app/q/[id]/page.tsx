@@ -4,6 +4,7 @@ import { QuoteMore } from "@/components/QuoteMore";
 import { quoteMoreItems } from "@/lib/quotes/moreMenu";
 import { isDeleter } from "@/lib/quotes/deletePlan";
 import Link from "next/link";
+import { FinalProfit } from "@/components/FinalProfit";
 import { notFound, redirect } from "next/navigation";
 import { AcceptedCard, AcceptForCustomer, ChangeCard } from "@/components/AcceptStaff";
 import { AddressScan } from "@/components/AddressScan";
@@ -458,6 +459,11 @@ export default async function QuotePage({
                 <Ph tab="send">{acceptCard}</Ph>
               </>
             ),
+            // What the job made, from Notion (Albert, 2026-12-21): the contract version of a won job, staff only.
+            finalProfit:
+              !customer && quote.link?.projectNumber && quote.link.contractVersionId === quote.id ? (
+                <Ph tab="send"><FinalProfit quoteRecordId={quote.link.quoteRecordId} /></Ph>
+              ) : null,
             history: <Ph tab="send">{historyCard}</Ph>,
           }}
         />

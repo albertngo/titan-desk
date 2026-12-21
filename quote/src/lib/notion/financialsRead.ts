@@ -21,6 +21,7 @@ const F = {
   unloggedReturns: "Unlogged Returns",
   costsComplete: "Costs Complete",
   endDate: "End Date",
+  costs: "Costs",
 } as const;
 
 type Prop = Record<string, unknown> | undefined;
@@ -50,6 +51,15 @@ function dateOf(p: Prop): string | null {
   return f ? pick(f.date) : null;
 }
 
+/**
+ * The Project Costs lines the row counts in its profit (2026-12-21). Notion sends at most 25 of a relation with the row;
+ * past that the list isn't whole, so null: better to say nothing than to call a counted line missing.
+ */
+function countedOf(p: Prop): string[] | null {
+  if (!p || p.has_more === true || !Array.isArray(p.relation)) return null;
+  return (p.relation as { id?: string }[]).flatMap((r) => normalId(r.id) ?? []);
+}
+
 export type FinancialsRow = FinalFigures & { endDate: string | null };
 
 /** The job's row; null when it has none, or Notion can't be read. Two rows for one job: the first, as Notion orders them. */
@@ -71,6 +81,7 @@ export async function financialsFor(projectUrl: string | null): Promise<Financia
     unloggedReturns: numberOf(p[F.unloggedReturns]),
     costsComplete: p[F.costsComplete]?.checkbox === true,
     endDate: dateOf(p[F.endDate]),
+    counted: countedOf(p[F.costs]),
   };
 }
 
