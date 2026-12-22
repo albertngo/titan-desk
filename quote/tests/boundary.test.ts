@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts", "lib/crew/store.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts", "lib/crew/store.ts", "lib/quotes/camAddress.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -99,7 +99,7 @@ describe("Airtable boundary", () => {
   });
 
   it("keeps the client, the loaders and the auth check server-only", () => {
-    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/crew/store.ts", "lib/crew/load.ts", "lib/crew/translate.ts", "lib/auth.ts"]) {
+    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/camAddress.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/crew/store.ts", "lib/crew/load.ts", "lib/crew/translate.ts", "lib/auth.ts"]) {
       expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
     }
   });
@@ -131,6 +131,8 @@ describe("Airtable boundary", () => {
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function instructionPhotosFor\(/g) ?? []));
       // And (2026-12-17) when a job's CompanyCam project was made, for the key-gated booking step; only booking.ts calls it.
       if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function bookingCamMadeAt\(/g) ?? []));
+      // And (2026-12-22) the project's street and city, read after a quoter's request has answered; only camAddress.ts calls it.
+      if (rel === "lib/quotes/companycam.ts") keyed.push(...(text.match(/export async function camSiteFor\(/g) ?? []));
       // And (2026-11-27) the automatic payment reminder, key-gated by the follow-ups' key (Payment requests block).
       if (rel === "lib/quotes/paymentRequest.ts") keyed.push(...(text.match(/export async function runPaymentReminders\(key: string \| null\)[^{]*\{\s*if \(!followUpKeyOk\(key\)\) return/g) ?? []));
       expect(exported.length).toBeGreaterThan(0);
@@ -250,7 +252,10 @@ describe("CompanyCam boundary (2026-10-30: the job's photos on the quote page)",
     // The payout cards writer used it from 2026-11-04 to 2026-11-24. Since 2026-11-24 the Project Week run reads a job's
     // embed feed link through it (embedFeedFor, behind QUOTE_PROJECT_WEEK_EMBED). Since 2026-12-17 opening a quote reads
     // when the opportunity's CompanyCam project was made (camProjectCreatedAt), so an earlier job's project isn't taken.
-    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/booking.ts", "lib/quotes/refresh.ts", "lib/quotes/sitesheet.ts"]);
+    expect(all.filter((f) => /^import (?!type )[^;]*from ["'](@\/lib\/quotes\/|\.\/|\.\.\/quotes\/)companycam["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["app/q/[id]/page.tsx", "lib/projectWeek/run.ts", "lib/quotes/booking.ts", "lib/quotes/camAddress.ts", "lib/quotes/refresh.ts", "lib/quotes/sitesheet.ts"]);
+    // The project's address is read only to decide whether CompanyCam follows the site (2026-12-22); Make writes it.
+    expect(all.filter((f) => /\bcamSiteFor\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/camAddress.ts"]);
+    expect(all.filter((f) => f.rel !== "lib/make/client.ts" && /\bsetCamAddress\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/quotes/camAddress.ts"]);
     // And the key-gated booking step reads the same date (bookingCamMadeAt), only from booking.ts.
     expect(all.filter((f) => /\bbookingCamMadeAt\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/booking.ts"]);
     expect(all.filter((f) => /\bcamProjectCreatedAt\(/.test(code(f.text)) && f.rel !== LOADER).map((f) => f.rel)).toEqual(["lib/quotes/refresh.ts"]);
@@ -312,7 +317,7 @@ describe("Make boundary", () => {
   it("is server-only and only reached from starting, booking, linking, sending and tracking a quote, Address arrived, and acceptance", () => {
     expect(all.find((f) => f.rel === "lib/make/client.ts")!.text).toMatch(/^import "server-only";/m);
     const callers = all.filter((f) => f.rel !== "lib/make/client.ts" && /from ["']@\/lib\/make\/client["']/.test(f.text)).map((f) => f.rel);
-    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts", "lib/mcp/guarded.ts"].sort());
+    expect(callers.sort()).toEqual(["lib/accept/record.ts", "lib/quotes/activity.ts", "lib/quotes/address.ts", "lib/quotes/billing.ts", "lib/quotes/booking.ts", "lib/quotes/coReturn.ts", "lib/quotes/companyFiles.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/followup.ts", "lib/quotes/jobFiles.ts", "lib/quotes/link.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/pos.ts", "lib/quotes/send.ts", "lib/quotes/start.ts", "lib/quotes/wonContact.ts", "lib/quotes/camAddress.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/run.ts", "lib/mcp/guarded.ts"].sort());
   });
 
   it("the sender on the contact (2026-12-07) is set from send.ts alone, with the owner.ts bodies only", () => {

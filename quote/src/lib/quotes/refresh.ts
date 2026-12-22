@@ -12,6 +12,7 @@ import { syncWonContact } from "./wonContact";
 import { contractOptions, externalFor, pushExternal } from "./externalCosts";
 import { fillOnOpen } from "./wonFill";
 import { camProjectCreatedAt } from "./companycam";
+import { camFollowsSite } from "./camAddress";
 import type { Quote } from "./types";
 
 /**
@@ -123,6 +124,11 @@ async function refreshCopy(quote: Quote): Promise<Quote> {
     if (notionSite && !movedOn && wonContactFix(link.projectNumber, contact, notionSite)) {
       const q = { quoteRecordId: link.quoteRecordId, contactId: link.ghlContactId, opportunityId: link.ghlOpportunityId, quoteNumber: link.quoteNumber, projectNumber: link.projectNumber };
       after(() => syncWonContact(q, notionSite).catch((e) => console.error("syncWonContact", q.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error")));
+    }
+    // And the job's CompanyCam project (2026-12-22): a won job's Notion address, once the page has drawn.
+    if (notionSite?.address && link.companyCamUrl) {
+      const cam = { quoteRecordId: link.quoteRecordId, companyCamUrl: link.companyCamUrl };
+      after(() => camFollowsSite(cam, notionSite, "notion").then(() => undefined, (e) => console.error("camFollowsSite", cam.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error")));
     }
     // The PP number and Notion page belong to an accepted quote, or one won outside the app (wonOutside()); the CompanyCam
     // link to any linked one.

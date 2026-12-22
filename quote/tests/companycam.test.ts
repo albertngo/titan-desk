@@ -114,6 +114,8 @@ describe("CompanyCam photos", () => {
       url,
       embedUrl: null,
       createdAt: null,
+      street: "1 Example St",
+      city: "Toronto",
     });
     expect(toProject(null, url)).toBeNull();
     // created_at is Unix seconds (2026-12-17).
