@@ -322,7 +322,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                   ) : onFile === null ? (
                     <p className="faint">Couldn&apos;t read Notion Project Costs. Check there before adding.</p>
                   ) : onFile.length === 0 ? (
-                    <p className="faint">No costs added yet.</p>
+                    <p className="faint">No costs on this project in Notion yet.</p>
                   ) : (
                     <ul>
                       {onFile.map((c, i) => {
@@ -333,7 +333,7 @@ export function ChangeOrder({ id, versionId, name, paid, refNo }: { id: string; 
                             <div className="row">
                               <span className="what">
                                 <span>{c.name}</span>
-                                <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : "Planned cost"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
+                                <span className="faint">{[c.on, c.category, c.why ?? (c.made === "outside" ? "Bought outside" : c.made === "added" ? "Planned cost" : "From Notion"), c.by ? `by ${c.by}` : null].filter(Boolean).join(" · ")}</span>
                               </span>
                               <span className="amt">{c.cost !== null ? cad(c.cost) : c.quoted !== null ? `${cad(c.quoted)} quoted` : ""}</span>
                               {c.canChange && !e && (

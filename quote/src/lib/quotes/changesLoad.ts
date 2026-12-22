@@ -18,8 +18,7 @@ import { ids, num, str } from "./values";
 
 /**
  * The Changes log on a Won or Complete project (Albert, 2026-12-02). Reads only: the quote's change versions (newest ten),
- * each measured against the version it was made from, and the project's Project Costs lines the app made or that carry a
- * Why?. Rules: src/lib/change/log.ts. Never on a customer copy.
+ * each measured against the version it was made from, and the project's Project Costs lines, all of them since 2026-12-21. Rules: src/lib/change/log.ts. Never on a customer copy.
  */
 export type ChangesLog = {
   entries: LogEntry[];
@@ -37,6 +36,26 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
   await requireQuoter();
   if (!/^rec[A-Za-z0-9]{14}$/.test(quoteRecordId)) return { entries: [], internal: null, numbers: null };
   const quote = await getRecord(T.quotes, quoteRecordId);
+  const entries = await changeEntries(quoteRecordId, quote);
+  const projectUrl = str(quote.fields[QUOTE.notionProjectUrl]);
+  const internal = await projectCostLines(projectUrl).catch(() => null);
+  return { entries, internal, numbers: await safeNumbers(quoteRecordId, projectUrl, () => Promise.resolve(entries), () => Promise.resolve(internal)) };
+}
+
+/**
+ * Only the final numbers, for the Final profit card on the won quote itself (Albert, 2026-12-21: "I want the quote to also
+ * have the final reflecting number as the profit"). The changes and costs are read only when there is a number to show.
+ */
+export async function loadFinalNumbers(quoteRecordId: string): Promise<ChangesLog["numbers"]> {
+  await requireQuoter();
+  if (!/^rec[A-Za-z0-9]{14}$/.test(quoteRecordId)) return null;
+  const quote = await getRecord(T.quotes, quoteRecordId);
+  const projectUrl = str(quote.fields[QUOTE.notionProjectUrl]);
+  return safeNumbers(quoteRecordId, projectUrl, () => changeEntries(quoteRecordId, quote), () => projectCostLines(projectUrl).catch(() => null));
+}
+
+/** The quote's change versions, newest ten, each against the version it was made from. */
+async function changeEntries(quoteRecordId: string, quote: Awaited<ReturnType<typeof getRecord>>): Promise<LogEntry[]> {
   const versions = await listByIds(T.versions, ids(quote.fields[QUOTE.versions]), [VERSION.changeNo, VERSION.status, VERSION.sentAt, VERSION.supersedes, VERSION.customerCopy]);
   const changes = versions
     .filter((v) => (num(v.fields[VERSION.changeNo]) ?? 0) > 0 || (str(v.fields[VERSION.status]) === "Draft" && ids(v.fields[VERSION.supersedes]).length > 0 && versions.some((x) => x.id === ids(v.fields[VERSION.supersedes])[0] && str(x.fields[VERSION.status]) !== "Draft")))
@@ -53,15 +72,19 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
     const copy = parseCopy(str(v.fields[VERSION.customerCopy]));
     entries.push({ no: after.changeNo ?? 0, versionId: v.id, status: after.status, sentOn: after.sentAt ? after.sentAt.slice(0, 10) : null, items, ...entryTotals(items), difference: after.sentAt && copy?.change ? copy.change.difference : null });
   }
-  const projectUrl = str(quote.fields[QUOTE.notionProjectUrl]);
-  const internal = await projectCostLines(projectUrl).catch(() => null);
-  const numbers = await finalNumbers(quoteRecordId, projectUrl, entries, internal).catch((e): ChangesLog["numbers"] => {
+  return entries;
+}
+
+type Later<T> = () => Promise<T>;
+
+/** `finalNumbers()`, with a Notion failure said in words instead of thrown. */
+async function safeNumbers(quoteRecordId: string, projectUrl: string | null, entries: Later<LogEntry[]>, internal: Later<InternalCost[] | null>): Promise<ChangesLog["numbers"]> {
+  return finalNumbers(quoteRecordId, projectUrl, entries, internal).catch((e): ChangesLog["numbers"] => {
     console.error("final numbers", e instanceof Error ? e.message.slice(0, 200) : typeof e);
     // Notion answers 404 (or 403) for a database the integration isn't shared with: say so, so it can be fixed.
     if (notShared(e)) return { waiting: "The app can't see Project Financials in Notion. Share it with the app's Notion connection (••• → Connections)." };
     return null;
   });
-  return { entries, internal, numbers };
 }
 
 /**
@@ -69,12 +92,12 @@ export async function loadChanges(quoteRecordId: string): Promise<ChangesLog> {
  * finished job (Notion's end date before today) whose Project Financials has Costs Complete ticked. Rules:
  * src/lib/projects/finalNumbers.ts.
  */
-async function finalNumbers(quoteRecordId: string, projectUrl: string | null, entries: LogEntry[], internal: InternalCost[] | null): Promise<ChangesLog["numbers"]> {
+async function finalNumbers(quoteRecordId: string, projectUrl: string | null, readEntries: Later<LogEntry[]>, readCosts: Later<InternalCost[] | null>): Promise<ChangesLog["numbers"]> {
   const final = await financialsFor(projectUrl);
   const finished = !!final?.endDate && final.endDate < torontoToday(new Date());
   const waiting = notReadyYet(finished, final);
   if (waiting || !final || final.revenue === null || final.profit === null) return { waiting: waiting ?? "Not ready yet." };
-  const loaded = await loadContract(quoteRecordId);
+  const [entries, internal, loaded] = await Promise.all([readEntries(), readCosts(), loadContract(quoteRecordId)]);
   if (!loaded) return null;
   const lines = (await contractOptions(quoteRecordId)).flatMap((o) => o.lines);
   const cost = lines.reduce((a, l) => a + (lineCost(l) ?? 0), 0);

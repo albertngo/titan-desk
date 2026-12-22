@@ -307,7 +307,7 @@ export default function Editor({
   /** Put on contract (2026-10-30): the contract version and the Parts it covers; an option of one of them can replace it. */
   putOn?: { versionId: string; parts: string[] } | null;
   /** The quote page's cards, drawn on the server (2026-11-29, one screen). Each is null where the page would not show it. */
-  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; headCustomer?: ReactNode; acceptance?: ReactNode; history?: ReactNode };
+  slots?: { description?: ReactNode; actions?: ReactNode; top?: ReactNode; customer?: ReactNode; headCustomer?: ReactNode; acceptance?: ReactNode; history?: ReactNode; finalProfit?: ReactNode };
   /**
    * One screen, step 2 (Albert, 2026-11-29: "Read only as rows"; vault `05_decisions/2026-11-29-quote-one-screen-step-2`):
    * an accepted, Won or sent-change version opens here read-only. Nothing in the option, its terms or the combined
@@ -2360,6 +2360,8 @@ export default function Editor({
               )}
             </Ph>
           )}
+          {/* What the job made in the end, under what it was sold at (Albert, 2026-12-21). */}
+          {slots.finalProfit}
           {slots.customer ? (
             // With the header's compact copy on a computer, the full card is the phone's Customer tab only.
             <Ph tab="customer" only={Boolean(slots.headCustomer)}>{slots.customer}</Ph>
