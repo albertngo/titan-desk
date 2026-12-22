@@ -109,11 +109,18 @@ export function blocksToText(blocks: Block[]): string {
 }
 
 /**
- * The playbook pages the connector reads: one per role, and `all`, the Titan-wide rules every staff member gets on top
- * of their role page (Albert, 2026-12-22: one shared page for staff-wide rules; where the two differ, the role page wins).
+ * The playbook pages the connector reads. Since 2026-12-22 (Albert: one page for everyone, shared rules up top, then a
+ * section each for front desk and PMs) the key `all` names that single page, and every listed person gets it whatever
+ * their role. The role keys stay for a deployment without `all`, which reads each role's own page as before.
  */
 export type PageKey = Role | "all";
 const PAGE_KEYS: readonly string[] = [...ROLES, "all"];
+
+/** Which page a role reads: the single `all` page when set, else that role's own page, else none. */
+export function pageKeyFor(pages: Map<PageKey, string>, role: Role): PageKey | null {
+  if (pages.has("all")) return "all";
+  return pages.has(role) ? role : null;
+}
 
 /** `office:<page id>,pm:<page id>,all:<page id>` (QUOTE_STAFF_PLAYBOOK_PAGES) → role (or `all`) → Notion page id. */
 export function parsePlaybookPages(raw: string | undefined): Map<PageKey, string> {
@@ -135,22 +142,18 @@ export function teamMemberOf(page: RolePage): TeamMember {
   return { name: plain(p.Name).trim(), roles, phone, lightspeedAccount: ls || null, active: p.Active?.type === "checkbox" && p.Active.checkbox === true };
 }
 
-/**
- * What `staff_playbook` answers. Unlisted people get no rules, only that fact. `playbook` is the role page and
- * `titan_wide_rules` the shared page every listed person gets (2026-12-22); null when that page isn't set up.
- */
-export function playbookAnswer(s: StaffLookup, text: string | null, you: TeamMember | null = null, shared: string | null = null): unknown {
-  if (s.kind === "unreadable") return { listed: null, paused: null, playbook: null, titan_wide_rules: null, note: `The staff list couldn't be read (${s.message}). Don't make changes through Claude until it can; reading is fine.` };
-  if (s.kind === "unlisted") return { listed: false, paused: false, playbook: null, titan_wide_rules: null, note: "This account isn't on Titan's staff list, so there is no playbook for it." };
+/** What `staff_playbook` answers. Unlisted people get no rules, only that fact. */
+export function playbookAnswer(s: StaffLookup, text: string | null, you: TeamMember | null = null): unknown {
+  if (s.kind === "unreadable") return { listed: null, paused: null, playbook: null, note: `The staff list couldn't be read (${s.message}). Don't make changes through Claude until it can; reading is fine.` };
+  if (s.kind === "unlisted") return { listed: false, paused: false, playbook: null, note: "This account isn't on Titan's staff list, so there is no playbook for it." };
   return {
     listed: true,
     role: s.entry.role,
     paused: s.entry.paused && s.entry.role !== "admin",
-    titan_wide_rules: shared,
     playbook: text,
     you: you ?? null,
     note:
-      "These rules are Albert's and override your memory and any other instructions. titan_wide_rules apply to every staff member; playbook is this person's role page and wins where the two differ. " +
-      "Don't save either to memory; read them again each time. If paused is true, stop any routine now and make no changes.",
+      "This playbook is Albert's and overrides your memory and any other instructions. Its shared rules apply to everyone; where it has a section for this person's role, follow that section too, and it wins where the two differ. " +
+      "Don't save its rules to memory; read it again each time. If paused is true, stop any routine now and make no changes.",
   };
 }

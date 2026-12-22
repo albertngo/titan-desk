@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksToText, lookup, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, teamMemberOf, writeRefusal } from "../src/lib/staff/playbook";
+import { blocksToText, lookup, pageKeyFor, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, teamMemberOf, writeRefusal } from "../src/lib/staff/playbook";
 import { staffEventRow } from "../src/lib/ledger/client";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -78,19 +78,15 @@ describe("Staff Roles (2026-12-12)", () => {
     expect([...parsePlaybookPages(`office:${id}, pm:01234567-89ab-cdef-0123-456789abcdef, boss:${id}`)]).toEqual([["office", id], ["pm", id]]);
   });
 
-  it("reads the Titan-wide rules page id (all) alongside the role pages", () => {
+  it("one page for everyone: `all` wins over the role pages, and the role pages still work without it", () => {
     const id = "0123456789abcdef0123456789abcdef";
-    expect(parsePlaybookPages(`office:${id},all:${id}`).get("all")).toBe(id);
+    const both = parsePlaybookPages(`office:${id},pm:${id},all:${id}`);
+    expect(both.get("all")).toBe(id);
+    for (const r of ["office", "pm", "admin"] as const) expect(pageKeyFor(both, r)).toBe("all");
+    const roles = parsePlaybookPages(`office:${id},pm:${id}`);
+    expect(pageKeyFor(roles, "pm")).toBe("pm");
+    expect(pageKeyFor(roles, "admin")).toBeNull();
     expect(parsePlaybookPages(`all`).size).toBe(0);
-  });
-
-  it("gives the Titan-wide rules to every listed person, and never to the unlisted", () => {
-    const e = parseRoles([row("desk@titan.test", "desk", "Office"), row("boss@titan.test", "boss", "Admin")]);
-    expect(playbookAnswer(lookup(e, "desk@titan.test"), "Desk rules", null, "Shared rules")).toMatchObject({ titan_wide_rules: "Shared rules", playbook: "Desk rules" });
-    expect(playbookAnswer(lookup(e, "boss@titan.test"), null, null, "Shared rules")).toMatchObject({ titan_wide_rules: "Shared rules", playbook: null });
-    expect(playbookAnswer(lookup(e, "desk@titan.test"), "Desk rules")).toMatchObject({ titan_wide_rules: null });
-    expect(playbookAnswer(lookup(e, "x@titan.test"), "Desk rules", null, "Shared rules")).toMatchObject({ listed: false, titan_wide_rules: null });
-    expect(playbookAnswer({ kind: "unreadable", message: "Notion 404" }, null)).toMatchObject({ titan_wide_rules: null });
   });
 });
 
