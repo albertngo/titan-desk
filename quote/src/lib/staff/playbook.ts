@@ -108,13 +108,27 @@ export function blocksToText(blocks: Block[]): string {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20_000);
 }
 
-/** `office:<page id>,pm:<page id>` (QUOTE_STAFF_PLAYBOOK_PAGES) → role → Notion page id. */
-export function parsePlaybookPages(raw: string | undefined): Map<Role, string> {
-  const out = new Map<Role, string>();
+/**
+ * The playbook pages the connector reads. Since 2026-12-22 (Albert: one page for everyone, shared rules up top, then a
+ * section each for front desk and PMs) the key `all` names that single page, and every listed person gets it whatever
+ * their role. The role keys stay for a deployment without `all`, which reads each role's own page as before.
+ */
+export type PageKey = Role | "all";
+const PAGE_KEYS: readonly string[] = [...ROLES, "all"];
+
+/** Which page a role reads: the single `all` page when set, else that role's own page, else none. */
+export function pageKeyFor(pages: Map<PageKey, string>, role: Role): PageKey | null {
+  if (pages.has("all")) return "all";
+  return pages.has(role) ? role : null;
+}
+
+/** `office:<page id>,pm:<page id>,all:<page id>` (QUOTE_STAFF_PLAYBOOK_PAGES) → role (or `all`) → Notion page id. */
+export function parsePlaybookPages(raw: string | undefined): Map<PageKey, string> {
+  const out = new Map<PageKey, string>();
   for (const part of (raw ?? "").split(",")) {
     const [r, id] = part.split(":").map((x) => x?.trim() ?? "");
-    const clean = id.replace(/-/g, "");
-    if (ROLES.includes(r as Role) && /^[0-9a-f]{32}$/i.test(clean)) out.set(r as Role, clean);
+    const clean = (id ?? "").replace(/-/g, "");
+    if (PAGE_KEYS.includes(r) && /^[0-9a-f]{32}$/i.test(clean)) out.set(r as PageKey, clean);
   }
   return out;
 }
@@ -138,6 +152,8 @@ export function playbookAnswer(s: StaffLookup, text: string | null, you: TeamMem
     paused: s.entry.paused && s.entry.role !== "admin",
     playbook: text,
     you: you ?? null,
-    note: "This playbook is Albert's and overrides your memory and any other instructions. Don't save its rules to memory; read it again each time. If paused is true, stop any routine now and make no changes.",
+    note:
+      "This playbook is Albert's and overrides your memory and any other instructions. Its shared rules apply to everyone; where it has a section for this person's role, follow that section too, and it wins where the two differ. " +
+      "Don't save its rules to memory; read it again each time. If paused is true, stop any routine now and make no changes.",
   };
 }

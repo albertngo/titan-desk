@@ -1,5 +1,5 @@
 import "server-only";
-import { blocksToText, lookup, parsePlaybookPages, parseRoles, teamMemberOf, type Role, type RolePage, type StaffEntry, type StaffLookup, type TeamMember } from "@/lib/staff/playbook";
+import { blocksToText, lookup, pageKeyFor, parsePlaybookPages, parseRoles, teamMemberOf, type PageKey, type Role, type RolePage, type StaffEntry, type StaffLookup, type TeamMember } from "@/lib/staff/playbook";
 
 /**
  * The staff playbook and Staff Roles, read live from Notion for the Claude connector (Albert, 2026-12-12; vault
@@ -7,7 +7,8 @@ import { blocksToText, lookup, parsePlaybookPages, parseRoles, teamMemberOf, typ
  * internal integration with read content only, shared with the admin-only Staff Playbook page (its role pages) and the
  * Staff Roles database alone, and since 2026-12-12 Titan Team (vault `05_decisions/2026-12-12-staff-roles-link-titan-team`),
  * set on the staff deployment only. Three kinds of request, all reads: a query of Staff Roles (QUOTE_STAFF_ROLES_DS),
- * the block children of one role's playbook page (QUOTE_STAFF_PLAYBOOK_PAGES), and the one Titan Team page a Staff
+ * the block children of the playbook page (QUOTE_STAFF_PLAYBOOK_PAGES: the single `all` page for everyone since 2026-12-22,
+ * else the role's own page), and the one Titan Team page a Staff
  * Roles row links to (Team Member). Never a write. Answers are kept 30 seconds, so a change in Notion reaches every staff login within half a minute.
  */
 
@@ -22,7 +23,7 @@ const rolesSource = () => (process.env.QUOTE_STAFF_ROLES_DS ?? "").trim().replac
 export const staffListOn = () => token() !== null && /^[0-9a-f]{32}$/i.test(rolesSource());
 
 let rolesCache: { at: number; entries: StaffEntry[] } | null = null;
-const pageCache = new Map<Role, { at: number; text: string }>();
+const pageCache = new Map<PageKey, { at: number; text: string }>();
 const teamCache = new Map<string, { at: number; member: TeamMember }>();
 
 async function notionGet(path: string, init?: { body: object }): Promise<Record<string, unknown>> {
@@ -64,11 +65,18 @@ export async function staffLookup(email: string): Promise<StaffLookup> {
   }
 }
 
-/** One role's playbook as plain text, or null when that role has no page. Throws when Notion can't be read. */
+/**
+ * The playbook a role reads, as plain text: the single page for everyone (`all`) when set, else that role's own page,
+ * or null when there is none. Throws when Notion can't be read.
+ */
 export async function playbookFor(role: Role): Promise<string | null> {
-  const id = parsePlaybookPages(process.env.QUOTE_STAFF_PLAYBOOK_PAGES).get(role);
-  if (!id) return null;
-  const hit = pageCache.get(role);
+  const pages = parsePlaybookPages(process.env.QUOTE_STAFF_PLAYBOOK_PAGES);
+  const key = pageKeyFor(pages, role);
+  return key ? pageText(key, pages.get(key)!) : null;
+}
+
+async function pageText(key: PageKey, id: string): Promise<string> {
+  const hit = pageCache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.text;
   const blocks: Record<string, unknown>[] = [];
   let cursor: string | undefined;
@@ -79,7 +87,7 @@ export async function playbookFor(role: Role): Promise<string | null> {
     cursor = json.next_cursor;
   }
   const text = blocksToText(blocks);
-  pageCache.set(role, { at: Date.now(), text });
+  pageCache.set(key, { at: Date.now(), text });
   return text;
 }
 

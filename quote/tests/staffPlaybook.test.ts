@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksToText, lookup, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, teamMemberOf, writeRefusal } from "../src/lib/staff/playbook";
+import { blocksToText, lookup, pageKeyFor, parsePlaybookPages, parseRoles, playbookAnswer, slugOf, teamMemberOf, writeRefusal } from "../src/lib/staff/playbook";
 import { staffEventRow } from "../src/lib/ledger/client";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -76,6 +76,17 @@ describe("Staff Roles (2026-12-12)", () => {
   it("reads role page ids", () => {
     const id = "0123456789abcdef0123456789abcdef";
     expect([...parsePlaybookPages(`office:${id}, pm:01234567-89ab-cdef-0123-456789abcdef, boss:${id}`)]).toEqual([["office", id], ["pm", id]]);
+  });
+
+  it("one page for everyone: `all` wins over the role pages, and the role pages still work without it", () => {
+    const id = "0123456789abcdef0123456789abcdef";
+    const both = parsePlaybookPages(`office:${id},pm:${id},all:${id}`);
+    expect(both.get("all")).toBe(id);
+    for (const r of ["office", "pm", "admin"] as const) expect(pageKeyFor(both, r)).toBe("all");
+    const roles = parsePlaybookPages(`office:${id},pm:${id}`);
+    expect(pageKeyFor(roles, "pm")).toBe("pm");
+    expect(pageKeyFor(roles, "admin")).toBeNull();
+    expect(parsePlaybookPages(`all`).size).toBe(0);
   });
 });
 
