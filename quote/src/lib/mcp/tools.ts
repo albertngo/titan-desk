@@ -16,7 +16,7 @@ import { guardedTools } from "./guarded";
 import { editorState, optionSums } from "./state";
 import { appLink, findQuotes, getQuoteAll, listQuotes, seenHash } from "./read";
 import { McpServer, ToolError, type Args, type Tool } from "./server";
-import { playbookFor, staffListOn, staffLookup, teamMemberFor } from "@/lib/notion/staffPlaybook";
+import { playbookFor, sharedRules, staffListOn, staffLookup, teamMemberFor } from "@/lib/notion/staffPlaybook";
 import { logStaffChange } from "@/lib/ledger/client";
 import { playbookAnswer } from "@/lib/staff/playbook";
 
@@ -60,8 +60,8 @@ const read: Tool[] = [
       const s = await staffLookup(who.email);
       if (s.kind !== "listed") return playbookAnswer(s, null);
       try {
-        const [text, you] = await Promise.all([playbookFor(s.entry.role), teamMemberFor(s.entry.teamId)]);
-        return playbookAnswer(s, text, you);
+        const [text, shared, you] = await Promise.all([playbookFor(s.entry.role), sharedRules(), teamMemberFor(s.entry.teamId)]);
+        return playbookAnswer(s, text, you, shared);
       } catch (e) {
         return playbookAnswer({ kind: "unreadable", message: e instanceof Error ? e.message : "error" }, null);
       }
