@@ -6,6 +6,8 @@ import { ghlConfigured, opportunitiesForContact, pipelines } from "@/lib/ghl/cli
 import { buildLinkJob, buildNewJob } from "@/lib/link/ghlRequest";
 import { checkPlacement, confirmAddressCheck, defaultPlacement, linkChoices, placements } from "@/lib/link/linkJob";
 import { makeConfigured, sendToGhl } from "@/lib/make/client";
+import { after } from "next/server";
+import { camFollowsSite } from "./camAddress";
 import { quotesByOpportunity } from "./records";
 import type { ConfirmAddressResult, JobChoices, LinkJobResult } from "./types";
 import { str } from "./values";
@@ -218,5 +220,8 @@ export async function confirmAddress(quoteRecordId: string, shown: string): Prom
       message: `${sent ? "GHL has the address, but the" : "The"} quote couldn't be marked Confirmed (${e instanceof Error ? e.message.slice(0, 120) : "error"}). Try again.`,
     };
   }
+  // The job's CompanyCam project takes the confirmed address too (2026-12-22), after the answer; never fails the confirm.
+  const cam = { quoteRecordId: quote.id, companyCamUrl: str(quote.fields[QUOTE.companyCamUrl]) };
+  if (cam.companyCamUrl) after(() => camFollowsSite(cam, { address, city }, "confirmed").then(() => undefined, (e) => console.error("camFollowsSite", cam.quoteRecordId, e instanceof Error ? e.message.slice(0, 200) : "error")));
   return { ok: true };
 }

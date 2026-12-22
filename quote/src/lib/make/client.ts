@@ -151,6 +151,19 @@ export async function setOpportunityStatus(opportunityId: string, statusBody: st
 }
 
 /**
+ * A job's CompanyCam project follows its site (Albert, 2026-12-22: "yes both"): the scenario's `cam-address` route
+ * updates one CompanyCam project's street and city with Make's own CompanyCam connection, so the app's CompanyCam token
+ * stays read-only. Make's filter takes only a numeric project id and a street of one short line. Throws MakeError
+ * unless Make confirms it.
+ */
+export async function setCamAddress(projectId: string, street: string, city: string | null): Promise<void> {
+  if (!/^\d{1,15}$/.test(projectId)) throw new MakeError("No CompanyCam project to update.");
+  if (!street.trim() || street.length > 200 || /[\r\n]/.test(street)) throw new MakeError("No street to put on the CompanyCam project.");
+  const { res, text, d } = await post({ mode: "cam-address", projectId, street: street.trim(), city: city?.trim() || "" });
+  if (!res.ok || d.ok !== true) throw new MakeError(`Make didn't confirm the CompanyCam address (${res.status}: ${text.slice(0, 120)})`);
+}
+
+/**
  * POS customers (Albert, 2026-11-23; vault 05_decisions/2026-11-23-quote-pos-customers and -hike-customer-scan): a
  * separate scenario, "Quote app → POS customers", on its own hook and key (QUOTE_MAKE_POS_HOOK / QUOTE_MAKE_POS_KEY),
  * so the GHL scenario never holds a POS connection. Four routes, each passed on as is: `ls_search` (a customer search),

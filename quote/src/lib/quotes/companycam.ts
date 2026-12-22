@@ -178,3 +178,21 @@ export async function bookingCamMadeAt(companyCamUrl: string): Promise<string | 
     return null;
   }
 }
+
+/**
+ * The street and city on a job's CompanyCam project (2026-12-22), for `camFollowsSite()` in ./camAddress.ts: read with the
+ * server's token after a quoter's own request has answered (an address confirmed, a won quote opened), so it doesn't
+ * ask for the quoter again. Only the project the quote links; null when there is none, CompanyCam isn't set up or
+ * doesn't answer. Called only from src/lib/quotes/camAddress.ts.
+ */
+export async function camSiteFor(companyCamUrl: string | null): Promise<{ street: string | null; city: string | null } | null> {
+  const id = projectIdOf(companyCamUrl);
+  if (!id || !companyCamConfigured()) return null;
+  try {
+    const p = await Promise.race([getProject(id, companyCamUrl!), slow()]);
+    return p ? { street: p.street ?? null, city: p.city ?? null } : null;
+  } catch (e) {
+    console.error("camSiteFor", e instanceof Error ? e.message.slice(0, 200) : typeof e);
+    return null;
+  }
+}
