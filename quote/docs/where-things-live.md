@@ -2715,3 +2715,14 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   `productDetails()` in `load.ts` (`CAT_INFO`, read only, quoters only); pure rows in `src/lib/editor/productInfo.ts`,
   the (i) and popup in `src/components/editor/ProductInfo.tsx`. Staff only, never in Customer view. The public website
   gets a link when it has product pages.
+- **The staff list's backup copy (Albert, 2026-12-23: "Keep a backup copy"; vault `05_decisions/2026-12-23-quote-staff-list-backup-copy`).**
+  That morning a staff `edit_quote` was refused because Notion answered 404 for Staff Roles. Staff Roles and the playbook
+  stay in Notion, where Albert edits them; the app now keeps the last good copy of each in App Settings rows
+  (`staffBackup.roles`, `staffBackup.page.<all|office|pm|admin>`), saved after a good read when it changed, or every six
+  hours. When Notion can't be read, a copy under seven days old answers (`BACKUP_MAX_AGE_MS`), a Paused tick included, and
+  `staff_playbook` adds `from_saved_copy` and a note with the copy's date. Older or missing: the list is unreadable and
+  changes through Claude stop, as before. A change made in Notion while it can't be read (a new Paused tick) reaches the
+  connector only once Notion reads again. The rows aren't settings: the Settings page never shows or saves them.
+  Rejected: the list moved into the app's code or settings (a change would need a deploy or a second place to edit), and
+  Notion alone (any Notion problem stops quote changes through Claude). `src/lib/staff/backup.ts`, `backupStore.ts`,
+  `tests/staffBackup.test.ts`.

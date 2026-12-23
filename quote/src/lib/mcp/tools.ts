@@ -18,6 +18,7 @@ import { appLink, findQuotes, getQuoteAll, listQuotes, seenHash } from "./read";
 import { McpServer, ToolError, type Args, type Tool } from "./server";
 import { playbookFor, staffListOn, staffLookup, teamMemberFor } from "@/lib/notion/staffPlaybook";
 import { logStaffChange } from "@/lib/ledger/client";
+import { shownDate } from "@/lib/staff/backup";
 import { playbookAnswer } from "@/lib/staff/playbook";
 
 /**
@@ -58,10 +59,10 @@ const read: Tool[] = [
     inputSchema: obj({}),
     run: async (_a, who) => {
       const s = await staffLookup(who.email);
-      if (s.kind !== "listed") return playbookAnswer(s, null);
+      if (s.kind !== "listed") return playbookAnswer(s, null, null, { shown: shownDate });
       try {
-        const [text, you] = await Promise.all([playbookFor(s.entry.role), teamMemberFor(s.entry.teamId)]);
-        return playbookAnswer(s, text, you);
+        const [page, you] = await Promise.all([playbookFor(s.entry.role), teamMemberFor(s.entry.teamId)]);
+        return playbookAnswer(s, page?.text ?? null, you, { pageAt: page?.backupAt ?? null, shown: shownDate });
       } catch (e) {
         return playbookAnswer({ kind: "unreadable", message: e instanceof Error ? e.message : "error" }, null);
       }

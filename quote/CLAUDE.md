@@ -193,6 +193,7 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
 - The editor header's ⋯ menu (Albert, 2026-11-30; vault `05_decisions/2026-11-30-quote-editor-header-more-menu`): Duplicate quote and Create CompanyCam + folder in a ⋯ beside Discard on a computer; a phone unchanged.
 - Delete quote, project and opportunity (Albert, 2026-12-01; vault `05_decisions/2026-12-01-quote-delete-quote-project-opportunity`): last in the ⋯ menu, Albert only, type Delete; hard rule 2h.
 - The Claude connector (Albert, 2026-12-12; vault `05_decisions/2026-12-12-quotes-connector-reads-all-and-writes-in-app`): `/mcp`, Microsoft sign-in, reads everything (staff time Albert only), quoters write through the app's own functions, sends and other one-way actions preview then confirm, test until Settings says live; hard rule 2i.
+- The staff list's backup copy (Albert, 2026-12-23; vault `05_decisions/2026-12-23-quote-staff-list-backup-copy`): last good Staff Roles and playbook kept in App Settings, answers for Notion up to 7 days, Paused included.
 
 ## Hard rules
 
@@ -457,6 +458,12 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    `you`: name, role(s), phone, Lightspeed account, Active, nothing else (`teamMemberOf()`). Since the same day (vault
    `05_decisions/2026-12-12-staff-roles-email-from-titan-team`) Staff Roles keeps no typed contact details: its Email is a
    rollup of the linked Titan Team row's Email, so that row must hold the address the person signs in with.
+   **The backup copy (Albert, 2026-12-23: "Keep a backup copy"; vault `05_decisions/2026-12-23-quote-staff-list-backup-copy`):**
+   each good read of Staff Roles or the playbook page is kept in an App Settings row (`staffBackup.roles`,
+   `staffBackup.page.<key>`) by `src/lib/staff/backupStore.ts`, when it changed or every six hours. When Notion can't be read,
+   a copy under seven days old answers instead (Paused included) and `staff_playbook` says so with its date; an older or
+   missing copy leaves the list unreadable and writes stop, as before. `saveStaffBackup()` in the Airtable client is the
+   one write a connector read may make: those keys, Value and Updated At only. Pure rules in `src/lib/staff/backup.ts`.
 
 3. **Staff is not enough.** Only emails on `QUOTE_ALLOWED_EMAILS` get in. The proxy checks
    it and every loader in `src/lib/quotes/load.ts` and `src/lib/quotes/start.ts` checks again

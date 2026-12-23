@@ -605,6 +605,20 @@ describe("Staff playbook and roles (2026-12-12, staff Duet: read-only Notion, ap
     expect(all.filter((f) => /from ["']@\/lib\/notion\/staffPlaybook["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/mcp/tools.ts"]);
   });
 
+  it("the backup copy (2026-12-23): one file keeps it, in App Settings rows with staffBackup. keys only, the one write a Claude read may make", () => {
+    const client = code(all.find((f) => f.rel === CLIENT)!.text);
+    expect(client).toMatch(/if \(acting\(\)\?\.scope === "read" && !\(backup && table === T\.settings\)\) throw/);
+    // Only saveStaffBackup() passes backup, and it checks the key first and writes App Settings alone.
+    expect(client.match(/, false, true\)/g)?.length).toBe(2);
+    expect(client).toMatch(/export async function saveStaffBackup\([^)]*\)[^{]*\{\s*if \(!BACKUP_KEY\.test\(key\)\) throw/);
+    const save = client.slice(client.indexOf("export async function saveStaffBackup("), client.indexOf("export async function updateRecord("));
+    expect(save.match(/write\("(POST|PATCH)", T\.settings,/g)?.length).toBe(2);
+    expect(save).not.toMatch(/SETTING\.(log|updatedBy)/);
+    expect(all.filter((f) => f.rel !== CLIENT && /\bsaveStaffBackup\(/.test(code(f.text))).map((f) => f.rel)).toEqual(["lib/staff/backupStore.ts"]);
+    expect(all.filter((f) => /from ["']@\/lib\/staff\/backupStore["']/.test(f.text)).map((f) => f.rel)).toEqual([READER]);
+    expect(all.find((f) => f.rel === "lib/staff/backupStore.ts")!.text).toMatch(/^import "server-only";/m);
+  });
+
   it("one file writes the ledger, one append_event request, never an email", () => {
     expect(all.filter((f) => /QUOTE_LEDGER_(URL|ANON|JWT)/.test(code(f.text))).map((f) => f.rel)).toEqual([LEDGER]);
     const text = code(all.find((f) => f.rel === LEDGER)!.text);
