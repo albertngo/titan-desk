@@ -1,7 +1,8 @@
 import "server-only";
 import { isCustomerDeployment } from "@/lib/mode";
 import { acting } from "@/lib/mcp/acting";
-import { BASE_ID, COPY_MARKS, QUOTE, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, T, VERSION, WRITABLE_TABLES } from "./fields";
+import { BACKUP_KEY } from "@/lib/staff/backup";
+import { BASE_ID, COPY_MARKS, QUOTE, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABLES, SETTING, T, VERSION, WRITABLE_TABLES } from "./fields";
 
 /**
  * The ONLY file in quote/ that talks to Airtable, and the only one that reads
@@ -16,6 +17,10 @@ import { BASE_ID, COPY_MARKS, QUOTE, RATE, RATE_TABLE, REVIEW_MARKS, REVIEW_TABL
  * One exception (Albert, 2026-11-01): `createReviewRecord()` may CREATE a Rate Card or Stair Items row, and only one
  * switched off and marked Needs Review (REVIEW_MARKS), for a typed line on a sent quote. No update, no delete, and
  * nothing else in this file can reach those tables.
+ *
+ * One exception to "a read through Claude never writes" (Albert, 2026-12-23: "Keep a backup copy"):
+ * `saveStaffBackup()` may save the staff list's backup copy, one App Settings row whose key is a `staffBackup.` key,
+ * while a connector read runs, because the read that sees Notion is the one that can save it. Nothing else.
  */
 
 const API = "https://api.airtable.com/v0";
@@ -54,11 +59,11 @@ async function get(path: string, params: URLSearchParams): Promise<unknown> {
   return res.json();
 }
 
-async function write(method: "POST" | "PATCH", table: string, path: string, body: unknown, review = false): Promise<unknown> {
+async function write(method: "POST" | "PATCH", table: string, path: string, body: unknown, review = false, backup = false): Promise<unknown> {
   if (!WRITABLE_TABLES.includes(table) && !(review && method === "POST" && path === table && REVIEW_TABLES.includes(table))) throw new AirtableError(`Refused: the quote app never writes to ${table}`, 403);
   if (isCustomerDeployment()) throw new AirtableError("Refused: the customer deployment never writes", 403);
-  // A Claude connector read (2026-12-12) never writes, whatever it calls.
-  if (acting()?.scope === "read") throw new AirtableError("Refused: a read through Claude never writes", 403);
+  // A Claude connector read (2026-12-12) never writes, whatever it calls; the staff list's backup copy alone may (2026-12-23).
+  if (acting()?.scope === "read" && !(backup && table === T.settings)) throw new AirtableError("Refused: a read through Claude never writes", 403);
   const res = await fetch(`${API}/${BASE_ID}/${path}`, {
     method,
     headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
@@ -122,6 +127,20 @@ export async function createContractorRow(fields: Record<string, unknown>): Prom
   if (!Array.isArray(from) || from.length !== 1 || typeof from[0] !== "string" || !/^rec[A-Za-z0-9]{14}$/.test(from[0])) throw new AirtableError("Refused: a contractor's copy must say which row it was copied from", 403);
   if (typeof fields[RATE.contractor] !== "string" || !String(fields[RATE.contractor]).trim()) throw new AirtableError("Refused: a contractor's copy needs the contractor", 403);
   return (await write("POST", RATE_TABLE, RATE_TABLE, { fields, typecast: true, returnFieldsByFieldId: true }, true)) as AirtableRecord;
+}
+
+/**
+ * Save the staff list's backup copy (2026-12-23): one App Settings row, keyed by a `staffBackup.` key, its Value and
+ * Updated At only (never Updated By or Log, which are people's changes). Creates the row the first time. The one write
+ * a connector read may make; refused for any other key.
+ */
+export async function saveStaffBackup(id: string | null, key: string, value: string): Promise<void> {
+  if (!BACKUP_KEY.test(key)) throw new AirtableError("Refused: not a staff backup key", 403);
+  if (value.length > 90_000) throw new AirtableError("Refused: the backup copy is too long", 413);
+  const fields = { [SETTING.key]: key, [SETTING.value]: value, [SETTING.updatedAt]: new Date().toISOString() };
+  if (id === null) await write("POST", T.settings, T.settings, { fields, typecast: false }, false, true);
+  else if (/^rec[A-Za-z0-9]{14}$/.test(id)) await write("PATCH", T.settings, `${T.settings}/${id}`, { fields, typecast: false }, false, true);
+  else throw new AirtableError("Not a record id", 404);
 }
 
 /** Change the given fields of one record in a quote table; every other field is left alone. */

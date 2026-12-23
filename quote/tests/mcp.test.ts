@@ -208,6 +208,23 @@ describe("the staff list (2026-12-12, staff Duet)", () => {
   });
 });
 
+describe("the staff list from its saved copy (2026-12-23)", () => {
+  const ran: string[] = [];
+  const tools: Tool[] = [{ name: "change", kind: "write", description: "", inputSchema: { type: "object" }, run: async () => (ran.push("change"), "done") }];
+  let paused = false;
+  const server = new McpServer(tools, KEY, {
+    lookup: async (email) => ({ kind: "listed", entry: { email, slug: "desk", role: "office", paused, teamId: null }, backupAt: new Date("2026-12-23T12:00:00Z") }),
+    log: async () => undefined,
+  });
+
+  it("a copy that answers lets a listed person change things, and keeps a paused one paused", async () => {
+    expect((await server.call("change", {}, { email: QUOTER, name: null })).isError).toBe(false);
+    paused = true;
+    expect((await server.call("change", {}, { email: QUOTER, name: null })).isError).toBe(true);
+    expect(ran).toEqual(["change"]);
+  });
+});
+
 describe("the connector's tools (2026-12-12)", () => {
   it("lists every planned tool, none of them a delete, guarded where it reaches a customer or can't be quietly undone", async () => {
     const { allTools } = await import("../src/lib/mcp/tools");
