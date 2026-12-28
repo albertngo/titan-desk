@@ -12,8 +12,11 @@ import { emptyInstructions } from "@/lib/instructions/model";
 import { changeDetails, changesSince, jobChanges, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
+import { NO_JOBS, pendingDetails, type Details } from "./pending";
+import { sentDetails, syncPending } from "./pendingSync";
 import { quoteScopes } from "./quoteScope";
 import { anchorLink, boardBody, boardTop, buildBoard, crewProblems, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member, summaryTable } from "./model";
+import { BUILD_UNTIL_MS, pageSettled, SEND_BY_MS } from "./settle";
 import { costLineOf, COST, CREW, crewOf, jobOf, memberOf, OPEN_WO_STATUSES, PROJECT, TEAM, WORK_ORDER, workOrderOf, type Row } from "./rows";
 
 /**
@@ -107,8 +110,11 @@ async function lastCardImage(lineId: string): Promise<Uint8Array | null> {
   return typeof url === "string" ? downloadNotionFile(url) : null;
 }
 
-/** Rewrites the page: the new content goes on first, then the old is taken off, so it is never empty. */
-async function publish(board: Board, pageId: string, pageUrl: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<void> {
+/**
+ * Rewrites the page: the new content goes on first, then the old is taken off, so it is never empty. Returns the page's
+ * block ids in order once it is finished, so a send can check nothing else is still changing it.
+ */
+async function publish(board: Board, pageId: string, pageUrl: string, cache: Map<string, Uint8Array | null>, now: Date): Promise<string[]> {
   const images = new Map<string, string[]>();
   for (const j of board.jobs) {
     const ids: string[] = [];
@@ -129,8 +135,9 @@ async function publish(board: Board, pageId: string, pageUrl: string, cache: Map
   const anchors = board.jobs.map((_, n) => (headings[n] ? anchorLink(pageUrl, headings[n]) : null));
   const table = summaryTable(board, anchors);
   const lastTop = made[top.length - 1]?.id;
-  if (table.length && lastTop) await appendBlocks(pageId, table, lastTop);
+  const placed = table.length && lastTop ? await appendBlocks(pageId, table, lastTop) : [];
   for (const b of old) await notionPayout("DELETE", `/blocks/${normalId(b.id)}`);
+  return [...made.slice(0, top.length), ...placed, ...made.slice(top.length)].map((b) => b.id);
 }
 
 /** Two crew pages are the same when only their Updated time differs, so an unchanged job's row isn't rewritten. */
@@ -144,6 +151,7 @@ const samePage = (a: string | null, b: string): boolean => {
 const PRESSED: Partial<Record<RunScope["kind"], string>> = { all: "Send all", one: "Send my week", weekly: "Friday send", headsup: "Heads-up" };
 
 export async function runProjectWeek(scope: RunScope, now = new Date()): Promise<RunResult> {
+  const started = Date.now();
   const today = torontoToday(now);
   // Every upcoming job (Albert, 2026-11-25: "All upcoming jobs"); it was next Monday to Sunday.
   const week = upcoming(today);
@@ -165,6 +173,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const workOrders = (await queryAll(DS.workOrders, { or: OPEN_WO_STATUSES.map((s) => ({ property: WORK_ORDER.status, status: { equals: s } })) }, 1000)).flatMap((r) => workOrderOf(r as Row) ?? []);
 
   // Crew Schedule (2026-12-02): each contractor's own dates on a two-crew job. A failed read leaves the project dates.
+  let crewRead = true;
   try {
     const crew = (await queryAll(DS.crewSchedule, { property: CREW.dates, date: { is_not_empty: true } }, 1000)).flatMap((r) => crewOf(r as Row) ?? []);
     for (const j of weekJobs) j.crew = crew.filter((c) => c.projectId === j.id).map((c) => ({ memberId: c.memberId, start: c.start, end: c.end, work: c.work }));
@@ -176,6 +185,7 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
           : `Crew Schedule: ${names.get(p.crew.memberId) ?? "someone"}'s dates on the ${p.job.customer ?? "?"} job in ${p.job.city ?? "?"} fall outside the project's start and end dates.`,
       );
   } catch (e) {
+    crewRead = false;
     console.error("crew schedule", e instanceof Error ? e.message.slice(0, 200) : typeof e);
     result.notes.push("Crew Schedule couldn't be read, so every installer was shown the project dates.");
   }
@@ -197,11 +207,15 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   // Special Instructions (2026-12-10): the quote's stored instructions and the job's CompanyCam photos (pins, and any
   // photo tagged "installer"). A CompanyCam read that fails leaves the photos out; the rest still shows.
   const camJobs = weekJobs.filter((j) => j.camUrl);
+  const photosUnread = new Set<string>();
   for (let n = 0; n < camJobs.length; n += 4)
     await Promise.all(
       camJobs.slice(n, n + 4).map(async (j) => {
         const list = await instructionPhotosFor(j.camUrl ?? null);
-        if (!list) return;
+        if (!list) {
+          photosUnread.add(j.id);
+          return;
+        }
         const f = facts.get(j.id.replace(/-/g, ""));
         j.instructions = { data: f?.instructions ?? emptyInstructions(), scope: f?.scopeLines ?? [], photos: list };
       }),
@@ -299,6 +313,10 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const log: LogEntry[] = [];
   // What each person is sent this time, kept after a live text so the next one can say what changed (changes.ts).
   const snaps = new Map<string, string>();
+  // Updates Available (2026-12-28, pending.ts): what each checked person's row should say.
+  const waiting = new Map<string, Details>();
+  // Every page is built before anyone is texted (Albert, 2026-12-28, settle.ts), so each has time to settle.
+  const toSend: { member: Member; jobs: number; pageId: string; built: string[]; builtAt: number; messages: ReturnType<typeof messagesFor> }[] = [];
   for (const member of members) {
     let jobs = 0;
     const manual = (reason: string) => log.push({ memberId: member.id, name: member.name, status: "Needs Manual", channel: "None", test: !sendsLive(), jobs, reason });
@@ -316,6 +334,11 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
       // The project managers on their jobs (Titan Projects → Project Manager, matched by Notion User on Titan Team).
       board.pms = [...new Map(board.jobs.flatMap(({ job }) => job.pmIds ?? []).flatMap((id) => pmByUser.get(id) ?? []).map((p) => [p.email, p])).values()];
       snaps.set(member.id, serializeSnapshot(snap));
+      // A read that failed would look like a change: with no Crew Schedule or no quotes at all, the rows are left as they
+      // are until the next check, and with a job's photos unread, its special instructions aren't called changed.
+      const unread = board.jobs.some((bj) => photosUnread.has(bj.job.id));
+      if (crewRead && (facts.size > 0 || !weekJobs.length))
+        waiting.set(member.id, pendingDetails({ prev, snap, changes: board.changes?.filter((c) => !(unread && c === "Special instructions updated")) ?? null, jobs: board.jobs.length, ready: board.ready.length, hasChannel: messagesFor(board, "").length > 0, lastSentOn: member.lastSentOn ?? null }, now));
       // Who gets a text: a button press as before; Friday's send only someone with jobs and something new (or a first
       // text); the heads-up only someone whose next 3 days moved, at most once a day.
       const wantsText =
@@ -328,15 +351,23 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
                 ? prev !== null && needsHeadsUp(prev, snap, today) && member.lastSentOn !== today
                 : false;
       // The heads-up, Send all and Friday's send only rebuild the pages they text about, so a run stays well inside the
-      // five minutes Vercel allows; the nightly rebuild does everyone else.
+      // time Vercel allows; the nightly rebuild does everyone else.
       if ((scope.kind === "headsup" || scope.kind === "all" || scope.kind === "weekly") && !wantsText) continue;
+      // Out of time for another page: the ones already built still go out, and this person's row says what to do.
+      if (send && Date.now() - started > BUILD_UNTIL_MS) {
+        const why = "This run ran out of time before this page was built, so nothing was sent. Press Send Project Week on this row.";
+        result.notes.push(`${member.name}: ${why}`);
+        manual(why);
+        continue;
+      }
       const page = await boardFor(member, parent);
       if (!page) {
         result.notes.push(`${member.name}'s page couldn't be made.`);
         continue;
       }
       await crewPages(board, member, (jobId) => jobChanges(prev, snap, jobId));
-      await publish(board, page.id, page.url, cache, now);
+      const built = await publish(board, page.id, page.url, cache, now);
+      const builtAt = Date.now();
       result.pages.push({ name: member.name, url: page.url });
       jobs = board.jobs.length;
       if (!send || !wantsText) continue;
@@ -354,6 +385,32 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
       if (!messages.length) {
         const why = `${member.name} has no Project Week Channels with a phone, group or email set in Titan Team, so nothing was sent.`;
         result.notes.push(why);
+        manual(why);
+        continue;
+      }
+      toSend.push({ member, jobs, pageId: page.id, built, builtAt, messages });
+    } catch (e) {
+      console.error("project week", member.name, e instanceof Error ? e.message.slice(0, 300) : typeof e);
+      const why = e instanceof Error ? e.message.slice(0, 300) : "failed";
+      result.notes.push(`${member.name}: ${why.slice(0, 160)}`);
+      if (send) manual(`The page or text failed: ${why}`);
+    }
+  }
+  for (const { member, jobs, pageId, built, builtAt, messages } of toSend) {
+    const manual = (reason: string) => log.push({ memberId: member.id, name: member.name, status: "Needs Manual", channel: "None", test: !sendsLive(), jobs, reason });
+    try {
+      // The wait (Albert, 2026-12-28): the text goes only once the page has been finished a while and nothing is rewriting it.
+      const settled = await pageSettled({
+        builtAt,
+        built,
+        deadline: started + SEND_BY_MS,
+        look: async () => (await childrenOf(pageId)).map((b) => b.id),
+        now: Date.now,
+        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      });
+      if (!settled) {
+        const why = "The page was still being updated, so nothing was sent. Press Send Project Week on this row in a few minutes.";
+        result.notes.push(`${member.name}: ${why}`);
         manual(why);
         continue;
       }
@@ -406,11 +463,21 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   if (send) {
     const texted = new Set(log.map((e) => e.memberId));
     const left = (scope.kind === "one" ? members : team).filter((m) => !texted.has(m.id) && (scope.kind === "one" || m.sendStatus === "Sending....."));
-    for (const m of left) await markNothingToSend(m.id);
+    for (const m of left) {
+      await markNothingToSend(m.id);
+      m.sendStatus = "Nothing to Send";
+    }
   }
   if (send && log.length) {
     const note = await writeLog(log, week, PRESSED[scope.kind] ?? "Send my week", now, snaps);
     if (note) result.notes.push(note);
   }
+  // Updates Available and its details, on the rows this run didn't text (2026-12-28). A run over everyone also
+  // covers people on Project Week with no jobs now.
+  const texted = new Set(log.map((e) => e.memberId));
+  if (scope.kind !== "one" && scope.kind !== "refresh") for (const m of team) if (!members.includes(m) && (m.channels.length > 0 || m.sendDetails)) waiting.set(m.id, { pending: false, text: NO_JOBS });
+  await sentDetails(team.filter((m) => texted.has(m.id)), new Set(log.filter((e) => e.status === "Needs Manual").map((e) => e.memberId)));
+  const missed = await syncPending(team.filter((m) => !texted.has(m.id)), waiting, started + SEND_BY_MS);
+  if (missed) result.notes.push(missed);
   return { ...result, ok: true };
 }

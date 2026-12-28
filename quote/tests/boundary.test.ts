@@ -756,7 +756,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/log.ts", "lib/qaDispatch/run.ts"].sort());
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/pendingSync.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/log.ts", "lib/qaDispatch/run.ts"].sort());
     // Payout cards; since 2026-12-02 materials bought outside and +Cost (the import of a type alone doesn't count).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/notion\/projectCosts["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/externalCosts.ts", "lib/quotes/payouts.ts", "lib/quotes/projectCost.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
@@ -894,6 +894,21 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/log["']/.test(f.text) || (f.rel.startsWith("lib/projectWeek/") && /from ["']\.\/log["']/.test(f.text))).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
     const run = code(all.find((f) => f.rel === "lib/projectWeek/run.ts")!.text);
     expect(run).toMatch(/if \(send && log\.length\) \{/);
+  });
+
+  it("Updates Available (2026-12-28) sets only Project Week Status and Project Week Details, from the run alone", () => {
+    const sync = code(all.find((f) => f.rel === "lib/projectWeek/pendingSync.ts")!.text);
+    expect(sync.match(/notionPayout\(/g)?.length).toBe(2);
+    expect(sync.match(/\[TEAM\.\w+\]/g)).toEqual(["[TEAM.sendStatus]", "[TEAM.sendDetails]"]);
+    expect(sync).not.toMatch(/"DELETE"|"POST"/);
+    expect(all.filter((f) => /from ["'](@\/lib\/projectWeek\/|\.\/)pendingSync["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/projectWeek/run.ts"]);
+  });
+
+  it("no text goes before its page has settled (2026-12-28)", () => {
+    const run = code(all.find((f) => f.rel === "lib/projectWeek/run.ts")!.text);
+    expect(run.indexOf("await pageSettled(")).toBeGreaterThan(run.indexOf("await publish("));
+    expect(run.indexOf("await pageSettled(")).toBeLessThan(run.indexOf("claimScheduledText({"));
+    expect(run.indexOf("if (!settled) {")).toBeLessThan(run.indexOf("await sendDispatchMessage("));
   });
 
   it("on Titan Projects it fills only CompanyCam Link (when empty) and Quote Link (when not the app's page), 2026-11-25", () => {

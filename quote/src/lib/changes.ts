@@ -21,6 +21,26 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-28",
+    kind: "new",
+    title: "Project Week shows who has updates not sent yet",
+    details: [
+      "On Project Preparation, an installer whose jobs changed since their last text now shows Updates Available under Project Week Status.",
+      "Project Week Details beside it says when the next automatic text goes and what changed, for example \"Sends automatically Fri Jan 1, about 3:10 pm. Extra job.\"",
+      "It is checked every hour from 8:35 am to 6:35 pm, overnight, and when a payout card goes final. Once the text goes out it says Nothing new since the last text.",
+      "Every other status has a line too: Nothing to send when there are no upcoming jobs, or where to find the reason when a text didn't go out.",
+    ],
+  },
+  {
+    date: "2026-12-28",
+    kind: "changed",
+    title: "Project Week texts wait until the page is ready",
+    details: [
+      "Every Project Week text and email now waits two minutes after the installer's page is finished, then checks the page once more, so nobody opens it half built.",
+      "If the page is being updated again at that moment, the text waits for that too. Expect a Send to take about three to five minutes; the row stays on Sending..... until then, so there's no need to press again.",
+    ],
+  },
+  {
     date: "2026-12-21",
     kind: "new",
     title: "A won quote shows the job's final profit from Notion",

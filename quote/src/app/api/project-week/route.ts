@@ -5,7 +5,8 @@ import { isCustomerDeployment } from "@/lib/mode";
 import { runProjectWeek, type RunScope } from "@/lib/projectWeek/run";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+// 800 is Vercel Pro's most (2026-12-28): every page is built, then each text waits two minutes (projectWeek/settle.ts).
+export const maxDuration = 800;
 
 /**
  * Installer Project Week (Albert, 2026-11-24; vault `05_decisions/2026-11-24-installer-project-week-boards`). A path

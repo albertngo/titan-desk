@@ -45,6 +45,8 @@ export type Member = {
   userIds?: string[];
   /** Titan Team → Project Week Status as read at the start of a run. */
   sendStatus?: string | null;
+  /** Titan Team → Project Week Details (2026-12-28): when the next automatic text goes, and what changed. */
+  sendDetails?: string | null;
   /** Titan Team → Crew Language (2026-12-10): the language of this installer's crew links. Empty is English. */
   crewLanguage?: string | null;
 };
