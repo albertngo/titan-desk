@@ -12,8 +12,8 @@ import { emptyInstructions } from "@/lib/instructions/model";
 import { changeDetails, changesSince, jobChanges, needsHeadsUp, parseSnapshot, torontoClock, serializeSnapshot, snapshotOf } from "./changes";
 import { fillProjectLinks, linkUpdates } from "./links";
 import { markNothingToSend, writeLog } from "./log";
-import { pendingDetails, UPDATES } from "./pending";
-import { clearPending, syncPending } from "./pendingSync";
+import { NO_JOBS, pendingDetails, type Details } from "./pending";
+import { sentDetails, syncPending } from "./pendingSync";
 import { quoteScopes } from "./quoteScope";
 import { anchorLink, boardBody, boardTop, buildBoard, crewProblems, isReadyLine, type LogEntry, membersToBuild, messagesFor, upcoming, strayLines, torontoToday, type Board, type Job, type Member, summaryTable } from "./model";
 import { BUILD_UNTIL_MS, pageSettled, SEND_BY_MS } from "./settle";
@@ -313,8 +313,8 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   const log: LogEntry[] = [];
   // What each person is sent this time, kept after a live text so the next one can say what changed (changes.ts).
   const snaps = new Map<string, string>();
-  // Updates Available (2026-12-28, pending.ts): what each checked person's row should say, null when up to date.
-  const waiting = new Map<string, string | null>();
+  // Updates Available (2026-12-28, pending.ts): what each checked person's row should say.
+  const waiting = new Map<string, Details>();
   // Every page is built before anyone is texted (Albert, 2026-12-28, settle.ts), so each has time to settle.
   const toSend: { member: Member; jobs: number; pageId: string; built: string[]; builtAt: number; messages: ReturnType<typeof messagesFor> }[] = [];
   for (const member of members) {
@@ -463,17 +463,20 @@ export async function runProjectWeek(scope: RunScope, now = new Date()): Promise
   if (send) {
     const texted = new Set(log.map((e) => e.memberId));
     const left = (scope.kind === "one" ? members : team).filter((m) => !texted.has(m.id) && (scope.kind === "one" || m.sendStatus === "Sending....."));
-    for (const m of left) await markNothingToSend(m.id);
+    for (const m of left) {
+      await markNothingToSend(m.id);
+      m.sendStatus = "Nothing to Send";
+    }
   }
   if (send && log.length) {
     const note = await writeLog(log, week, PRESSED[scope.kind] ?? "Send my week", now, snaps);
     if (note) result.notes.push(note);
   }
-  // Updates Available and its details, on the rows this run didn't text (2026-12-28). A run over everyone also takes it
-  // off someone who has no jobs left to update.
+  // Updates Available and its details, on the rows this run didn't text (2026-12-28). A run over everyone also
+  // covers people on Project Week with no jobs now.
   const texted = new Set(log.map((e) => e.memberId));
-  if (scope.kind !== "one" && scope.kind !== "refresh") for (const m of team) if (!members.includes(m) && (m.sendStatus === UPDATES || m.sendDetails)) waiting.set(m.id, null);
-  await clearPending(team.filter((m) => texted.has(m.id)));
+  if (scope.kind !== "one" && scope.kind !== "refresh") for (const m of team) if (!members.includes(m) && (m.channels.length > 0 || m.sendDetails)) waiting.set(m.id, { pending: false, text: NO_JOBS });
+  await sentDetails(team.filter((m) => texted.has(m.id)), new Set(log.filter((e) => e.status === "Needs Manual").map((e) => e.memberId)));
   const missed = await syncPending(team.filter((m) => !texted.has(m.id)), waiting, started + SEND_BY_MS);
   if (missed) result.notes.push(missed);
   return { ...result, ok: true };

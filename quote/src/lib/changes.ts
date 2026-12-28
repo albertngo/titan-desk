@@ -27,7 +27,8 @@ export const CHANGES: Change[] = [
     details: [
       "On Project Preparation, an installer whose jobs changed since their last text now shows Updates Available under Project Week Status.",
       "Project Week Details beside it says when the next automatic text goes and what changed, for example \"Sends automatically Fri Jan 1, about 3:10 pm. Extra job.\"",
-      "It is checked every hour from 8:35 am to 6:35 pm, overnight, and when a payout card goes final. It clears once the text goes out.",
+      "It is checked every hour from 8:35 am to 6:35 pm, overnight, and when a payout card goes final. Once the text goes out it says Nothing new since the last text.",
+      "Every other status has a line too: Nothing to send when there are no upcoming jobs, or where to find the reason when a text didn't go out.",
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@/lib/projectWeek/changes";
-import { nextAutoSend, pendingDetails, rowUpdate, type PendingInput } from "@/lib/projectWeek/pending";
+import { DIDNT_GO, nextAutoSend, NO_CHANNELS, NO_JOBS, NOTHING_NEW, pendingDetails, rowUpdate, type PendingInput } from "@/lib/projectWeek/pending";
 import { LOOK_MS, pageSettled, SETTLE_MS } from "@/lib/projectWeek/settle";
 
 /** The wait before a Project Week text, and Updates Available (Albert, 2026-12-28). Invented people and jobs only. */
@@ -58,20 +58,24 @@ describe("Updates Available", () => {
     expect(nextAutoSend(input({ snap: { v: 1, j: { a: j("2027-01-03") }, r: [] } }), mon)).toBe("Thu Dec 31, about 8:40 am");
   });
   it("says what changed, and says so when nothing would send it", () => {
-    expect(pendingDetails(input(), mon)).toBe("Sends automatically Fri Jan 1, about 3:10 pm. Some dates changed.");
-    expect(pendingDetails(input({ changes: [] }), mon)).toBeNull();
-    expect(pendingDetails(input({ prev: null, changes: null }), mon)).toBe("Sends automatically Fri Jan 1, about 3:10 pm. First text.");
-    expect(pendingDetails(input({ prev: null, changes: null, hasChannel: false }), mon)).toBeNull();
-    expect(pendingDetails(input({ hasChannel: false }), mon)).toBe("Won't send: no Project Week Channels set. Some dates changed.");
-    expect(pendingDetails(input({ jobs: 0, ready: 1, snap: { v: 1, j: {}, r: ["x"] }, prev: { v: 1, j: {}, r: [] }, changes: ["Payment on the way"] }), mon)).toBe("No automatic text is due. Press Send Project Week to send it. Payment on the way.");
+    expect(pendingDetails(input(), mon)).toEqual({ pending: true, text: "Sends automatically Fri Jan 1, about 3:10 pm. Some dates changed." });
+    expect(pendingDetails(input({ changes: [] }), mon)).toEqual({ pending: false, text: NOTHING_NEW });
+    expect(pendingDetails(input({ prev: null, changes: null, jobs: 0 }), mon)).toEqual({ pending: false, text: NO_JOBS });
+    expect(pendingDetails(input({ prev: null, changes: null }), mon)).toEqual({ pending: true, text: "Sends automatically Fri Jan 1, about 3:10 pm. First text." });
+    expect(pendingDetails(input({ prev: null, changes: null, hasChannel: false }), mon)).toEqual({ pending: false, text: NO_CHANNELS });
+    expect(pendingDetails(input({ hasChannel: false }), mon)).toEqual({ pending: true, text: "Won't send: no Project Week Channels set. Some dates changed." });
+    expect(pendingDetails(input({ jobs: 0, ready: 1, snap: { v: 1, j: {}, r: ["x"] }, prev: { v: 1, j: {}, r: [] }, changes: ["Payment on the way"] }), mon)).toEqual({ pending: true, text: "No automatic text is due. Press Send Project Week to send it. Payment on the way." });
   });
-  it("never touches Sending or Needs Manual, clears itself, and writes only a change", () => {
-    expect(rowUpdate({ sendStatus: "Sent Successfully" }, "x")).toEqual({ status: "Updates Available", details: "x" });
-    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x" }, "x")).toBeNull();
-    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x", lastSentOn: "2026-12-25" }, null)).toEqual({ status: "Sent Successfully", details: "" });
-    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x" }, null)).toEqual({ status: "Nothing to Send", details: "" });
-    for (const s of ["Sending.....", "Needs Manual"]) expect(rowUpdate({ sendStatus: s }, "x")).toBeNull();
-    expect(rowUpdate({ sendStatus: "Sent Successfully" }, null)).toBeNull();
+  it("never touches Sending, leaves Needs Manual with where to look, and writes only a change", () => {
+    const x = { pending: true, text: "x" };
+    const calm = { pending: false, text: NOTHING_NEW };
+    expect(rowUpdate({ sendStatus: "Sent Successfully" }, x)).toEqual({ status: "Updates Available", details: "x" });
+    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x" }, x)).toBeNull();
+    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x", lastSentOn: "2026-12-25" }, calm)).toEqual({ status: "Sent Successfully", details: NOTHING_NEW });
+    expect(rowUpdate({ sendStatus: "Updates Available", sendDetails: "x" }, calm)).toEqual({ status: "Nothing to Send", details: NOTHING_NEW });
+    expect(rowUpdate({ sendStatus: "Sending....." }, x)).toBeNull();
+    expect(rowUpdate({ sendStatus: "Needs Manual" }, x)).toEqual({ status: null, details: DIDNT_GO });
+    expect(rowUpdate({ sendStatus: "Sent Successfully", sendDetails: NOTHING_NEW }, calm)).toBeNull();
   });
 });
 
@@ -174,15 +178,19 @@ describe("a run", () => {
     expect(row(0, "Project Week Status")?.status?.name).toBe("Sent Successfully");
   });
 
-  it("the hourly check texts nobody about a far job, but marks the rows; a send clears them", async () => {
+  it("the hourly check texts nobody about a far job, but marks the rows; a send moves them on", async () => {
     await go("headsup");
     expect(events.filter((e) => e.what.startsWith("text"))).toHaveLength(0);
     expect(row(0, "Project Week Status")?.status?.name).toBe("Updates Available");
     expect(row(0, "Project Week Details")?.rich_text?.[0]?.plain_text).toBe("Sends automatically Fri Jan 1, about 3:10 pm. First text.");
     await go("all");
     expect(row(0, "Project Week Status")?.status?.name).toBe("Sent Successfully");
-    expect(row(0, "Project Week Details")?.rich_text).toEqual([]);
-    await go("headsup");
-    expect(row(0, "Project Week Status")?.status?.name).toBe("Sent Successfully");
+    expect(row(0, "Project Week Details")?.rich_text?.[0]?.plain_text).toBe(NOTHING_NEW);
+    // Send all again: the button puts every row on Sending....., nobody has anything new.
+    for (const id of M) rows[id].properties["Project Week Status"] = { status: { name: "Sending....." } };
+    const again = await go("all");
+    expect(again.sent).toEqual([]);
+    expect(row(0, "Project Week Status")?.status?.name).toBe("Nothing to Send");
+    expect(row(0, "Project Week Details")?.rich_text?.[0]?.plain_text).toBe(NOTHING_NEW);
   });
 });

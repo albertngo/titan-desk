@@ -50,30 +50,41 @@ export function nextAutoSend(p: PendingInput, now: Date): string | null {
   return null;
 }
 
-/** The details line when something is waiting to be sent, or null when the installer is up to date. */
-export function pendingDetails(p: PendingInput, now: Date): string | null {
+/** What a row's details line says when nothing is waiting (Albert, 2026-12-28: "should the details say nothing new"). */
+export const NOTHING_NEW = "Nothing new since the last text.";
+export const NO_JOBS = "Nothing to send: no upcoming jobs.";
+export const NO_CHANNELS = "Won't send: no Project Week Channels set.";
+export const DIDNT_GO = "Didn't go out. The reason is in the Dispatch Log on this person's page.";
+
+export type Details = { pending: boolean; text: string };
+
+/** The details line, and whether something is waiting to be sent. */
+export function pendingDetails(p: PendingInput, now: Date): Details {
   const first = p.changes === null;
-  if (first ? p.jobs === 0 : p.changes!.length === 0) return null;
+  const calm = (text: string): Details => ({ pending: false, text });
   // Someone never texted and with no channel isn't on Project Week by text at all.
-  if (first && !p.hasChannel) return null;
+  if (first && !p.hasChannel) return calm(NO_CHANNELS);
+  if (first && p.jobs === 0) return calm(NO_JOBS);
+  if (!first && p.changes!.length === 0) return calm(NOTHING_NEW);
   const at = p.hasChannel ? nextAutoSend(p, now) : null;
   // Nothing on their page and no text due: neither a button nor a schedule would send anything.
-  if (!at && p.jobs === 0 && p.ready === 0) return null;
+  if (!at && p.jobs === 0 && p.ready === 0) return calm(NO_JOBS);
   const what = first ? "First text" : p.changes!.join(", ");
-  if (at) return `Sends automatically ${at}. ${what}.`;
-  return `${p.hasChannel ? "No automatic text is due. Press Send Project Week to send it" : "Won't send: no Project Week Channels set"}. ${what}.`;
+  if (at) return { pending: true, text: `Sends automatically ${at}. ${what}.` };
+  return { pending: true, text: `${p.hasChannel ? "No automatic text is due. Press Send Project Week to send it." : NO_CHANNELS} ${what}.` };
 }
 
 type RowNow = { sendStatus?: string | null; sendDetails?: string | null; lastSentOn?: string | null };
 
 /**
- * What to change on the row, or null when it already says so. Sending..... and Needs Manual are never touched: a run or
- * a person moves those on.
+ * What to change on the row, or null when it already says so. Sending..... is never touched, and a Needs Manual stays
+ * until a person or a run moves it on; its details say where the reason is.
  */
-export function rowUpdate(row: RowNow, details: string | null): { status: string | null; details: string } | null {
-  if (row.sendStatus === "Sending....." || row.sendStatus === "Needs Manual") return null;
-  const status = details ? UPDATES : row.sendStatus === UPDATES ? (row.lastSentOn ? "Sent Successfully" : "Nothing to Send") : null;
+export function rowUpdate(row: RowNow, want: Details): { status: string | null; details: string } | null {
+  if (row.sendStatus === "Sending.....") return null;
+  const manual = row.sendStatus === "Needs Manual";
+  const details = manual ? DIDNT_GO : want.text;
+  const status = manual ? null : want.pending ? UPDATES : row.sendStatus === UPDATES ? (row.lastSentOn ? "Sent Successfully" : "Nothing to Send") : null;
   const change = status !== null && status !== row.sendStatus ? status : null;
-  if (!change && (row.sendDetails ?? "") === (details ?? "")) return null;
-  return { status: change, details: details ?? "" };
+  return !change && (row.sendDetails ?? "") === details ? null : { status: change, details };
 }

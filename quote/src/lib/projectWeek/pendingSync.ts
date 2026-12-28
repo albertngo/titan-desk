@@ -1,7 +1,7 @@
 import "server-only";
 import { notionPayout } from "@/lib/notion/payoutApi";
 import type { Member } from "./model";
-import { rowUpdate } from "./pending";
+import { DIDNT_GO, NOTHING_NEW, rowUpdate, type Details } from "./pending";
 import { memberOf, TEAM, type Row } from "./rows";
 
 /**
@@ -13,19 +13,18 @@ async function write(id: string, status: string | null, details: string): Promis
   await notionPayout("PATCH", `/pages/${id}`, {
     properties: {
       ...(status ? { [TEAM.sendStatus]: { status: { name: status } } } : {}),
-      [TEAM.sendDetails]: { rich_text: details ? [{ type: "text", text: { content: details.slice(0, 1900) } }] : [] },
+      [TEAM.sendDetails]: { rich_text: [{ type: "text", text: { content: details.slice(0, 1900) } }] },
     },
   });
 }
 
-/** `wanted` holds each checked person's details line, null when they're up to date. */
-export async function syncPending(team: Member[], wanted: Map<string, string | null>, until: number): Promise<string | null> {
+/** `wanted` holds each checked person's details line, and whether something is waiting. */
+export async function syncPending(team: Member[], wanted: Map<string, Details>, until: number): Promise<string | null> {
   let failed = 0;
   for (const m of team) {
     // Not checked this run: leave it.
-    if (!wanted.has(m.id)) continue;
-    const details = wanted.get(m.id) ?? null;
-    if (!rowUpdate(m, details)) continue;
+    const details = wanted.get(m.id);
+    if (!details || !rowUpdate(m, details)) continue;
     if (Date.now() > until) break;
     try {
       const row = memberOf((await notionPayout("GET", `/pages/${m.id}`)) as unknown as Row);
@@ -40,12 +39,13 @@ export async function syncPending(team: Member[], wanted: Map<string, string | n
   return failed ? `Updates Available couldn't be saved on ${failed} Titan Team row${failed === 1 ? "" : "s"}. Check Project Week Details exists there.` : null;
 }
 
-/** After a Send: the details line no longer applies, whatever the result. */
-export async function clearPending(members: Member[]): Promise<void> {
+/** After a Send: each texted person's line says it went, or that it didn't. */
+export async function sentDetails(members: Member[], failed: Set<string>): Promise<void> {
   for (const m of members) {
-    if (!m.sendDetails) continue;
+    const text = failed.has(m.id) ? DIDNT_GO : NOTHING_NEW;
+    if (m.sendDetails === text) continue;
     try {
-      await write(m.id, null, "");
+      await write(m.id, null, text);
     } catch (e) {
       console.error("project week updates", e instanceof Error ? e.message.slice(0, 200) : typeof e);
     }
