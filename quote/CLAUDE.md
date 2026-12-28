@@ -381,7 +381,13 @@ behaviour it describes. A new rule goes there, with a line here. A code comment 
    send or heads-up first claims that person and the Toronto date in the Titan Ledger (`claimScheduledText()` in
    `src/lib/ledger/client.ts`, `project_week.friday_text` / `project_week.headsup_text`, idempotency key
    `qsend:<send>:<Titan Team page>:<date>`), so a repeated cron delivery skips them; an unreachable ledger sends anyway
-   with a `LEDGER needs_attention` note. Buttons are never guarded. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
+   with a `LEDGER needs_attention` note. Buttons are never guarded. **The wait (2026-12-28; vault
+   `05_decisions/2026-12-28-project-week-text-waits-for-page`):** a run builds every page first, and each text goes only two
+   minutes after its page was finished and one more look finds nothing rewriting it (`src/lib/projectWeek/settle.ts`; the route's
+   `maxDuration` is 800). **Updates Available (2026-12-28; vault `05_decisions/2026-12-28-project-week-updates-available`):** every
+   run also says on the Titan Team rows it didn't text whether something is unsent (Project Week Status) and when it goes (Project
+   Week Details), by the texts' own comparison (`pending.ts`, written only by `pendingSync.ts`); never over Sending..... or Needs Manual.
+   No ledger events: it's a display of what the next text would say. Texts go only on a button press or those two sends, through `sendDispatchMessage()` in `src/lib/make/client.ts`
    (the only reader of `QUOTE_MAKE_DISPATCH_HOOK`, the QA dispatch's Make 5030370), and only to the test phone until
    `QUOTE_PROJECT_WEEK_SEND` is exactly `live`, which is Albert's switch, flipped only as a dated vault decision.
    `tests/boundary.test.ts` pins all of this.
