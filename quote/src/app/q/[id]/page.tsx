@@ -1,7 +1,10 @@
 import { EmailFilesButton } from "@/components/EmailFilesButton";
 import { JobFilesButton } from "@/components/JobFilesButton";
+import { NotionProjectButton } from "@/components/NotionProjectButton";
 import { QuoteMore } from "@/components/QuoteMore";
 import { quoteMoreItems } from "@/lib/quotes/moreMenu";
+import { canMakeProject } from "@/lib/projects/early";
+import { projectCreateOn } from "@/lib/notion/projectCreate";
 import { isDeleter } from "@/lib/quotes/deletePlan";
 import Link from "next/link";
 import { FinalProfit } from "@/components/FinalProfit";
@@ -326,6 +329,11 @@ export default async function QuotePage({
     ...(quote.options.length > 0 ? [{ key: "analysis", label: "Analysis", note: null }] : []),
   ].map((j) => ({ ...j, href: `/q/${quote.id}?opt=${j.key}` }));
 
+  // Create Notion project (Albert, 2026-12-30): in the ⋯ menu, and on a phone in the Job card.
+  const makeProject = Boolean(
+    !customer && quote.link && projectCreateOn() && canMakeProject({ ...quote.link, accepted: Boolean(quote.link.contractVersionId || (quote.acceptance && !quote.acceptance.cancelled)) }),
+  );
+
   // The job's pages on a phone (Albert, 2026-11-29): the computer has them beside the option tabs.
   const phoneJobCard = !customer ? (
     <Ph tab="customer" only>
@@ -344,6 +352,11 @@ export default async function QuotePage({
         {quote.link?.ghlContactId && !quote.link.folderUrl && !quote.link.companyCamUrl && (
           <div className="ph-job-f">
             <JobFilesButton versionId={quote.id} />
+          </div>
+        )}
+        {makeProject && (
+          <div className="ph-job-f">
+            <NotionProjectButton versionId={quote.id} />
           </div>
         )}
         {/* Email company files (2026-12-07): the phone's way to the ⋯ menu's popup. */}
@@ -433,7 +446,7 @@ export default async function QuotePage({
             actions: !customer ? (
               <QuoteMore
                 versionId={quote.id}
-                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null, canDelete: Boolean(quote.link) && isDeleter(email) })}
+                items={quoteMoreItems({ optionCount: quote.options.length, ghlContactId: quote.link?.ghlContactId ?? null, folderUrl: quote.link?.folderUrl ?? null, companyCamUrl: quote.link?.companyCamUrl ?? null, canDelete: Boolean(quote.link) && isDeleter(email), canMakeProject: makeProject })}
               />
             ) : null,
             top: (

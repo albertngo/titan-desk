@@ -138,7 +138,7 @@ export async function pushPayoutCard(quoteRecordId: string, seen: string, cardId
   const problem = pushProblem(card);
   if (problem) return { ok: false, message: problem };
   const projectUrl = str(f[QUOTE.notionProjectUrl]);
-  if (!projectUrl) return { ok: false, message: "This quote has no Notion project yet. It's filled in once the job is won; mark the card final after that." };
+  if (!projectUrl) return { ok: false, message: "This quote has no Notion project yet. It's made once the job is won, or now with Create Notion project in the ⋯ menu; mark the card final after that." };
 
   const bytes = Buffer.from(typeof imageBase64 === "string" ? imageBase64 : "", "base64");
   if (!isJpeg(bytes) || bytes.byteLength > MAX_IMAGE_BYTES) return { ok: false, message: "The card's picture didn't come through. Try again." };

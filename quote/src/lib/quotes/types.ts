@@ -114,6 +114,8 @@ export type QuoteLink = {
   companyCamUrl: string | null;
   projectNumber: string | null;
   notionProjectUrl: string | null;
+  /** The PP number of a Notion project made before acceptance (2026-12-30), read from Notion on open. Never saved: a saved one means won. */
+  earlyProjectNumber?: string | null;
   /** Quotes → Quote Description (2026-11-03): staff's short label for the quote, shown on All quotes. Absent reads as none. */
   description?: string | null;
   /** Quotes → Building Type (2026-12-01): House, Townhouse, Condo / Apartment or Commercial. Absent reads as not set. */

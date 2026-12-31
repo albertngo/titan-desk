@@ -23,7 +23,7 @@ export function CustomerCard({ quote, compact = false }: { quote: Quote; compact
     ["Phone", l?.phone ?? null],
     ["Email", l?.email ?? null],
     ["Quote", quoteLabel],
-    ["Project", l?.projectNumber ?? null],
+    ["Project", l?.projectNumber ?? (l?.notionProjectUrl ? `${l.earlyProjectNumber ?? "Made"}, not accepted yet` : null)],
     ["Timing", l?.projectTiming ?? null],
     ["Valid until", quote.validUntil],
     ["Sent", quote.sentAt],

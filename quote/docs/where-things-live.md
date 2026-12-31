@@ -1886,6 +1886,24 @@ the behaviour it describes.** New bullets go here, with a line in the index.
   reminders and Won/Complete use the project dates ("No, project dates only"). `crewProblems()` puts a row for someone
   not in Contractor, or outside the project's dates, in the run's notes. A failed read falls back to project dates.
   Tested in `tests/projectWeek.test.ts`.
+- **Create Notion project before acceptance (Albert, 2026-12-30: "This will allow to create the project and link the PP
+  without accepting the project. The project can be marked as such"; vault
+  `05_decisions/2026-12-30-quote-create-notion-project-before-acceptance`).** In the ⋯ menu beside Create CompanyCam +
+  folder (a phone: the Job card), while the quote is on a GHL contact, has no project and isn't accepted. It needs the
+  quote's GHL opportunity. `createEarlyProject()` in `src/lib/quotes/earlyProject.ts` looks in Titan Projects for that
+  Opportunity ID first and links the one it finds (a project added by hand), else makes the row with what Make 3710214
+  puts on one. Street and city go on only when the site is Confirmed; contractors only when one option is offered.
+  **Early = Quotes → Notion Project URL set, Project Number blank.** A saved PP number means won everywhere (lists,
+  payments, follow-ups, address), so the early one is read from Notion on open and only shown
+  (`earlyProjectNumber`); searching by PP finds the quote only once it is accepted. **Notion → Titan Projects → Quote
+  Acceptance** (select, needed before the button works): Not accepted yet, then Accepted; blank on a project made the
+  normal way. **On acceptance** Make 3710214 finds the project by Opportunity ID and makes no second one. The next time the
+  quote opens, it takes the PP number from its own page, becomes Won, and Notion gets Accepted, the accepted total and
+  the accepted version's link (`acceptedOnProject()`, again on a later open if Notion was down). Make's WhatsApp win post
+  and the "(PP-…)" name on the CompanyCam project sit on its new-project route, so an early project skips both until
+  that scenario has a route for it. A lost quote's early project stays in Notion; Delete quote trashes it. Once a card is
+  priced, Mark final works before acceptance too, since the project is there. Rules `src/lib/projects/early.ts`, Notion
+  `src/lib/notion/projectCreate.ts`; tests `tests/earlyProject.test.ts`.
 - **A won job's Notion project is filled from the quote (Albert, 2026-12-06; vault
   `05_decisions/2026-12-06-quote-app-fills-won-notion-project`, amended by
   `05_decisions/2026-12-06-change-order-contractor-swap-updates-notion`).** "I think its better to have the app provide

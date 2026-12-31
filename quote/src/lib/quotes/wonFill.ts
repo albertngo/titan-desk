@@ -51,6 +51,20 @@ export async function fillOnOpen(quote: Quote): Promise<void> {
   }
 }
 
+/**
+ * A project made before acceptance (2026-12-30): the same fill, only when empty. The people only when one option is
+ * offered, since with several nobody has picked yet; the site only once it is confirmed.
+ */
+export function fillEarly(quote: Quote, projectUrl: string): void {
+  const link = quote.link;
+  if (!link || !projectFillOn()) return;
+  const facts = factsFrom(link, quote, quote.options);
+  const confirmed = link.addressStatus === "Confirmed";
+  const one = quote.options.filter((o) => !o.notOffered).length === 1;
+  const early: FillFacts = { ...facts, ...(confirmed ? {} : { street: null, city: null }), ...(one ? {} : { assigned: { install: [], disposal: [], delivery: [] } }) };
+  after(() => fillWonProject(projectUrl, early).then(log("early project fill", link.quoteRecordId)));
+}
+
 /** Who the contract has on each kind of work before a change replaces it; null when it can't be read. */
 export async function assignedBefore(quoteRecordId: string): Promise<Assigned | null> {
   await requireQuoter();

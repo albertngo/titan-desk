@@ -12,7 +12,7 @@ const SRC = path.resolve(__dirname, "../src");
 const CLIENT = "lib/airtable/client.ts";
 const GHL = "lib/ghl/client.ts";
 /** The only files allowed to create or update Airtable records. Adding one is a reviewed decision. */
-const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts", "lib/crew/store.ts", "lib/quotes/camAddress.ts"];
+const WRITERS = ["lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/accept/record.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/customItems.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/outside.ts", "lib/quotes/jobFiles.ts", "lib/settings/settings.ts", "lib/quotes/pos.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/staffTime.ts", "lib/quotes/wonContact.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/companyFiles.ts", "lib/crew/store.ts", "lib/quotes/camAddress.ts", "lib/quotes/earlyProject.ts"];
 const CATALOGUE = "tblfLXD3zkSdNQGbS";
 
 function files(dir: string): string[] {
@@ -99,7 +99,7 @@ describe("Airtable boundary", () => {
   });
 
   it("keeps the client, the loaders and the auth check server-only", () => {
-    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/camAddress.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/crew/store.ts", "lib/crew/load.ts", "lib/crew/translate.ts", "lib/auth.ts"]) {
+    for (const rel of [CLIENT, GHL, "lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/records.ts", "lib/quotes/booking.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/describe.ts", "lib/quotes/customer.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/activity.ts", "lib/activity/relay.ts", "lib/quotes/acceptClient.ts", "lib/accept/record.ts", "lib/accept/accept.ts", "lib/accept/staff.ts", "lib/accept/live.ts", "lib/quotes/sitesheet.ts", "lib/anthropic/client.ts", "lib/quotes/billing.ts", "lib/notion/payments.ts", "lib/companycam/client.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/appointments.ts", "lib/quotes/projects.ts", "lib/notion/projectStatus.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/jobFiles.ts", "lib/quotes/jobToken.ts", "lib/quotes/wonContact.ts", "lib/quotes/camAddress.ts", "lib/quotes/deleteQuote.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/quotes/wonFill.ts", "lib/notion/projectCreate.ts", "lib/quotes/earlyProject.ts", "lib/crew/store.ts", "lib/crew/load.ts", "lib/crew/translate.ts", "lib/auth.ts"]) {
       expect(all.find((f) => f.rel === rel)!.text).toMatch(/^import "server-only";/m);
     }
   });
@@ -107,7 +107,7 @@ describe("Airtable boundary", () => {
   it("never imports Airtable code into a browser component", () => {
     const leaks = all
       .filter((f) => /^["']use client["'];?/m.test(f.text))
-      .filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/(airtable|quotes\/load|quotes\/start|quotes\/save|quotes\/refresh|quotes\/records|quotes\/booking|quotes\/link|quotes\/send|quotes\/rooms|quotes\/customer|quotes\/conversation|quotes\/address|quotes\/activity|activity\/relay|quotes\/acceptClient|accept\/record|accept\/accept|accept\/staff|accept\/live|quotes\/sitesheet|quotes\/payouts|quotes\/billing|quotes\/companycam|quotes\/past|quotes\/appointments|quotes\/projects|quotes\/paymentRequest|quotes\/quickChange|notion\/projectStatus|quotes\/jobFiles|quotes\/jobToken|quotes\/wonContact|quotes\/deleteQuote|quotes\/externalCosts|quotes\/changesLoad|quotes\/projectCost|notion\/projectCostsRead|notion\/projectCosts|companycam\/client|notion\/payments|anthropic\/client|ghl\/client|make\/client|auth)/m.test(f.text))
+      .filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/(airtable|quotes\/load|quotes\/start|quotes\/save|quotes\/refresh|quotes\/records|quotes\/booking|quotes\/link|quotes\/send|quotes\/rooms|quotes\/customer|quotes\/conversation|quotes\/address|quotes\/activity|activity\/relay|quotes\/acceptClient|accept\/record|accept\/accept|accept\/staff|accept\/live|quotes\/sitesheet|quotes\/payouts|quotes\/billing|quotes\/companycam|quotes\/past|quotes\/appointments|quotes\/projects|quotes\/paymentRequest|quotes\/quickChange|notion\/projectStatus|quotes\/jobFiles|quotes\/earlyProject|notion\/projectCreate|quotes\/jobToken|quotes\/wonContact|quotes\/deleteQuote|quotes\/externalCosts|quotes\/changesLoad|quotes\/projectCost|notion\/projectCostsRead|notion\/projectCosts|companycam\/client|notion\/payments|anthropic\/client|ghl\/client|make\/client|auth)/m.test(f.text))
       .map((f) => f.rel);
     expect(leaks).toEqual([]);
   });
@@ -118,7 +118,7 @@ describe("Airtable boundary", () => {
 
   it("checks the quoter allowlist in both the proxy and every loader", () => {
     expect(all.find((f) => f.rel === "proxy.ts")!.text).toContain("isQuoter(");
-    for (const rel of ["lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/jobFiles.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/quotes/wonFill.ts"]) {
+    for (const rel of ["lib/quotes/load.ts", "lib/quotes/start.ts", "lib/quotes/save.ts", "lib/quotes/refresh.ts", "lib/quotes/link.ts", "lib/quotes/send.ts", "lib/quotes/rooms.ts", "lib/quotes/conversation.ts", "lib/quotes/address.ts", "lib/quotes/sitesheet.ts", "lib/quotes/billing.ts", "lib/quotes/companycam.ts", "lib/quotes/payouts.ts", "lib/quotes/followup.ts", "lib/quotes/past.ts", "lib/quotes/jobFiles.ts", "lib/quotes/paymentRequest.ts", "lib/quotes/quickChange.ts", "lib/quotes/externalCosts.ts", "lib/quotes/changesLoad.ts", "lib/quotes/projectCost.ts", "lib/quotes/wonFill.ts", "lib/quotes/earlyProject.ts"]) {
       const text = all.find((f) => f.rel === rel)!.text;
       const exported = text.match(/export async function \w+/g) ?? [];
       const guarded = text.match(/export async function \w+[^{]*\{\s*(const \w+ = )?await requireQuoter(Person)?\(\);/g) ?? [];
@@ -756,7 +756,7 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
   });
 
   it("is reached only from the Project Costs writer and the Project Week run", () => {
-    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/pendingSync.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/log.ts", "lib/qaDispatch/run.ts"].sort());
+    expect(all.filter((f) => /from ["'](@\/lib\/notion\/|\.\/)payoutApi["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/notion/financialsRead.ts", "lib/notion/projectCosts.ts", "lib/notion/projectCostsRead.ts", "lib/notion/projectCreate.ts", "lib/notion/projectFill.ts", "lib/notion/projectStatus.ts", "lib/notion/team.ts", "lib/projectWeek/links.ts", "lib/projectWeek/log.ts", "lib/projectWeek/pendingSync.ts", "lib/projectWeek/run.ts", "lib/qaDispatch/log.ts", "lib/qaDispatch/run.ts"].sort());
     // Payout cards; since 2026-12-02 materials bought outside and +Cost (the import of a type alone doesn't count).
     expect(all.filter((f) => /^import (?!type )[^;]*from ["']@\/lib\/notion\/projectCosts["']/m.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/externalCosts.ts", "lib/quotes/payouts.ts", "lib/quotes/projectCost.ts"]);
     expect(all.filter((f) => /from ["']@\/lib\/projectWeek\/run["']/.test(f.text)).map((f) => f.rel).sort()).toEqual([ROUTE_FILE, "lib/quotes/payouts.ts"]);
@@ -928,9 +928,25 @@ describe("Installer Project Week (2026-11-24: Project Costs lines and each insta
     // Only the fields the plan allows, each only when empty (a relation also on a change order's swap).
     expect(text).toMatch(/const \{ properties, notes \} = fillPlan\(now, facts, team, previous\);/);
     expect(all.filter((f) => /from ["']@\/lib\/notion\/projectFill["']/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/wonFill.ts"]);
-    expect(all.filter((f) => /from ["'](@\/lib\/quotes\/|\.\/)wonFill["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/refresh.ts", "lib/quotes/send.ts"]);
+    expect(all.filter((f) => /from ["'](@\/lib\/quotes\/|\.\/)wonFill["']/.test(f.text)).map((f) => f.rel).sort()).toEqual(["lib/quotes/earlyProject.ts", "lib/quotes/refresh.ts", "lib/quotes/send.ts"]);
     const plan = code(all.find((f) => f.rel === "lib/projects/wonFill.ts")!.text);
     expect(new Set([...plan.matchAll(/properties\[(PROJECT\.\w+|r\.field)\]/g)].map((m) => m[1]))).toEqual(new Set(["r.field", "PROJECT.type", "PROJECT.street", "PROJECT.city", "PROJECT.quoteLink", "PROJECT.camUrl"]));
+  });
+
+  it("a project made before acceptance (2026-12-30): looked for first, one create in Titan Projects, and the mark, from a quoter's press or the quote's own refresh", () => {
+    const text = code(all.find((f) => f.rel === "lib/notion/projectCreate.ts")!.text);
+    expect([...text.matchAll(/queryAll\(([^,]+)/g)].map((m) => m[1])).toEqual(["DS.titanProjects"]);
+    expect(text.indexOf("queryAll(")).toBeLessThan(text.indexOf('notionPayout("POST"'));
+    expect(text.match(/notionPayout\("POST"/g)?.length).toBe(1);
+    expect(text).toMatch(/notionPayout\("POST", "\/pages", \{ parent: \{ type: "data_source_id", data_source_id: DS\.titanProjects \}/);
+    // Acceptance changes a page only while it still carries the early mark.
+    expect(text).toMatch(/!== ACCEPTANCE\.waiting\) return;\s*await notionPayout\("PATCH"/);
+    expect(text).not.toMatch(/appendBlocks|uploadJpeg|childrenOf|"DELETE"/);
+    expect(all.filter((f) => /import \{[^}]*\b(findOrMakeProject|markProjectAccepted)\b/.test(f.text)).map((f) => f.rel)).toEqual(["lib/quotes/earlyProject.ts"]);
+    // It never writes the PP number: a saved one means won everywhere.
+    const early = code(all.find((f) => f.rel === "lib/quotes/earlyProject.ts")!.text);
+    expect(early).not.toMatch(/QUOTE\.projectNumber|sendToGhl|sendMessage|VERSION\./);
+    expect(early.match(/updateRecord\(/g)?.length).toBe(1);
   });
 
   it("the Make sender for it is the dispatch hook alone", () => {

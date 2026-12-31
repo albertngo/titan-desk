@@ -21,6 +21,18 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-30",
+    kind: "new",
+    title: "Create Notion project before the quote is accepted",
+    details: [
+      "In a quote's ⋯ menu, beside Create CompanyCam + folder (on a phone, in the Job card). It makes the job's Notion project and shows its PP number on the quote.",
+      "The quote is not accepted by it, nothing is sent, and it stays out of Won. The project says Not accepted yet in Notion, under Quote Acceptance.",
+      "If the job already has a project in Notion with the same GHL opportunity, that one is linked instead of making a second.",
+      "When the quote is accepted as usual, it keeps this project and its CompanyCam, and the mark changes to Accepted the next time the quote is opened.",
+      "An address that isn't confirmed is left out of the project, so a repeat customer's last job isn't copied over.",
+    ],
+  },
+  {
     date: "2026-12-28",
     kind: "new",
     title: "Project Week shows who has updates not sent yet",
