@@ -1,5 +1,6 @@
 import "server-only";
 import { memberOf, PROJECT, text } from "@/lib/projectWeek/rows";
+import { ACCEPTANCE, ppOf } from "@/lib/projects/early";
 import { pmFor, projectRow, type ProjectStatus } from "@/lib/projects/status";
 import { DS, normalId, notionPayout, payoutNotionOn, queryAll, type NotionPage } from "./payoutApi";
 
@@ -38,12 +39,13 @@ export async function projectFacts(projectUrl: string | null | undefined): Promi
 /**
  * A won job's site on its Notion project (Albert, 2026-11-29): Street Address and City, read when its quote opens
  * (rule: `wonSiteRefresh()` in src/lib/link/refresh.ts). Null when the page can't be found or is in the trash.
+ * Since 2026-12-30 also its PP number and whether it still waits for its quote's acceptance (src/lib/projects/early.ts).
  */
-export async function projectSite(projectUrl: string | null | undefined): Promise<{ address: string | null; city: string | null } | null> {
+export async function projectSite(projectUrl: string | null | undefined): Promise<{ address: string | null; city: string | null; projectNumber: string | null; waiting: boolean } | null> {
   const page = await projectPage(projectUrl);
   if (!page || page.archived || page.in_trash) return null;
   const p = page.properties ?? {};
-  return { address: text(p[PROJECT.street]), city: text(p[PROJECT.city]) };
+  return { address: text(p[PROJECT.street]), city: text(p[PROJECT.city]), projectNumber: ppOf(p), waiting: text(p[ACCEPTANCE.field]) === ACCEPTANCE.waiting };
 }
 
 /** One Titan Projects page, read by the id in its link. */

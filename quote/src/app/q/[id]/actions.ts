@@ -6,6 +6,7 @@ import { makeChange, type SaveResult } from "@/lib/quotes/save";
 import { saveRooms } from "@/lib/quotes/rooms";
 import { saveInstructions, savePayouts, type SavePayoutsResult } from "@/lib/quotes/payouts";
 import { saveBuilding, saveDescription, type SaveBuildingResult } from "@/lib/quotes/describe";
+import { createEarlyProject, type EarlyProjectResult } from "@/lib/quotes/earlyProject";
 import { requestJobFiles, type JobFilesResult } from "@/lib/quotes/jobFiles";
 import { companyFilesPick, emailCompanyFiles, removeQuoteFile, type CompanyFilesPick, type CompanyFilesSent, type UploadsResult } from "@/lib/quotes/companyFiles";
 import { deletePreview, deleteQuote } from "@/lib/quotes/deleteQuote";
@@ -129,6 +130,11 @@ export async function saveInstructionsAction(quoteRecordId: string, seen: string
 /** Create CompanyCam + folder (2026-11-16): starts Make's booked steps for this quote; the site is not confirmed. */
 export async function requestJobFilesAction(versionId: string): Promise<JobFilesResult> {
   return requestJobFiles(String(versionId ?? ""));
+}
+
+/** Create Notion project (Albert, 2026-12-30): makes or links the job's Titan Projects row; the quote is not accepted. */
+export async function createEarlyProjectAction(versionId: string): Promise<EarlyProjectResult> {
+  return createEarlyProject(String(versionId ?? ""));
 }
 
 /** Delete quote, project and opportunity (Albert, 2026-12-01): what it will do, then the delete once "Delete" is typed. Albert only, checked inside. */

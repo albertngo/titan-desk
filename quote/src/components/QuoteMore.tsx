@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { requestJobFilesAction } from "@/app/q/[id]/actions";
+import { createEarlyProjectAction, requestJobFilesAction } from "@/app/q/[id]/actions";
 import type { QuoteMoreItem } from "@/lib/quotes/moreMenu";
 import { DeleteQuote } from "./DeleteQuote";
 import { EmailFiles } from "./EmailFiles";
+import { NOTION_PROJECT_ASK } from "./NotionProjectButton";
 
 /**
  * The editor header's ⋯ menu (Albert, 2026-11-30: "go with option 2"; vault
@@ -15,9 +17,11 @@ import { EmailFiles } from "./EmailFiles";
  * away closes it. A phone keeps Duplicate in the phone bar's ⋯ and Create CompanyCam + folder in the Job card.
  */
 export function QuoteMore({ versionId, items }: { versionId: string; items: QuoteMoreItem[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, start] = useTransition();
   const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
+  const [made, setMade] = useState<{ ok: boolean; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -43,7 +47,7 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
     };
   }, [open]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && !made) return null;
 
   const askJobFiles = () => {
     setOpen(false);
@@ -52,11 +56,22 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
     start(async () => setSaid(await requestJobFilesAction(versionId).catch(() => ({ ok: false, message: "That didn't go through. Try again in a moment." }))));
   };
 
+  const makeProject = () => {
+    setOpen(false);
+    if (!window.confirm(NOTION_PROJECT_ASK)) return;
+    setMade(null);
+    start(async () => {
+      const r = await createEarlyProjectAction(versionId).catch(() => ({ ok: false, message: "That didn't go through. Try again in a moment." }));
+      setMade(r);
+      if (r.ok) router.refresh();
+    });
+  };
+
   return (
     <>
       <div className="acct ed-more" ref={root}>
         <button ref={button} type="button" className="btn ed-more-btn" aria-haspopup="menu" aria-expanded={open} aria-label="More for this quote" title="More for this quote" onClick={() => setOpen((o) => !o)} disabled={busy}>
-          {busy ? "Asking…" : "⋯"}
+          {busy ? "Working…" : "⋯"}
         </button>
         {open && (
           <div className="acct-pop more-pop" role="menu" ref={pop}>
@@ -75,6 +90,17 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
                 onClick={askJobFiles}
               >
                 {said?.ok ? "CompanyCam + folder asked for" : "Create CompanyCam + folder"}
+              </button>
+            )}
+            {items.includes("notionProject") && (
+              <button
+                type="button"
+                className="acct-item"
+                role="menuitem"
+                title="Make the job's Notion project and its PP number now. The quote is not accepted and the customer hears nothing."
+                onClick={makeProject}
+              >
+                Create Notion project
               </button>
             )}
             {items.includes("emailFiles") && (
@@ -109,6 +135,7 @@ export function QuoteMore({ versionId, items }: { versionId: string; items: Quot
         )}
       </div>
       {said && <p className={said.ok ? "note jf-note" : "note jf-note bad"} role="status">{said.message}</p>}
+      {made && <p className={made.ok ? "note jf-note" : "note jf-note bad"} role="status">{made.message}</p>}
       {deleting && <DeleteQuote versionId={versionId} onClose={() => setDeleting(false)} />}
       {emailing && <EmailFiles versionId={versionId} onClose={() => setEmailing(false)} />}
     </>

@@ -139,7 +139,7 @@ export async function opportunitySite(id: string): Promise<GhlSite | null> {
  * The Notion project a won opportunity got (2026-10-27): its PP number and page, which Make 3710214
  * writes back onto the opportunity after it makes the project. Null if GHL has no such opportunity.
  */
-export async function opportunityProject(id: string): Promise<{ projectNumber: string | null; notionUrl: string | null; companyCamUrl: string | null; status: string | null; createdAt: string | null } | null> {
+export async function opportunityProject(id: string): Promise<{ projectNumber: string | null; notionUrl: string | null; companyCamUrl: string | null; status: string | null; createdAt: string | null; source: string | null; assignedTo: string | null } | null> {
   if (!/^[A-Za-z0-9]+$/.test(id)) return null;
   try {
     const data = (await get(`/opportunities/${id}`, {})) as { opportunity?: Record<string, unknown> };
@@ -153,6 +153,9 @@ export async function opportunityProject(id: string): Promise<{ projectNumber: s
       status: s(o.status)?.toLowerCase() ?? null,
       // When the opportunity was made (2026-12-17): a CompanyCam project older than it is another job's.
       createdAt: s(o.createdAt),
+      // For a Notion project made before acceptance (2026-12-30): what Make puts on one it makes.
+      source: s(o.source),
+      assignedTo: s(o.assignedTo),
     };
   } catch (e) {
     if (e instanceof GhlError && e.status === 404) return null;
