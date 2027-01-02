@@ -63,7 +63,8 @@ export async function createEarlyProject(versionId: string): Promise<EarlyProjec
 
     const pp = made.projectNumber ?? "The project";
     const fresh = await getRecord(T.quotes, link.quoteRecordId);
-    const line = `${new Date().toISOString()}: Notion project ${made.projectNumber ?? ""} ${made.made ? "made" : "linked"} before acceptance by ${who.name ?? who.email}, from the quote app.`.replace("  ", " ");
+    // The Titan Ledger reads this line daily (titan-agents scripts/staff_activity_pull.py): keep its words, and the email.
+    const line = `${new Date().toISOString()}: Notion project ${made.projectNumber ?? ""} ${made.made ? "made" : "linked"} before acceptance by ${who.email}, from the quote app.`.replace("  ", " ");
     try {
       await updateRecord(T.quotes, link.quoteRecordId, { [QUOTE.notionProjectUrl]: made.url, [QUOTE.notes]: [str(fresh.fields[QUOTE.notes]), line].filter(Boolean).join("\n") });
     } catch (e) {

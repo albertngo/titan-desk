@@ -101,6 +101,8 @@ describe("Create Notion project before acceptance (2026-12-30)", () => {
     expect(h.saved).toHaveLength(1);
     expect(h.saved[0][2][QUOTE.notionProjectUrl]).toBe(URL_);
     expect(h.saved[0][2]).not.toHaveProperty(QUOTE.projectNumber);
+    // The Titan Ledger's daily read matches these words and the email (titan-agents EARLY_PROJECT_RE).
+    expect(h.saved[0][2][QUOTE.notes]).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z: Notion project PP-901 made before acceptance by sam@example\.com, from the quote app\.$/);
   });
 
   it("links a project already in Notion for the opportunity instead of making a second", async () => {
